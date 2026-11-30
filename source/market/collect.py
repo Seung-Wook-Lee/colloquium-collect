@@ -137,17 +137,33 @@ FS_URL = "https://advantage.factset.com/hubfs/Website/Resources%20Section/Resear
 FS_PE = re.compile(r"forward\s+12-month\s+P/E\s+ratio\s+(?:for\s+the\s+S&P\s+500\s+)?is\s+(\d{1,2}\.\d)", re.I)
 
 
+FS_ODD = []   # 200·404가 아닌 응답(막힘 확인용)
+
+
+def _fs_get(u):
+    """404면 None, 막히거나 끊기면 쉬었다가 4번까지 다시"""
+    for i in range(4):
+        try:
+            g = requests.get(u, headers={"User-Agent": "colloquium-collect"}, timeout=60)
+            if g.status_code == 200:
+                return g.content
+            if g.status_code == 404:
+                return None
+            FS_ODD.append(g.status_code)
+        except Exception as e:
+            FS_ODD.append(type(e).__name__)
+        time.sleep(10 * (i + 1))
+    return None
+
+
 def _fs_week(fri):
     """그 주 보고서(금요일, 없으면 목요일·월요일 날짜, 뒤에 A 붙은 판) → (날짜, PER) 또는 None"""
     from pypdf import PdfReader
     for d in (fri, fri - pd.Timedelta(days=1), fri + pd.Timedelta(days=3)):
         for suf in ("", "A"):
-            try:
-                g = requests.get(FS_URL.format(f"{d:%m%d%y}{suf}"), headers={"User-Agent": "colloquium-collect"}, timeout=60)
-            except Exception:
-                continue
-            if g.status_code == 200 and g.content[:4] == b"%PDF":
-                txt = " ".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(g.content)).pages[:3])
+            c = _fs_get(FS_URL.format(f"{d:%m%d%y}{suf}"))
+            if c and c[:4] == b"%PDF":
+                txt = " ".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(c)).pages[:3])
                 m = FS_PE.search(txt)
                 if m:
                     return d, float(m.group(1))
@@ -159,8 +175,10 @@ def factset_pe(last=None):
     from concurrent.futures import ThreadPoolExecutor
     start = pd.Timestamp(last) + pd.Timedelta(days=1) if last is not None else pd.Timestamp.today() - pd.DateOffset(years=10)
     fris = list(pd.date_range(start, pd.Timestamp.today(), freq="W-FRI"))
-    with ThreadPoolExecutor(8) as ex:
+    with ThreadPoolExecutor(3) as ex:
         got = [x for x in ex.map(_fs_week, fris) if x]
+    if FS_ODD:
+        print(f"[팩트셋 PER] 404 아닌 실패 {len(FS_ODD)}번: {pd.Series(FS_ODD).astype(str).value_counts().to_dict()}")
     print(f"[팩트셋 PER] 금요일 {len(fris)}주 중 {len(got)}주 받음" + (f", 마지막 {got[-1][0]:%Y-%m-%d} {got[-1][1]}" if got else ""))
     return pd.Series({d.strftime("%Y-%m-%d"): v for d, v in got}, dtype=float).sort_index()
 
