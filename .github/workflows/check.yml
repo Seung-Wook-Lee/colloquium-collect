@@ -9,13 +9,14 @@ on:
         description: "돌릴 검증 프로그램"
         type: choice
         required: true
-        default: check_vix_bottom
+        default: check_mi_corr
         options:
           - check_vix
           - check_vix_level
           - check_vix_speed
           - check_vix_relation
           - check_vix_bottom
+          - check_mi_corr
           - check_sector_ratio
           - check_mi
           - check_lows
