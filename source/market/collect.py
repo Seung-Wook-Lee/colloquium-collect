@@ -226,7 +226,7 @@ def main():
         ("공포탐욕", cnn_fear_greed),
         ("DGS2", lambda: fred("DGS2", start if "DGS2" in df.columns and df["DGS2"].notna().any()
                               else (pd.Timestamp.today() - pd.DateOffset(years=10)).strftime("%Y-%m-%d"))),
-        ("SP_FWD_EPS", sp_fwd_eps),
+        # SP_FWD_EPS(sp_fwd_eps): S&P 다우존스 사이트가 자동 접속을 막음(403, 11/30) → 의장 결정 전까지 받지 않음
         ("CPCE", lambda: cboe_cpce(df["CPCE"].last_valid_index() if "CPCE" in df.columns else None)),
     ]
     for col, f in jobs:
@@ -240,12 +240,7 @@ def main():
         add_new(df, "CFTC_AM_SHORT", sh, log)
     except Exception as e:
         fail.append(f"CFTC: {e}")
-    try:
-        bull, bear = aaii()
-        add_new(df, "AAII_BULL", bull, log)
-        add_new(df, "AAII_BEAR", bear, log)
-    except Exception as e:
-        fail.append(f"AAII: {e}")
+    # AAII(aaii): 사이트가 자동 접속을 막음(403, 11/30) → 의장 결정 전까지 받지 않음
     # 하이일드 칸은 BAMLH0A0HYM2와 같은 값(예전부터 두 칸) → 같이 채운다
     if "하이일드" in df.columns and "BAMLH0A0HYM2" in df.columns:
         add_new(df, "하이일드", df["BAMLH0A0HYM2"].dropna(), log)
