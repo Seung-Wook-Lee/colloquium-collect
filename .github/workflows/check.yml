@@ -25,6 +25,7 @@ on:
           - check_reverse2
           - check_mi_days
           - check_factset
+          - check_mi_lead
 
 jobs:
   run:
@@ -37,7 +38,7 @@ jobs:
           python-version: "3.11"
       - run: |
           sudo apt-get install -y fonts-nanum > /dev/null
-          pip install pandas requests scipy arch matplotlib pypdf
+          pip install pandas requests scipy arch matplotlib pypdf statsmodels
       - name: 돌리기
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
