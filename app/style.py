@@ -107,6 +107,9 @@ div.st-key-card_mi_lights div[data-testid="stButtonGroup"] button {background: r
 .map .c .up {color: #e0313b; font-weight: 600;}
 .map .c .down {color: #1f5fd6; font-weight: 600;}
 .map .c .dim {color: #9ca3af;}
+.st-key-hidden_centers {display: none !important;}
+.map.one {grid-template-columns: 1fr; margin: 0 0 6px 0;}
+.map.one .c {min-height: 230px;}
 .role {font-size: 0.8rem; color: #6b7280; margin: 0.2rem 0 0.8rem 0;}
 .warn {background: #fff1f2; color: #b91c1c; border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; margin-bottom: 6px;}
 </style>
