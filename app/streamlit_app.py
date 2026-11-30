@@ -675,7 +675,7 @@ with box(3):   # 의장 11/30: 고른 센터만 보임
             st.markdown("<div class='warn'>가격 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
         else:
             cc = [("C01", "C01 RSI"), ("C02", "C02 MACD%"), ("C03", "C03 볼린저"), ("C04", "C04 스토캐스틱"),
-                  ("C05", "C05 50−200일%"), ("C06", "C06 10개월선%"), ("C07", "C07 52주고가%"), ("C08", "C08 12−1달%"),
+                  ("C05", "C05 50−200일%"), ("C06", "C06 5개월선%"), ("C07", "C07 52주고가%"), ("C08", "C08 12−1달%"),
                   ("C09", "C09 OBV%"), ("C10", "C10 109주선%"), ("C12", "C12 업종순위")]
             dg = {"C02": 2, "C03": 2, "C12": 0}
             st.markdown("<div class='note'>드라이브 10년치 시가·고가·저가·종가·거래량. C11 상대 강도는 밸류 2-3(V12·V13)으로 옮김. "
@@ -804,9 +804,9 @@ def _map():
         card(3, "차트센터", "미스 차트 · 차트 보고",
              f"{int((u['C06'] > 0).sum())}<small>/{int(u['C06'].notna().sum())}</small> <span class='sep'>·</span> "
              f"{int((k['C06'] > 0).sum())}<small>/{int(k['C06'].notna().sum())}</small>",
-             "10개월선 위 종목 수 (미국 · 한국)",
+             "5개월선 위 종목 수 (미국 · 한국)",
              [("52주 고가 근접", names(both["C07"].dropna().sort_values().tail(3).iloc[::-1])),
-              ("10개월선 아래 깊음", names(both["C06"].dropna().sort_values().head(3)))])
+              ("5개월선 아래 깊음", names(both["C06"].dropna().sort_values().head(3)))])
     except Exception:
         card(3, "차트센터", "미스 차트 · 차트 보고", "—", "자료 없음", [])
     # 4. 수급
