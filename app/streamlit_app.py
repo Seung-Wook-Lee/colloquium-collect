@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import vote as VOTE  # noqa: E402
 
 _AN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "analysis")
-for _d in ("chart", "value", "quant", "flow", os.path.join("flow", "kr"), os.path.join("flow", "us")):
+for _d in ("", "chart", "value", "quant", "flow", os.path.join("flow", "kr"), os.path.join("flow", "us")):
     sys.path.insert(0, os.path.join(_AN, _d))
 import chart as CHART  # noqa: E402
 import value as VALUE  # noqa: E402
@@ -237,8 +237,11 @@ def item(no, name, s, unit="", digits=2, note="", **kw):
 
 # ---------------- 화면 ----------------
 st.title("스튜디오 톰앤수 회의")
-st.markdown("<div class='jump'><a href='#sec-1'>1. 마켓</a><a href='#sec-2'>2. 밸류</a><a href='#sec-3'>3. 차트</a>"
-            "<a href='#sec-4'>4. 수급</a><a href='#sec-5'>5. 퀀트</a><a href='#sec-6'>6. 기타</a></div>", unsafe_allow_html=True)
+st.markdown("<div class='jump'><a href='#sec-0'>센터 지도</a><a href='#sec-1'>1. 마켓</a><a href='#sec-2'>2. 밸류</a>"
+            "<a href='#sec-3'>3. 차트</a><a href='#sec-4'>4. 수급</a><a href='#sec-5'>5. 퀀트</a><a href='#sec-6'>6. 기타</a></div>",
+            unsafe_allow_html=True)
+st.markdown("<div id='sec-0' class='anchor'></div>", unsafe_allow_html=True)
+MAP = st.empty()   # 맨 앞 센터 지도(의장 11/30) — 모든 센터 계산이 끝난 뒤 맨 아래에서 채움
 try:
     D = load()
 except Exception as e:
@@ -257,7 +260,8 @@ g = lambda k: D[k] if k in D.columns else pd.Series(dtype=float)
 
 st.markdown("<div id='sec-1' class='anchor'></div>", unsafe_allow_html=True)
 MKT_HEAD = st.empty()   # 제목 + 코스피 이격도 130 경고(계산 뒤 채움)
-MKT_HEAD.subheader("1. 마켓 (Market Index)")
+MKT_HEAD.subheader("1. 마켓센터 (미스터 마켓)")
+st.markdown("<div class='role'>역할: 바닥 가능성 — 우리가 기다리는 바닥권 기준(MI)이 몇 개 켜졌는지</div>", unsafe_allow_html=True)
 
 
 def mi_data(D):
@@ -277,15 +281,15 @@ def mi_data(D):
 
 
 def gauge_html(name, t):
-    """켜진 비율 큰 숫자 + 막대 + 기준별 신호등 목록"""
-    t = t.dropna(subset=["켜진 비율"])
+    """바닥권 기준 몇 개 켜졌는지(의장 11/30 "%가 아니라 몇 개인지만") + 막대 + 기준별 신호등 목록"""
+    t = t.dropna(subset=["켜진 수"])
     last = t.iloc[-1]
     d = t.index[-1]
-    pct = last["켜진 비율"]
-    prev = t["켜진 비율"].iloc[-2] if len(t) > 1 else pct
-    ch = pct - prev
-    chs = (f"<span style='color:{S.UP}'>▲ {ch:.1f}%p</span>" if ch > 0 else
-           f"<span style='color:{S.DOWN}'>▼ {abs(ch):.1f}%p</span>" if ch < 0 else "<span>변화 없음</span>")
+    n, m = int(last["켜진 수"]), int(last["자료 수"])
+    prev = int(t["켜진 수"].iloc[-2]) if len(t) > 1 else n
+    ch = n - prev
+    chs = (f"<span style='color:{S.UP}'>▲ {ch}개</span>" if ch > 0 else
+           f"<span style='color:{S.DOWN}'>▼ {abs(ch)}개</span>" if ch < 0 else "<span>변화 없음</span>")
     names = {no: nm for no, nm, _ in VOTE.RULES}
     rows = []
     for c in [c for c in t.columns if c.startswith("MI")]:
@@ -297,18 +301,19 @@ def gauge_html(name, t):
     chips = "".join(rows)
     return (f"<div class='gauge'><div class='g-top'><span class='g-name'>{name}</span>"
             f"<span class='g-dt'>{d:%Y-%m-%d}</span></div>"
-            f"<div class='g-val'>{pct:.1f}<span class='g-unit'>%</span></div>"
-            f"<div class='g-sub'>{int(last['켜진 수'])} / {int(last['자료 수'])} 켜짐 · 전 거래일 대비 {chs}</div>"
-            f"<div class='g-bar'><div class='g-fill' style='width:{pct:.1f}%'></div></div>"
+            f"<div class='g-val'>{n}<span class='g-unit'>/ {m}개 바닥권</span></div>"
+            f"<div class='g-sub'>자료가 있는 기준 {m}개 중 {n}개가 바닥권 · 전 거래일 대비 {chs}</div>"
+            f"<div class='g-bar'><div class='g-fill' style='width:{n / m * 100 if m else 0:.1f}%'></div></div>"
             f"<div class='g-list'>{chips}</div></div>")
 
 
 def ratio_chart(nm, t):
-    """켜진 비율(%) 막대 그래프 (의장 11/27 20:34 "75%가 나와야", 0~100%)"""
+    """바닥권 기준 개수 막대 그래프 (의장 11/30: %가 아니라 개수)"""
     off = period(f"mi_ratio_{nm}", "1년")
-    r = cut(t["켜진 비율"].dropna(), off)
+    r = cut(t["켜진 수"].dropna(), off)
+    top_ = int(t["자료 수"].max())
     fig = go.Figure(go.Bar(x=r.index, y=r.values, marker_color="#22c55e", marker_line_width=0,
-                           hovertemplate="%{x|%Y-%m-%d}  %{y:.1f}%<extra></extra>"))
+                           hovertemplate="%{x|%Y-%m-%d}  %{y:.0f}개<extra></extra>"))
     dark = dict(AXIS, gridcolor="rgba(255,255,255,0.07)", linecolor="rgba(255,255,255,0.15)",
                 tickfont=dict(size=11, color="#94a3b8"))
     fig.update_layout(template="plotly_dark", font=dict(FONT, color="#e5e7eb"), paper_bgcolor="rgba(0,0,0,0)",
@@ -316,7 +321,7 @@ def ratio_chart(nm, t):
                       hovermode="x", dragmode=False, bargap=0.1, showlegend=False,
                       hoverlabel=dict(bgcolor="#111827", font=dict(color="#ffffff", size=12)),
                       xaxis=dict(dark, fixedrange=True),
-                      yaxis=dict(dark, ticksuffix="%", side="right", range=[0, 100], fixedrange=True))
+                      yaxis=dict(dark, ticksuffix="개", side="right", range=[0, top_], dtick=2, fixedrange=True))
     st.plotly_chart(fig, width="stretch", config=CONFIG)
 
 
@@ -362,7 +367,7 @@ try:
     # 코스피 50일 이격도 130 이상(의장 19:20 '130 고점', 20:41 "발생하면 마켓 옆에 큰 글씨로")
     _g = MI_VALS.get("MI12", pd.Series(dtype=float)).dropna()
     if len(_g) and _g.iloc[-1] >= 130:
-        MKT_HEAD.markdown(f"<h3 class='mkt-h'>1. 마켓 (Market Index)<span class='top-alert'>코스피 50일 이격도 "
+        MKT_HEAD.markdown(f"<h3 class='mkt-h'>1. 마켓센터 (미스터 마켓)<span class='top-alert'>코스피 50일 이격도 "
                           f"{_g.iloc[-1]:.1f} · 130 도착 ({_g.index[-1]:%Y-%m-%d})</span></h3>",
                           unsafe_allow_html=True)
 except Exception as e:
@@ -371,8 +376,8 @@ except Exception as e:
 if MI_US is not None:
     with st.container(border=True, key="card_mi_lights"):
         st.markdown("<div class='hd'><span class='no'>지금 바닥 근처인가?</span></div>"
-                    "<div class='note'>바닥 조건에 맞으면 초록불 · 켜진 비율 = 켜진 수 ÷ 자료가 있는 기준 수 · "
-                    "기준은 맨 아래 표</div>", unsafe_allow_html=True)
+                    "<div class='note'>바닥권 조건에 맞으면 초록불 · 큰 숫자 = 바닥권에 들어온 기준 수 · "
+                    "기준은 맨 아래 6. 기타 표</div>", unsafe_allow_html=True)
         for i, (nm, t) in enumerate((("미국", MI_US), ("한국", MI_KR))):
             if i:
                 st.markdown("<hr style='margin:10px 0 14px 0;border:none;border-top:1px solid rgba(255,255,255,0.12)'>",
@@ -423,14 +428,7 @@ item("", "고객예탁금", g("고객예탁금"), unit="억원", digits=0, title
 
 # ---------------- 2. 종목 ----------------
 PX = "콜로키움 수집데이터/1_data/가격10년_종가.csv.gz"
-US = [("SPYM", "SPYM"), ("QQQM", "QQQM"), ("NVDA", "NVDA"), ("AAPL", "AAPL"), ("MSFT", "MSFT"), ("META", "META"),
-      ("AMZN", "AMZN"), ("MU", "MU"), ("MRVL", "MRVL"), ("JNJ", "JNJ"), ("LLY", "LLY"), ("KO", "KO"), ("BLK", "BLK"),
-      ("JPM", "JPM"), ("SPCX", "SPCX"), ("TSLA", "TSLA"), ("SOXQ", "SOXQ"),
-      ("CB", "CB"), ("MA", "MA"), ("DRAM", "DRAM")]   # 의장 11/27 20:43 추가
-KR = [("005930.KS", "삼성전자"), ("000660.KS", "SK하이닉스"), ("009150.KS", "삼성전기"), ("005380.KS", "현대차"),
-      ("006400.KS", "삼성SDI"), ("278470.KS", "에이피알"), ("298040.KS", "효성중공업"), ("316140.KS", "우리금융지주"), ("105560.KS", "KB금융"),
-      ("033780.KS", "KT&G"), ("282330.KS", "BGF리테일"),
-      ("012330.KS", "현대모비스"), ("017670.KS", "SK텔레콤"), ("003230.KS", "삼양식품")]   # 의장 11/27 20:43 추가
+from watchlist import US, KR  # noqa: E402  (analysis/watchlist.py, 회의 원고와 같은 목록)
 
 
 def rsi14(c):
@@ -471,6 +469,7 @@ def stock_table(P, VAL, names, money):
 
 st.markdown("<div id='sec-2' class='anchor'></div>", unsafe_allow_html=True)
 st.subheader("2. 밸류센터 (미스 밸류)")
+st.markdown("<div class='role'>역할: 기업 보고 — 가격·이익·재무 건전성, 미국 종목은 지수 대비 상대 강도</div>", unsafe_allow_html=True)
 try:
     P = load(PX)
 except Exception as e:
@@ -579,6 +578,7 @@ with st.container(border=True, key="card_2-3"):
 # 3. 차트 C01~C10·C12 (업종 안 순위는 유니버스 개별주 전체로)
 st.markdown("<div id='sec-3' class='anchor'></div>", unsafe_allow_html=True)
 st.subheader("3. 차트센터 (미스 차트)")
+st.markdown("<div class='role'>역할: 차트 보고 — 표준 기술적 지표로 강한 종목·약한 종목</div>", unsafe_allow_html=True)
 CT = None
 if H_ is not None and L_ is not None and V_ is not None:
     _uni = [c for c in P.columns if not c.startswith("^")]
@@ -603,6 +603,7 @@ with st.container(border=True, key="card_3-1"):
 # 4. 수급 — 한국·미국 따로 (의장 "완전 다른 시장")
 st.markdown("<div id='sec-4' class='anchor'></div>", unsafe_allow_html=True)
 st.subheader("4. 수급분석센터")
+st.markdown("<div class='role'>역할: 누가 사고 파는가 — 한국(외국인·기관·개인)과 미국(공매도)을 나눠서</div>", unsafe_allow_html=True)
 ETF_ = opt(lambda: load_long("가격10년_ETF좌수일별", dtype={"코드": str}))
 FK = opt(lambda: FLOW_KR.table(load_flow(), P, V_, ETF_, [t for t, _ in KR]))
 FU = opt(lambda: FLOW_US.table(load_long("가격10년_공매도"), V_, ETF_, [t for t, _ in US]))
@@ -631,6 +632,7 @@ with st.container(border=True, key="card_4-2"):
 # 5. 퀀트센터 — 하루에 하나씩(의장 11/29), 미국만
 st.markdown("<div id='sec-5' class='anchor'></div>", unsafe_allow_html=True)
 st.subheader("5. 퀀트센터 (뚜지)")
+st.markdown("<div class='role'>역할: 투자전략 — 의장 그래프를 숫자 신호로, 하루에 하나씩(미국만)</div>", unsafe_allow_html=True)
 Q1 = opt(lambda: QUANT.q01(P["^GSPC"]))
 with st.container(border=True, key="card_5-1"):
     st.markdown("<div class='hd'><span class='no'>Q01. S&P 500 주봉 이동평균 묶음 상태</span></div>", unsafe_allow_html=True)
@@ -671,3 +673,71 @@ for _key, _title, _rules in (("card_v_rules", "밸류 V01~V13 기준", VALUE.RUL
     with st.container(border=True, key=_key):
         st.markdown(f"<div class='hd'><span class='no'>{_title}</span></div>", unsafe_allow_html=True)
         st.markdown(S.table(pd.DataFrame(_rules, columns=["번호", "이름", "기준·계산", "출처"])), unsafe_allow_html=True)
+
+
+# ---------------- 맨 앞 센터 지도 (의장 11/30: 각 센터의 역할과 주요 결과가 한눈에) ----------------
+def _map():
+    nm = dict(US + KR)
+    sg = lambda v, d=1: (f"<span class='up'>{v:+.{d}f}</span>" if v > 0 else f"<span class='down'>{v:+.{d}f}</span>").replace("-", "−")
+    cards = []
+
+    def card(no, title, role, big, lines, anchor):
+        ln = "".join(f"<div class='ln'>{x}</div>" for x in lines)
+        cards.append(f"<div class='c'><div class='t'><a href='#{anchor}'>{no}. {title}</a></div><div class='r'>{role}</div>"
+                     f"<div class='big'>{big}</div>{ln}</div>")
+
+    # 1. 마켓
+    try:
+        a, b = MI_US.dropna(subset=["켜진 수"]).iloc[-1], MI_KR.dropna(subset=["켜진 수"]).iloc[-1]
+        card(1, "마켓센터", "미스터 마켓 · 바닥 가능성",
+             f"{int(a['켜진 수'])}<small>/ {int(a['자료 수'])} 미국</small> {int(b['켜진 수'])}<small>/ {int(b['자료 수'])} 한국</small>",
+             ["우리가 기다리는 바닥권 기준 중 켜진 개수",
+              f"<span class='dim'>미국 {MI_US.dropna(subset=['켜진 수']).index[-1]:%m-%d} · 한국 {MI_KR.dropna(subset=['켜진 수']).index[-1]:%m-%d}</span>"],
+             "sec-1")
+    except Exception:
+        card(1, "마켓센터", "미스터 마켓 · 바닥 가능성", "—", ["자료 없음"], "sec-1")
+    # 2. 밸류: 나스닥100 대비 3달 상대 강도 위·아래 3개 (미국)
+    try:
+        r = RT["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
+        card(2, "밸류센터", "미스 밸류 · 기업 보고", f"{nm.get(r.index[-1], r.index[-1])} {sg(r.iloc[-1])}<small>가장 강함</small>",
+             ["상대 강도(나스닥100 대비 3달, %포인트)", "강함 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in r.tail(3).iloc[::-1].items()),
+              "약함 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in r.head(3).items())], "sec-2")
+    except Exception:
+        card(2, "밸류센터", "미스 밸류 · 기업 보고", "—", ["자료 없음"], "sec-2")
+    # 3. 차트: 10개월선 위 종목 수, 52주 고가 가까운 종목
+    try:
+        u, k = CT.reindex([t for t, _ in US]), CT.reindex([t for t, _ in KR])
+        hi = CT.reindex([t for t, _ in US + KR])["C07"].dropna().sort_values().tail(3).iloc[::-1]
+        lo = CT.reindex([t for t, _ in US + KR])["C06"].dropna().sort_values().head(3)
+        card(3, "차트센터", "미스 차트 · 차트 보고",
+             f"{int((u['C06'] > 0).sum())}<small>/ {int(u['C06'].notna().sum())} 미국</small> {int((k['C06'] > 0).sum())}<small>/ {int(k['C06'].notna().sum())} 한국</small>",
+             ["10개월선 위에 있는 종목 수",
+              "52주 고가 근접 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in hi.items()),
+              "10개월선 아래 깊음 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in lo.items())], "sec-3")
+    except Exception:
+        card(3, "차트센터", "미스 차트 · 차트 보고", "—", ["자료 없음"], "sec-3")
+    # 4. 수급: 한국 외국인 20일, 미국 공매도 커버일수
+    try:
+        f = FK["FLOW01"].dropna().sort_values()
+        lines = ["한국 외국인 20일 순매수 · 사는 쪽 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in f.tail(2).iloc[::-1].items()),
+                 "파는 쪽 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in f.head(2).items())]
+        if FU is not None and "FLOW01" in FU:
+            c = FU["FLOW01"].dropna().sort_values().tail(2).iloc[::-1]
+            lines.append("미국 공매도 커버일수 큼 " + " · ".join(f"<b>{nm.get(t, t)}</b> {v:.1f}일" for t, v in c.items()))
+        card(4, "수급분석센터", "누가 사고 파는가 · 한국·미국 따로",
+             f"{int((f > 0).sum())}<small>/ {len(f)} 한국 외국인 순매수</small>", lines, "sec-4")
+    except Exception:
+        card(4, "수급분석센터", "누가 사고 파는가", "—", ["자료 없음"], "sec-4")
+    # 5. 퀀트
+    try:
+        z = Q1.iloc[-1]
+        card(5, "퀀트센터", "뚜지 · 투자전략(미국)", f"{int(z['단계'])}<small>단계</small>",
+             [f"Q01 S&P 500 주봉 이동평균 묶음: <b>{z['단계 이름']}</b>",
+              f"가장 위 선 대비 {sg(z['가장 위 선 대비%'])}% · 오르는 선 {int(z['오르는 선'])}/6",
+              f"<span class='dim'>지난주: {Q1['단계 이름'].iloc[-2]}</span>"], "sec-5")
+    except Exception:
+        card(5, "퀀트센터", "뚜지 · 투자전략", "—", ["자료 없음"], "sec-5")
+    MAP.markdown("<div class='map'>" + "".join(cards) + "</div>", unsafe_allow_html=True)
+
+
+_map()

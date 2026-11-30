@@ -1,0 +1,34 @@
+# 회의 원고 (analysis/meeting.py) — 의장 11/30 "회의 예약도 코딩으로"
+# 아침 10시(화~토)·밤 10시(월~금)에 회의 창의 예약이 이 워크플로를 실행하고, 출력(실행 기록)을 그대로 회의 창에 올린다.
+# 깃허브 예약 실행은 몇 시간씩 늦게 도는 일이 있어(11/27 밤 수집이 토요일 새벽에 돎) 예약은 회의 창에서 건다.
+name: 회의 원고
+
+on:
+  workflow_dispatch:
+    inputs:
+      when:
+        description: "아침 또는 저녁"
+        required: true
+        default: 아침
+
+concurrency:
+  group: meeting
+  cancel-in-progress: false
+
+jobs:
+  meeting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests numpy
+      - name: 원고
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: |
+          python analysis/meeting.py --when "${{ inputs.when }}" | tee meeting.md
+          echo "===== 회의 원고 끝 ====="
