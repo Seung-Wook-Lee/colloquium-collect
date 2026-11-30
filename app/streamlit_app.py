@@ -297,6 +297,11 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
             E = None
         us = VOTE.table(D, P, Vol, E)
         kr = VOTE.table_kr(D, P, F, Vol)
+        # 의장 11/30 16:40 "켜진 날 중 구간 안에 있을 확률을 전부 따로 표기" — 지난 10년 바닥 구간(미국 S&P 500, 한국 코스피)
+        try:
+            globals()["MI_PREC"] = (VOTE.precision(us, D["SPX"]), VOTE.precision(kr, P["^KS11"]))
+        except Exception:
+            globals()["MI_PREC"] = None
         return us, kr, VOTE.values(D, P, Vol, E), F
 
 
@@ -351,8 +356,18 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
             else ("🟢" if t[c].dropna().iloc[-1] >= 1 else "⚪")
         fmt = {"MI01": "{:.1f}", "MI02": "{:+.2f}σ", "MI03": "{:.2f}", "MI04": "{:.2f}%", "MI05": "{:+.2f}%p",
                "MI06": "{:.1f}", "MI07": "{:.1f}", "MI10": "{:.2f}", "MI11": "{:.2f}", "MI12": "{:.1f}",
-               "MI16": "{:+.1f}%", "MI17": "{:+.2f}%p", "MI18": "{:+,.1f}억 달러", "MI21": "{:+.1f}%p", "MI22": "{:.1f}배", "MI23": "{:.4f}", "MI24": "{:.2f}"}
+               "MI16": "{:+.1f}%", "MI17": "{:+.2f}%p", "MI18": "{:+,.1f}억 달러", "MI21": "{:+.1f}%p", "MI22": "{:.1f}배", "MI23": "{:.4f}", "MI24": "{:.2f}",
+               "MI25": "{:.0f}개", "MI26": "{:.3f}", "MI27": "{:.3f}", "MI28": "{:.3f}"}
         last = lambda k: vals.get(k, pd.Series(dtype=float)).dropna()
+
+        def prec(i, no):
+            PR = globals().get("MI_PREC")
+            if not PR or no not in PR[i][0].index:
+                return ""
+            if no == "MI23":
+                return "값만"
+            r = PR[i][0].loc[no]
+            return "켜진 적 없음" if pd.isna(r["구간 안 %"]) else f"{r['구간 안 %']:.0f}% ({int(r['잡은 바닥'])}/{int(r['바닥 수'])})"
         rows = []
         for no, name, rule_txt in VOTE.RULES:
             v = last(no)
@@ -386,9 +401,14 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
             else:
                 val = fmt[no].format(v.iloc[-1]) if len(v) else "자료 없음"
                 dt = f"{v.index[-1]:%m-%d}" if len(v) else ""
-            rows.append({"번호": no, "지표": name, "초록불 기준": rule_txt, "최근 값": val, "날짜": dt,
-                         "미국": dot(us, no), "한국": dot(kr, no)})
+            rows.append({"번호": no, "지표": name, "미국 바닥 확률": prec(0, no), "한국 바닥 확률": prec(1, no),
+                         "초록불 기준": rule_txt, "최근 값": val, "날짜": dt, "미국": dot(us, no), "한국": dot(kr, no)})
         st.markdown(S.table(pd.DataFrame(rows), dim_cols=("날짜",)), unsafe_allow_html=True)
+        PR = globals().get("MI_PREC")
+        if PR:
+            st.markdown(f"<div class='note'>바닥 확률 = 지난 10년 그 기준이 켜진 날 가운데 바닥 구간(저점마다 고점~저점 폭의 아래쪽 0.1) 안에 있던 날의 비율, "
+                        f"괄호는 잡은 바닥 수 / 바닥 수(지그재그 5%). 아무 날이나 고르면 미국 {PR[0][1]}%, 한국 {PR[1][1]}%. "
+                        f"계산 vote.precision</div>", unsafe_allow_html=True)
 
 
     try:
@@ -476,6 +496,15 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
          lines=[(float(_lo.iloc[-1]), f"{VOTE.MI24_W // 5}주 최저(여기 닿으면 초록불)")] if len(_lo) else (),
          note=f"성장주가 현금보다 {VOTE.MI24_W // 5}주 중 가장 약해진 날 초록불. 10년 시험: 26주 최저 = 바닥 구간 33개 중 14개, 켜진 날 45%가 구간 안 / "
               "52주 최저 = 8개, 62%(analysis/market_index/check_sector_ratio.py). 의장 그래프 SPYG:BIL.")
+    _note = "52주(252거래일) 신고가·신저가 규칙. 의장 11/30 '켜진 날 중 바닥 구간 안 10% 넘으면 다 넣고'(check_sector_ratio.py)."
+    item("MI25", "섹터 폭 (200일선 아래 섹터 수)", _mv("MI25"), unit="개", digits=0, title="SPDR 섹터 11개 중 200일 이동평균 아래 수",
+         note="52주 최고(가장 많은 섹터가 무너진 날) 초록불. " + _note)
+    item("MI26", "나스닥100 ÷ RSP", _mv("MI26"), digits=3, title="나스닥100 지수 ÷ S&P 500 동일 가중(RSP)",
+         note="52주 최저(대형 기술주가 나머지보다 가장 약한 날) 초록불. " + _note)
+    item("MI27", "성장 ÷ 가치 (IWF ÷ IWD)", _mv("MI27"), digits=3, title="러셀1000 성장(IWF) ÷ 러셀1000 가치(IWD)",
+         note="52주 최저 초록불. " + _note)
+    item("MI28", "방어 ÷ 경기민감", _mv("MI28"), digits=3, title="(필수소비재·유틸리티·헬스케어) ÷ (기술·경기소비재·통신), 같은 비중",
+         note="52주 최고(돈이 방어 섹터로 가장 많이 피한 날) 초록불. " + _note)
     # 고객예탁금: 값만 보여 줌(의장 11/27). 신용잔고는 의장 11/27 20:06 "기준에서 빼세요"로 화면에서 뺌(수집은 계속).
     item("", "고객예탁금", g("고객예탁금"), unit="억원", digits=0, title="고객예탁금 (억원)",
          note="한투 증시자금 종합(금융투자협회 자료). 기준 없이 값만 봅니다.")
@@ -721,7 +750,7 @@ with box(6):   # 의장 11/30: 고른 센터만 보임
     if MI_US is not None:
         with st.container(border=True, key="card_mi_rules"):
             st.markdown("<div class='hd'><span class='no'>MI 초록불 기준</span></div>", unsafe_allow_html=True)
-            st.markdown("<div class='note'>미국 20개(MI01~MI08·MI10·MI11·MI14~MI22·MI24) + MI23 값만, 한국 13개(MI01~MI08·MI10~MI13·MI15, "
+            st.markdown("<div class='note'>미국 24개(MI01~MI08·MI10·MI11·MI14~MI22·MI24~MI28) + MI23 값만, 한국 13개(MI01~MI08·MI10~MI13·MI15, "
                         "MI08은 코스피, MI15는 한국 유니버스) · MI09 뺌 · 계산 analysis/market_index/vote.py</div>",
                         unsafe_allow_html=True)
             criteria_table(MI_US, MI_KR, MI_VALS, MI_F)

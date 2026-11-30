@@ -24,7 +24,8 @@
        19일 지수이동평균 − 39일 지수이동평균. 미국 유니버스 ≤ −50, 한국 유니버스 ≤ −80이면 초록불.
   신용잔고는 기준에서 뺌(20:06).
   MI16~MI22 (11/30, 미국만): 골드만삭스 '바닥 형성 세 조건' 그래프에서. 위 RULES 참고. MI23(RSP÷SPYM)은 일반 기준값이 없어 값만.
-미국 = MI01~MI08·MI10·MI11·MI14~MI22, 한국 = MI01~MI07·MI08(코스피)·MI10~MI13·MI15(한국 유니버스).
+MI24~MI28(11/30 16:39·16:40, 미국만): 성장주÷현금·섹터 폭·나스닥100÷RSP·성장÷가치·방어÷경기민감 신저가·신고가.
+미국 = MI01~MI08·MI10·MI11·MI14~MI22·MI24~MI28, 한국 = MI01~MI07·MI08(코스피)·MI10~MI13·MI15(한국 유니버스).
 """
 import os
 import sys
@@ -61,7 +62,12 @@ RULES = [  # (번호, 이름, 기준 글)
     ("MI22", "S&P 500 향후 12개월 PER (S&P 다우존스 이익 전망)", "15배 이하 (골드만 그래프의 과거 저점 14~15배)"),
     ("MI23", "RSP ÷ S&P 500(SPYM) 비율", "일반 기준값 없음 — 값만 (의장 11/30 '일단 코딩')"),
     # 11/30 16:39 의장 "1번은 바로 MI에" — check_sector_ratio.py 시험 1위(10년 바닥 구간 8/33, 켜진 날 62%가 구간 안)
-    ("MI24", "성장주 ÷ 현금 (SPYG ÷ BIL)", "26주(126거래일) 최저 (신저가 규칙, 의장 결정 대기: 26주·52주)"),
+    ("MI24", "성장주 ÷ 현금 (SPYG ÷ BIL)", "26주 최저 (의장 11/30 확정)"),
+    # 11/30 16:40 의장 "켜진 날 중 구간 안 10% 넘기면 다 넣고" — check_sector_ratio.py에서 10% 넘은 비율 (미국만)
+    ("MI25", "섹터 폭", "52주 최고 (SPDR 섹터 11개 중 200일선 아래 수)"),
+    ("MI26", "나스닥100 ÷ RSP", "52주 최저 (대형 기술주가 같은 비중보다 약함)"),
+    ("MI27", "성장 ÷ 가치 (IWF ÷ IWD)", "52주 최저"),
+    ("MI28", "방어 ÷ 경기민감", "52주 최고 (필수소비재·유틸리티·헬스케어 ÷ 기술·경기소비재·통신)"),
 ]
 # 의장이 기준값을 정하기 전에는 값만 보여 주고 켜진 수·자료 수에 넣지 않는다(None)
 MI17_ON = -1.0    # 2년 금리 − 기준금리 %p 이하 (Seeking Alpha, J. Tillberg "Watch The 2-Year Treasury Yield For Fed Cut Insights")
@@ -73,6 +79,7 @@ MI24_W = 126      # SPYG ÷ BIL 신저가 기간(거래일). 26주 = 바닥 구�
 ETF_ALL = ["SPYM", "XLK", "XLC", "XLY", "XLF", "XLI", "XLB", "XLE", "XLV", "XLP", "XLU", "XLRE"]
 ETF_DEF = ["XLP", "XLU", "XLV"]          # 방어
 ETF_GRO = ["XLK", "XLY", "XLC"]          # 기술·임의소비재·통신
+SECTORS = ["XLK", "XLC", "XLY", "XLF", "XLI", "XLB", "XLE", "XLV", "XLP", "XLU", "XLRE"]
 FLOW_DAYS = 20                            # 4주
 ANCHOR = "2023-08-11"   # MI14 주황선 시작일 (QQQM ÷ RSP 2023년 하반기 저점)
 
@@ -172,6 +179,14 @@ def values(m, P=None, Vol=None, E=None):
         r = (P["SPYG"] / P["BIL"]).dropna()
         v["MI24"] = r
         v["MI24 최저"] = r.rolling(MI24_W, min_periods=int(MI24_W * 0.95)).min()
+    if P is not None and set(SECTORS + ["RSP", "^NDX", "IWF", "IWD"]) <= set(P.columns):
+        X = P[SECTORS]
+        ma = X.rolling(200, min_periods=180).mean()
+        v["MI25"] = (X < ma).sum(axis=1).where(ma.notna().sum(axis=1) >= 10).dropna()
+        v["MI26"] = (P["^NDX"] / P["RSP"]).dropna()
+        v["MI27"] = (P["IWF"] / P["IWD"]).dropna()
+        ew = lambda cols: (1 + P[cols].pct_change(fill_method=None).mean(axis=1, skipna=True).fillna(0)).cumprod()
+        v["MI28"] = (ew(ETF_DEF) / ew(ETF_GRO)).dropna()
     if "DGS2" in m and m["DGS2"].notna().any():
         pol = pd.concat([m["IOER"].dropna(), m["IORB"].dropna()]).sort_index()
         pol = pol[~pol.index.duplicated(keep="last")]
@@ -244,6 +259,11 @@ def signals(m, P=None, Vol=None, E=None):
     if "MI24" in v:
         lo = v["MI24 최저"]
         S["MI24"] = f(v["MI24"] <= lo).where(lo.notna())
+    for k, hi in (("MI25", True), ("MI26", False), ("MI27", False), ("MI28", True)):
+        if k in v:
+            x = v[k]
+            ext = x.rolling(252, min_periods=240).max() if hi else x.rolling(252, min_periods=240).min()
+            S[k] = f(x >= ext if hi else x <= ext).where(ext.notna())
     return S
 
 
@@ -257,7 +277,7 @@ def table(m, P=None, Vol=None, E=None):
     """미국: 날마다 MI 켜짐(1)·꺼짐(0), 켜진 수, 켜진 비율(%). 날짜 = S&P500 거래일."""
     S = signals(m, P, Vol, E)
     cols = ["MI01", "MI02", "MI03", "MI04", "MI05", "MI06", "MI07", "MI08", "MI10", "MI11"]
-    cols += [c for c in ("MI14", "MI15", "MI16", "MI17", "MI18", "MI19", "MI20", "MI21", "MI22", "MI23", "MI24") if c in S]
+    cols += [c for c in ("MI14", "MI15", "MI16", "MI17", "MI18", "MI19", "MI20", "MI21", "MI22", "MI23", "MI24", "MI25", "MI26", "MI27", "MI28") if c in S]
     return _table(S, m["SPX"].dropna().index, cols)
 
 
@@ -273,6 +293,54 @@ def table_kr(m, P, F=None, Vol=None):
         cols.append("MI13")
     cols.append("MI15")
     return _table(S, P["^KS11"].dropna().index, cols)
+
+
+def zigzag(px, th=0.05):
+    """종가 지그재그 5%: 직전 고점에서 5% 이상 빠졌다가 저점에서 5% 이상 오르면 저점 하나 → [(고점일, 저점일)]"""
+    out, pk, tr = [], px.index[0], None
+    for d, x in px.items():
+        if x > px[pk] and tr is None:
+            pk = d
+        if x <= px[pk] * (1 - th) and (tr is None or x < px[tr]):
+            tr = d
+        if tr is not None and x >= px[tr] * (1 + th):
+            out.append((pk, tr))
+            pk, tr = d, None
+        elif tr is not None and x > px[pk]:
+            pk, tr = d, None
+    return out
+
+
+def zones(px):
+    """바닥 구간(의장 11/27): 저점마다 고점~저점 폭을 1로 놓은 아래쪽 0.1 안의 날들 → [날짜들]"""
+    out = []
+    for pk, tr in zigzag(px):
+        line = px[tr] + 0.1 * (px[pk] - px[tr])
+        after = px[tr:]
+        up = after[after > line].index
+        w = px[pk:up[0]] if len(up) else px[pk:]
+        out.append(w[w <= line].index)
+    return out
+
+
+def precision(D, px, start="2016-11-21"):
+    """기준마다 지난 10년: 켜진 날 중 바닥 구간 안 비율(%), 잡은 바닥 구간 수 / 자료가 있던 구간 수.
+    D = table() 또는 table_kr(), px = 그 시장 지수 종가(미국 S&P 500, 한국 코스피).
+    → (표, 아무 날 기준 비율 %)"""
+    px = px.dropna()[start:]
+    zs = zones(px)
+    inz = pd.Series(False, index=px.index)
+    for z in zs:
+        inz[inz.index.isin(z)] = True
+    rows = {}
+    for c in [c for c in D.columns if c.startswith("MI")]:
+        s = D[c].reindex(px.index)
+        on = s == 1
+        lit, out = int(on.sum()), int((on & ~inz).sum())
+        zz = [z for z in zs if s.reindex(z).notna().any()]
+        rows[c] = {"켜진 날": lit, "구간 안 %": round(100 * (lit - out) / lit, 1) if lit else None,
+                   "잡은 바닥": sum(1 for z in zz if on.reindex(z).any()), "바닥 수": len(zz)}
+    return pd.DataFrame(rows).T, round(100 * inz.mean(), 1)
 
 
 if __name__ == "__main__":
