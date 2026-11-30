@@ -91,6 +91,23 @@ div.st-key-card_mi_lights .gauge .g-sub {color: #cbd5e1;}
 div.st-key-card_mi_lights .gauge .g-bar {background: rgba(255,255,255,0.1);}
 div.st-key-card_mi_lights div[data-testid="stButtonGroup"] button {background: rgba(255,255,255,0.06); color: #e5e7eb;
     border-color: rgba(255,255,255,0.15);}
+/* 맨 앞 센터 지도(의장 11/30): 센터마다 칸 하나, 역할과 주요 결과 */
+.map {display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 0 0 1.2rem 0;}
+@media (max-width: 1100px) {.map {grid-template-columns: repeat(2, 1fr);}}
+@media (max-width: 640px) {.map {grid-template-columns: 1fr;}}
+.map .c {background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px 10px 14px;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.06); border-top: 4px solid #0f172a;}
+.map .c .t {font-size: 0.95rem; font-weight: 700; color: #111827;}
+.map .c .t a {color: #111827 !important; text-decoration: none !important;}
+.map .c .r {font-size: 0.72rem; color: #6b7280; margin: 2px 0 8px 0;}
+.map .c .big {font-size: 1.6rem; font-weight: 700; color: #111827; line-height: 1.15; letter-spacing: -0.02em;}
+.map .c .big small {font-size: 0.8rem; color: #6b7280; font-weight: 600; margin-left: 4px;}
+.map .c .ln {font-size: 0.76rem; color: #374151; margin-top: 4px; line-height: 1.45;}
+.map .c .ln b {color: #111827;}
+.map .c .up {color: #e0313b; font-weight: 600;}
+.map .c .down {color: #1f5fd6; font-weight: 600;}
+.map .c .dim {color: #9ca3af;}
+.role {font-size: 0.8rem; color: #6b7280; margin: 0.2rem 0 0.8rem 0;}
 .warn {background: #fff1f2; color: #b91c1c; border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; margin-bottom: 6px;}
 </style>
 """
