@@ -23,6 +23,7 @@ on:
           - check_mi
           - check_lows
           - check_reverse2
+          - check_mi_days
 
 jobs:
   run:
