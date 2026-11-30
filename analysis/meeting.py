@@ -74,10 +74,10 @@ def charts(P, H, L, V):
     u, k = C.reindex([t for t, _ in US]), C.reindex([t for t, _ in KR])
     both = C.reindex([t for t, _ in US + KR])
     return ["**3. 차트센터 (미스 차트)**",
-            f"- 10개월선 위: 미국 {int((u['C06'] > 0).sum())}개 / {int(u['C06'].notna().sum())}개, "
+            f"- 5개월선 위: 미국 {int((u['C06'] > 0).sum())}개 / {int(u['C06'].notna().sum())}개, "
             f"한국 {int((k['C06'] > 0).sum())}개 / {int(k['C06'].notna().sum())}개",
             f"- 52주 고가에 가장 가까움(%): {names(both['C07'].dropna().sort_values().tail(3).iloc[::-1])}",
-            f"- 10개월선 아래 가장 깊음(%): {names(both['C06'].dropna().sort_values().head(3))}"]
+            f"- 5개월선 아래 가장 깊음(%): {names(both['C06'].dropna().sort_values().head(3))}"]
 
 
 def flows(P, V):

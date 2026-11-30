@@ -11,7 +11,7 @@ RULES = [  # (번호, 이름, 표준 기준, 출처)
     ("C03", "볼린저 밴드(20일, 2표준편차) 위치", "0 아래 = 아래 띠 아래(과매도) · 1 위 = 위 띠 위", "Bollinger, 2001"),
     ("C04", "스토캐스틱(14·3일)", "20 이하 과매도 · 80 이상 과매수", "Lane, 1950년대"),
     ("C05", "50일선 − 200일선", "50일선이 200일선 위 = 골든크로스 상태", "Murphy, 1999"),
-    ("C06", "10개월 이동평균 대비", "월말 종가가 10개월선 위면 보유", "Faber, 2007"),
+    ("C06", "5개월 이동평균 대비 (월봉)", "종가가 5개월선 위 = 강함", "의장 기준(11/9 월봉 5개월선, 11/30 10개월선 대신)"),
     ("C07", "52주 최고가 대비", "최고가에 가까울수록 강함", "George·Hwang, 2004"),
     ("C08", "12개월 모멘텀(최근 1개월 뺌)", "높을수록 강함", "Jegadeesh·Titman, 1993"),
     ("C09", "거래량 누적(OBV) 20일 변화", "가격보다 먼저 오르면 매수세", "Granville, 1963"),
@@ -44,7 +44,7 @@ def one(c, h, l, v):
     out["C04"] = k.iloc[-1]
     out["C05"] = (c.rolling(50).mean() / c.rolling(200).mean() - 1).iloc[-1] * 100 if len(c) >= 200 else np.nan
     mo = c.resample("ME").last()           # 이번 달은 지금 종가가 월말 값 자리
-    out["C06"] = (c.iloc[-1] / mo.iloc[-10:].mean() - 1) * 100 if len(mo) >= 10 else np.nan
+    out["C06"] = (c.iloc[-1] / mo.iloc[-5:].mean() - 1) * 100 if len(mo) >= 5 else np.nan
     out["C07"] = (c.iloc[-1] / c.iloc[-252:].max() - 1) * 100
     out["C08"] = (c.iloc[-22] / c.iloc[-253] - 1) * 100 if len(c) >= 253 else np.nan
     obv = (v.fillna(0) * np.sign(c.diff().fillna(0))).cumsum()
