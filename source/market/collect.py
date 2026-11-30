@@ -13,6 +13,13 @@
     야후: MOVE, S&P500(고가·저가 포함)·나스닥100·러셀2000 (CTA 계산용 가격)
     공포와 탐욕 지수: CNN 값을 매일 모아 공개하는 GitHub 자료(whit3rabbit/fear-greed-data)
 
+11/30 의장 "새 출처 허락함, 코딩해서 넣어"(바닥 기준 MI17·MI20·MI21·MI22):
+    FRED: 2년 금리(DGS2) — 칸이 없으면 처음 한 번 10년치
+    미국 상품선물거래위원회(CFTC) 금융 선물 거래자 보고서: E-mini S&P 500(코드 13874A) 자산운용사 매수·매도 계약 수
+        (주 1번, 화요일 기준), 칸이 없으면 처음 한 번 10년치 → CFTC_AM_LONG, CFTC_AM_SHORT
+    미국개인투자자협회(AAII) 투자심리 조사: 강세·약세 % (주 1번, 목요일) → AAII_BULL, AAII_BEAR
+    S&P 다우존스 지수 S&P 500 이익 전망 엑셀: 앞으로 4분기 영업이익 전망 합(주당) → SP_FWD_EPS (과거 전망 이력은 없어 오늘부터 쌓음)
+
 실행: python source/market/collect.py [--dry]
 필요한 시크릿: FRED_KEY, DRIVE_URL, DRIVE_TOKEN
 """
@@ -84,6 +91,78 @@ def cboe_cpce(last):
     return pd.Series(out, dtype=float, index=pd.Index(list(out), dtype=object))   # 새 날이 없어도 글자 날짜 칸
 
 
+def cftc_am(last):
+    """CFTC 금융 선물 거래자 보고서(선물만) — E-mini S&P 500 자산운용사 매수·매도 계약 수(주별, 보고 기준일)"""
+    since = last or (pd.Timestamp.today() - pd.DateOffset(years=10)).strftime("%Y-%m-%d")
+    r = requests.get("https://publicreporting.cftc.gov/resource/gpe5-46if.json", headers=UA, timeout=120, params={
+        "$where": f"cftc_contract_market_code='13874A' AND report_date_as_yyyy_mm_dd > '{since}'",
+        "$select": "report_date_as_yyyy_mm_dd,asset_mgr_positions_long,asset_mgr_positions_short",
+        "$order": "report_date_as_yyyy_mm_dd", "$limit": 5000})
+    r.raise_for_status()
+    d = pd.DataFrame(r.json())
+    if d.empty:
+        e = pd.Series(dtype=float, index=pd.Index([], dtype=object))
+        return e, e
+    d.index = pd.to_datetime(d["report_date_as_yyyy_mm_dd"]).dt.strftime("%Y-%m-%d")
+    return (pd.to_numeric(d["asset_mgr_positions_long"], errors="coerce").dropna(),
+            pd.to_numeric(d["asset_mgr_positions_short"], errors="coerce").dropna())
+
+
+def aaii():
+    """AAII 투자심리 조사 전체 이력(엑셀): 날짜, 강세 %, 약세 %"""
+    r = requests.get("https://www.aaii.com/files/surveys/sentiment.xls", headers=UA, timeout=60)
+    r.raise_for_status()
+    x = pd.read_excel(io.BytesIO(r.content), header=None)
+    h = next(i for i in range(min(len(x), 20)) if any(str(c).strip().lower() == "bullish" for c in x.iloc[i]))
+    cols = [str(c).strip().lower() for c in x.iloc[h]]
+    d = x.iloc[h + 1:].copy()
+    d.columns = cols
+    dt = pd.to_datetime(d.iloc[:, 0], errors="coerce")
+    d = d[dt.notna()]
+    d.index = dt[dt.notna()].dt.strftime("%Y-%m-%d")
+    d = d[~d.index.duplicated(keep="last")].sort_index()
+    k = lambda c: pd.to_numeric(d[c], errors="coerce").dropna()
+    bull, bear = k("bullish"), k("bearish")
+    if bull.max() <= 1.5:          # 0.35 같은 비율이면 %로
+        bull, bear = bull * 100, bear * 100
+    return bull, bear
+
+
+def sp_fwd_eps():
+    """S&P 다우존스 지수 공식 S&P 500 이익 전망 엑셀 → 아직 발표 전 4분기 영업이익 전망(주당) 합"""
+    r = requests.get("https://www.spglobal.com/spdji/en/documents/additional-material/sp-500-eps-est.xlsx",
+                     headers=UA, timeout=60)
+    r.raise_for_status()
+    x = pd.read_excel(io.BytesIO(r.content), sheet_name=None, header=None)
+    sh = next((v for k, v in x.items() if "ESTIMATE" in k.upper()), next(iter(x.values())))
+    try:
+        return _fwd(sh)
+    except Exception:
+        print(f"[S&P 이익 전망] 시트 {list(x)} 모양:\n" + sh.iloc[:90, :8].to_string())
+        raise
+
+
+def _fwd(sh):
+    # 'ESTIMATES' 줄 아래: 첫 칸 = 분기 말 날짜, 그다음 숫자 칸 중 첫 번째 = 영업이익 전망(주당)
+    start = next(i for i in range(len(sh)) if str(sh.iat[i, 0]).strip().upper().startswith("ESTIMATES"))
+    rows = []
+    for i in range(start + 1, min(start + 20, len(sh))):
+        d = pd.to_datetime(str(sh.iat[i, 0]).split(" ")[0], errors="coerce")
+        if pd.isna(d):
+            if rows:
+                break
+            continue
+        nums = [pd.to_numeric(sh.iat[i, j], errors="coerce") for j in range(1, sh.shape[1])]
+        nums = [n for n in nums if pd.notna(n)]
+        if nums:
+            rows.append((d, float(nums[-1] if len(nums) == 1 else nums[2])))   # 칸: 가격, 영업 PE, 영업 EPS …
+    print("[S&P 이익 전망] 분기별 " + ", ".join(f"{d:%Y-%m} {v:.2f}" for d, v in rows))
+    q = [v for d, v in sorted(rows) if d > pd.Timestamp.today()][:4]
+    if len(q) < 4:
+        raise RuntimeError(f"앞으로 4분기 전망이 {len(q)}개뿐")
+    return pd.Series({pd.Timestamp.today().strftime("%Y-%m-%d"): sum(q)})
+
+
 def yahoo(sym):
     r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}", headers=UA,
                      timeout=60, params={"range": "3mo", "interval": "1d"})
@@ -145,6 +224,9 @@ def main():
         ("VIX3M", lambda: cboe_vix("VIX3M")),   # MI10 VIX÷VIX3M (11/30: 수집에서 빠져 11/23에 멈춰 있었음)
         ("IORB", lambda: fred("IORB", start)),   # MI05 10년 금리 − 기준금리(11/30: 수집에서 빠져 있었음)
         ("공포탐욕", cnn_fear_greed),
+        ("DGS2", lambda: fred("DGS2", start if "DGS2" in df.columns and df["DGS2"].notna().any()
+                              else (pd.Timestamp.today() - pd.DateOffset(years=10)).strftime("%Y-%m-%d"))),
+        ("SP_FWD_EPS", sp_fwd_eps),
         ("CPCE", lambda: cboe_cpce(df["CPCE"].last_valid_index() if "CPCE" in df.columns else None)),
     ]
     for col, f in jobs:
@@ -152,6 +234,18 @@ def main():
             add_new(df, col, f(), log)
         except Exception as e:
             fail.append(f"{col}: {e}")
+    try:   # CFTC: 두 칸을 한 번에
+        lo, sh = cftc_am(df["CFTC_AM_LONG"].last_valid_index() if "CFTC_AM_LONG" in df.columns else None)
+        add_new(df, "CFTC_AM_LONG", lo, log)
+        add_new(df, "CFTC_AM_SHORT", sh, log)
+    except Exception as e:
+        fail.append(f"CFTC: {e}")
+    try:
+        bull, bear = aaii()
+        add_new(df, "AAII_BULL", bull, log)
+        add_new(df, "AAII_BEAR", bear, log)
+    except Exception as e:
+        fail.append(f"AAII: {e}")
     # 하이일드 칸은 BAMLH0A0HYM2와 같은 값(예전부터 두 칸) → 같이 채운다
     if "하이일드" in df.columns and "BAMLH0A0HYM2" in df.columns:
         add_new(df, "하이일드", df["BAMLH0A0HYM2"].dropna(), log)

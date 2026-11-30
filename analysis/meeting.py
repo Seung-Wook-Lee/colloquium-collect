@@ -47,7 +47,8 @@ def names(s, fmt=lambda v: sg(v)):
 
 
 def market(m, P, V, F):
-    us, kr = VOTE.table(m, P, V), VOTE.table_kr(m, P, F, V)
+    E = opt(lambda: DR.long("가격10년_ETF좌수일별", dtype={"코드": str}))
+    us, kr = VOTE.table(m, P, V, E), VOTE.table_kr(m, P, F, V)
     rn = {no: nm for no, nm, _ in VOTE.RULES}
     out = ["**1. 마켓센터 (미스터 마켓): 바닥 가능성**", "", "| 시장 | 날짜 | 바닥권 기준 | 전 거래일 | 켜진 기준 |", "|---|---|---|---|---|"]
     for nm, t in (("미국", us), ("한국", kr)):

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pandas requests
+      - run: pip install pandas requests openpyxl xlrd
       - name: 수집
         env:
           FRED_KEY: ${{ secrets.FRED_KEY }}
