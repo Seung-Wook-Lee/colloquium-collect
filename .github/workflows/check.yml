@@ -1,0 +1,37 @@
+# 검증 (의장 11/30 "니가 토큰 쓰지 말고, 검증용 프로그램 칸을 만들어서 깃허브에서 돌려")
+# analysis/market_index/check_*.py 가운데 하나를 골라 돌리고, 결과 표를 실행 요약(Summary)과 로그에 남긴다.
+name: 검증
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "돌릴 검증 프로그램"
+        type: choice
+        required: true
+        default: check_vix
+        options:
+          - check_vix
+          - check_sector_ratio
+          - check_mi
+          - check_lows
+          - check_reverse2
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests
+      - name: 돌리기
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          python "analysis/market_index/${SCRIPT}.py" | tee out.txt
+          { echo "## 검증: ${SCRIPT}"; echo '```'; cat out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
