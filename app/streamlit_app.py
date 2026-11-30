@@ -351,7 +351,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
             else ("🟢" if t[c].dropna().iloc[-1] >= 1 else "⚪")
         fmt = {"MI01": "{:.1f}", "MI02": "{:+.2f}σ", "MI03": "{:.2f}", "MI04": "{:.2f}%", "MI05": "{:+.2f}%p",
                "MI06": "{:.1f}", "MI07": "{:.1f}", "MI10": "{:.2f}", "MI11": "{:.2f}", "MI12": "{:.1f}",
-               "MI16": "{:+.1f}%", "MI17": "{:+.2f}%p", "MI18": "{:+,.1f}억 달러", "MI21": "{:+.1f}%p", "MI22": "{:.1f}배", "MI23": "{:.4f}"}
+               "MI16": "{:+.1f}%", "MI17": "{:+.2f}%p", "MI18": "{:+,.1f}억 달러", "MI21": "{:+.1f}%p", "MI22": "{:.1f}배", "MI23": "{:.4f}", "MI24": "{:.2f}"}
         last = lambda k: vals.get(k, pd.Series(dtype=float)).dropna()
         rows = []
         for no, name, rule_txt in VOTE.RULES:
@@ -471,6 +471,11 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
          note="S&P 다우존스 지수 공식 전망 엑셀. 과거 전망 이력이 없어 11/30부터 쌓음. 골드만 그래프 5.")
     item("MI23", "RSP ÷ S&P 500(SPYM) 비율", _mv("MI23"), digits=4, title="동일 가중 ÷ 시가총액 가중",
          note="낮을수록 대형주 몇 개만 오르는 시장(쏠림). 일반 기준값을 찾지 못해 값만 보여 줍니다(켜진 수에 안 들어감).")
+    _lo = _mv("MI24 최저").dropna()
+    item("MI24", "성장주 ÷ 현금 (SPYG ÷ BIL)", _mv("MI24"), digits=2, title="S&P 500 성장주(SPYG) ÷ 단기 국채(BIL)",
+         lines=[(float(_lo.iloc[-1]), f"{VOTE.MI24_W // 5}주 최저(여기 닿으면 초록불)")] if len(_lo) else (),
+         note=f"성장주가 현금보다 {VOTE.MI24_W // 5}주 중 가장 약해진 날 초록불. 10년 시험: 26주 최저 = 바닥 구간 33개 중 14개, 켜진 날 45%가 구간 안 / "
+              "52주 최저 = 8개, 62%(analysis/market_index/check_sector_ratio.py). 의장 그래프 SPYG:BIL.")
     # 고객예탁금: 값만 보여 줌(의장 11/27). 신용잔고는 의장 11/27 20:06 "기준에서 빼세요"로 화면에서 뺌(수집은 계속).
     item("", "고객예탁금", g("고객예탁금"), unit="억원", digits=0, title="고객예탁금 (억원)",
          note="한투 증시자금 종합(금융투자협회 자료). 기준 없이 값만 봅니다.")
@@ -716,7 +721,7 @@ with box(6):   # 의장 11/30: 고른 센터만 보임
     if MI_US is not None:
         with st.container(border=True, key="card_mi_rules"):
             st.markdown("<div class='hd'><span class='no'>MI 초록불 기준</span></div>", unsafe_allow_html=True)
-            st.markdown("<div class='note'>미국 19개(MI01~MI08·MI10·MI11·MI14~MI22) + MI23 값만, 한국 13개(MI01~MI08·MI10~MI13·MI15, "
+            st.markdown("<div class='note'>미국 20개(MI01~MI08·MI10·MI11·MI14~MI22·MI24) + MI23 값만, 한국 13개(MI01~MI08·MI10~MI13·MI15, "
                         "MI08은 코스피, MI15는 한국 유니버스) · MI09 뺌 · 계산 analysis/market_index/vote.py</div>",
                         unsafe_allow_html=True)
             criteria_table(MI_US, MI_KR, MI_VALS, MI_F)
