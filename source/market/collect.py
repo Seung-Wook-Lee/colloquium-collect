@@ -20,6 +20,10 @@
     미국개인투자자협회(AAII) 투자심리 조사: 강세·약세 % (주 1번, 목요일) → AAII_BULL, AAII_BEAR
     S&P 다우존스 지수 S&P 500 이익 전망 엑셀: 앞으로 4분기 영업이익 전망 합(주당) → SP_FWD_EPS (과거 전망 이력은 없어 오늘부터 쌓음)
 
+11/30 19:52 의장 결정: S&P 다우존스가 자동 접속을 막아(403) S&P500 PER은 팩트셋 주간 보고서(Earnings Insight, 무료 PDF, 금요일)에서 받음.
+    본문 "The forward 12-month P/E ratio for the S&P 500 is 17.1" → SP_FWD_PE (보고서 날짜에 기록)
+    칸이 없으면 처음 한 번 10년치 보고서로 이력을 채움.
+
 실행: python source/market/collect.py [--dry]
 필요한 시크릿: FRED_KEY, DRIVE_URL, DRIVE_TOKEN
 """
@@ -29,6 +33,7 @@ import gzip
 import io
 import json
 import os
+import re
 import time
 
 import pandas as pd
@@ -126,6 +131,38 @@ def aaii():
     if bull.max() <= 1.5:          # 0.35 같은 비율이면 %로
         bull, bear = bull * 100, bear * 100
     return bull, bear
+
+
+FS_URL = "https://advantage.factset.com/hubfs/Website/Resources%20Section/Research%20Desk/Earnings%20Insight/EarningsInsight_{}.pdf"
+FS_PE = re.compile(r"forward\s+12-month\s+P/E\s+ratio\s+(?:for\s+the\s+S&P\s+500\s+)?is\s+(\d{1,2}\.\d)", re.I)
+
+
+def _fs_week(fri):
+    """그 주 보고서(금요일, 없으면 목요일·월요일 날짜, 뒤에 A 붙은 판) → (날짜, PER) 또는 None"""
+    from pypdf import PdfReader
+    for d in (fri, fri - pd.Timedelta(days=1), fri + pd.Timedelta(days=3)):
+        for suf in ("", "A"):
+            try:
+                g = requests.get(FS_URL.format(f"{d:%m%d%y}{suf}"), headers={"User-Agent": "colloquium-collect"}, timeout=60)
+            except Exception:
+                continue
+            if g.status_code == 200 and g.content[:4] == b"%PDF":
+                txt = " ".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(g.content)).pages[:3])
+                m = FS_PE.search(txt)
+                if m:
+                    return d, float(m.group(1))
+    return None
+
+
+def factset_pe(last=None):
+    """팩트셋 Earnings Insight 주간 보고서의 S&P500 향후 12개월 PER. last 다음 주부터, 없으면 10년치."""
+    from concurrent.futures import ThreadPoolExecutor
+    start = pd.Timestamp(last) + pd.Timedelta(days=1) if last is not None else pd.Timestamp.today() - pd.DateOffset(years=10)
+    fris = list(pd.date_range(start, pd.Timestamp.today(), freq="W-FRI"))
+    with ThreadPoolExecutor(8) as ex:
+        got = [x for x in ex.map(_fs_week, fris) if x]
+    print(f"[팩트셋 PER] 금요일 {len(fris)}주 중 {len(got)}주 받음" + (f", 마지막 {got[-1][0]:%Y-%m-%d} {got[-1][1]}" if got else ""))
+    return pd.Series({d.strftime("%Y-%m-%d"): v for d, v in got}, dtype=float).sort_index()
 
 
 def sp_fwd_eps():
@@ -227,6 +264,7 @@ def main():
         ("DGS2", lambda: fred("DGS2", start if "DGS2" in df.columns and df["DGS2"].notna().any()
                               else (pd.Timestamp.today() - pd.DateOffset(years=10)).strftime("%Y-%m-%d"))),
         # SP_FWD_EPS(sp_fwd_eps): S&P 다우존스 사이트가 자동 접속을 막음(403, 11/30) → 의장 결정 전까지 받지 않음
+        ("SP_FWD_PE", lambda: factset_pe(df["SP_FWD_PE"].last_valid_index() if "SP_FWD_PE" in df.columns else None)),
         ("CPCE", lambda: cboe_cpce(df["CPCE"].last_valid_index() if "CPCE" in df.columns else None)),
     ]
     for col, f in jobs:
