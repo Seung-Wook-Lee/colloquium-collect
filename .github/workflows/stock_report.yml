@@ -1,0 +1,27 @@
+# 종목 하나 돌리기 (analysis/stock.py) — 의장 11/30 "기업을 물어보면 센터를 코딩으로 돌려야"
+name: 종목 돌리기
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "종목 이름 또는 코드 (예: 삼성중공업, 010140, NVDA)"
+        required: true
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests
+      - name: 돌리기
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: |
+          python analysis/stock.py "${{ inputs.name }}"
+          echo "===== 종목 결과 끝 ====="
