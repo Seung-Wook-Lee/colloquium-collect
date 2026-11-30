@@ -52,8 +52,8 @@ def granger(x, ret):
     from statsmodels.tsa.stattools import grangercausalitytests
     d = pd.DataFrame({"ret": ret, "x": x}).dropna()
     k = max(1, VAR(d).select_order(20).aic)
-    a = grangercausalitytests(d[["ret", "x"]], [k], verbose=False)[k][0]["ssr_ftest"]
-    b = grangercausalitytests(d[["x", "ret"]], [k], verbose=False)[k][0]["ssr_ftest"]
+    a = grangercausalitytests(d[["ret", "x"]], [k])[k][0]["ssr_ftest"]
+    b = grangercausalitytests(d[["x", "ret"]], [k])[k][0]["ssr_ftest"]
     return k, a, b
 
 
