@@ -23,7 +23,7 @@
   MI15 맥클렐런 오실레이터(유니버스판, 20:12 역산값): 오른 종목 수 A·내린 종목 수 D로 (A − D) ÷ (A + D) × 1000의
        19일 지수이동평균 − 39일 지수이동평균. 미국 유니버스 ≤ −50, 한국 유니버스 ≤ −80이면 초록불.
   신용잔고는 기준에서 뺌(20:06).
-  MI16~MI22 (11/30, 미국만): 골드만삭스 '바닥 형성 세 조건' 그래프에서. 위 RULES 참고. MI17·MI20·MI21은 기준값 대기(값만).
+  MI16~MI22 (11/30, 미국만): 골드만삭스 '바닥 형성 세 조건' 그래프에서. 위 RULES 참고. MI23(RSP÷SPYM)은 일반 기준값이 없어 값만.
 미국 = MI01~MI08·MI10·MI11·MI14~MI22, 한국 = MI01~MI07·MI08(코스피)·MI10~MI13·MI15(한국 유니버스).
 """
 import os
@@ -53,17 +53,19 @@ RULES = [  # (번호, 이름, 기준 글)
     ("MI15", "맥클렐런 오실레이터 (유니버스)", "미국 −50 이하 / 한국 −80 이하"),
     # 11/30 의장 "코딩해서 넣어" — 골드만삭스 '바닥 형성 세 조건'(투자심리·연준 완화·포지션 축소) 그래프에서 (미국만)
     ("MI16", "S&P 500 동일 가중(RSP) 낙폭", "1년 최고 대비 −10% 이하 (조정의 표준 정의, 하락 확산)"),
-    ("MI17", "2년 금리 − 연준 기준금리", "기준값 의장 결정 대기"),
+    ("MI17", "2년 금리 − 연준 기준금리", "−1.0%p 이하 (2년 금리가 기준금리보다 1%p 넘게 낮으면 곧 인하, Tillberg 관찰)"),
     ("MI18", "미국 주식 ETF 자금 흐름 (SPYM + SPDR 섹터 11개, 4주 합)", "순유출 (0 미만)"),
     ("MI19", "섹터 자금 방어 쏠림 (4주 합)", "방어(필수소비재·유틸리티·헬스케어) 유입 + 이면서 기술·임의소비재·통신 유출 −"),
-    ("MI20", "자산운용사 S&P 500 선물 순매수 (CFTC, 총포지션 대비 %)", "10년 백분위 기준값 의장 결정 대기"),
-    ("MI21", "개인투자자 강세 − 약세 (AAII 조사)", "기준값 의장 결정 대기"),
+    ("MI20", "자산운용사 S&P 500 선물 순매수 (CFTC, 총포지션 대비 %)", "10년 백분위 10 이하 (포지션 극단 하위 10%, 업계 관행 90/10)"),
+    ("MI21", "개인투자자 강세 − 약세 (AAII 조사)", "10년 평균 − 2 표준편차 이하 (LPL Research 극단 비관 기준)"),
     ("MI22", "S&P 500 향후 12개월 PER (S&P 다우존스 이익 전망)", "15배 이하 (골드만 그래프의 과거 저점 14~15배)"),
+    ("MI23", "RSP ÷ S&P 500(SPYM) 비율", "일반 기준값 없음 — 값만 (의장 11/30 '일단 코딩')"),
 ]
 # 의장이 기준값을 정하기 전에는 값만 보여 주고 켜진 수·자료 수에 넣지 않는다(None)
-MI17_ON = None    # 2년 금리 − 기준금리 %p 이하
-MI20_ON = None    # CFTC 자산운용사 순매수 10년 백분위 이하
-MI21_ON = None    # AAII 강세 − 약세 %p 이하
+MI17_ON = -1.0    # 2년 금리 − 기준금리 %p 이하 (Seeking Alpha, J. Tillberg "Watch The 2-Year Treasury Yield For Fed Cut Insights")
+MI20_ON = 10      # CFTC 자산운용사 순매수 10년 백분위 이하 (포지션 지표 90/10 백분위 관행)
+MI21_SD = 2       # AAII 강세 − 약세가 10년 이동 평균 − 2 표준편차 이하 (LPL Research)
+MI23_ON = None    # RSP ÷ SPYM: 일반 기준값을 못 찾음 → 값만
 MI22_ON = 15      # 향후 12개월 PER 이하
 ETF_ALL = ["SPYM", "XLK", "XLC", "XLY", "XLF", "XLI", "XLB", "XLE", "XLV", "XLP", "XLU", "XLRE"]
 ETF_DEF = ["XLP", "XLU", "XLV"]          # 방어
@@ -161,6 +163,8 @@ def values(m, P=None, Vol=None, E=None):
     if P is not None and "RSP" in P:
         rsp = P["RSP"].dropna()
         v["MI16"] = (rsp / rsp.rolling(252, min_periods=1).max() - 1) * 100
+    if P is not None and {"RSP", "SPYM"} <= set(P.columns):
+        v["MI23"] = (P["RSP"] / P["SPYM"]).dropna()
     if "DGS2" in m and m["DGS2"].notna().any():
         pol = pd.concat([m["IOER"].dropna(), m["IORB"].dropna()]).sort_index()
         pol = pol[~pol.index.duplicated(keep="last")]
@@ -179,7 +183,9 @@ def values(m, P=None, Vol=None, E=None):
         v["MI20"] = weekly_daily(net)
         v["MI20 백분위"] = weekly_daily(net.rolling(520, min_periods=104).rank(pct=True) * 100)   # 10년(520주)
     if {"AAII_BULL", "AAII_BEAR"} <= set(m.columns):
-        v["MI21"] = weekly_daily(m["AAII_BULL"] - m["AAII_BEAR"])
+        sp = (m["AAII_BULL"] - m["AAII_BEAR"]).dropna()
+        v["MI21"] = weekly_daily(sp)
+        v["MI21 문턱"] = weekly_daily(sp.rolling(520, min_periods=104).mean() - MI21_SD * sp.rolling(520, min_periods=104).std())
     if "SP_FWD_EPS" in m and m["SP_FWD_EPS"].notna().any():
         eps = m["SP_FWD_EPS"].dropna()
         v["MI22"] = (spx / eps.reindex(eps.index.union(spx.index)).ffill(limit=10).reindex(spx.index)).dropna()
@@ -223,9 +229,11 @@ def signals(m, P=None, Vol=None, E=None):
     if "MI20" in v:
         S["MI20"] = f(v["MI20 백분위"] <= MI20_ON) if MI20_ON is not None else nan(v["MI20"])
     if "MI21" in v:
-        S["MI21"] = f(v["MI21"] <= MI21_ON) if MI21_ON is not None else nan(v["MI21"])
+        S["MI21"] = f(v["MI21"] <= v["MI21 문턱"].reindex(v["MI21"].index))
     if "MI22" in v:
         S["MI22"] = f(v["MI22"] <= MI22_ON)
+    if "MI23" in v:
+        S["MI23"] = nan(v["MI23"])
     return S
 
 
@@ -239,7 +247,7 @@ def table(m, P=None, Vol=None, E=None):
     """미국: 날마다 MI 켜짐(1)·꺼짐(0), 켜진 수, 켜진 비율(%). 날짜 = S&P500 거래일."""
     S = signals(m, P, Vol, E)
     cols = ["MI01", "MI02", "MI03", "MI04", "MI05", "MI06", "MI07", "MI08", "MI10", "MI11"]
-    cols += [c for c in ("MI14", "MI15", "MI16", "MI17", "MI18", "MI19", "MI20", "MI21", "MI22") if c in S]
+    cols += [c for c in ("MI14", "MI15", "MI16", "MI17", "MI18", "MI19", "MI20", "MI21", "MI22", "MI23") if c in S]
     return _table(S, m["SPX"].dropna().index, cols)
 
 

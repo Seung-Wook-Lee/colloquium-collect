@@ -335,7 +335,7 @@ def criteria_table(us, kr, vals, F):
         else ("🟢" if t[c].dropna().iloc[-1] >= 1 else "⚪")
     fmt = {"MI01": "{:.1f}", "MI02": "{:+.2f}σ", "MI03": "{:.2f}", "MI04": "{:.2f}%", "MI05": "{:+.2f}%p",
            "MI06": "{:.1f}", "MI07": "{:.1f}", "MI10": "{:.2f}", "MI11": "{:.2f}", "MI12": "{:.1f}",
-           "MI16": "{:+.1f}%", "MI17": "{:+.2f}%p", "MI18": "{:+,.1f}억 달러", "MI21": "{:+.1f}%p", "MI22": "{:.1f}배"}
+           "MI16": "{:+.1f}%", "MI17": "{:+.2f}%p", "MI18": "{:+,.1f}억 달러", "MI21": "{:+.1f}%p", "MI22": "{:.1f}배", "MI23": "{:.4f}"}
     last = lambda k: vals.get(k, pd.Series(dtype=float)).dropna()
     rows = []
     for no, name, rule_txt in VOTE.RULES:
@@ -439,18 +439,22 @@ _mv = lambda k: MI_VALS.get(k, pd.Series(dtype=float)) if MI_US is not None else
 item("MI16", "S&P 500 동일 가중(RSP) 낙폭", _mv("MI16"), unit="%", digits=1, title="RSP 1년 최고 대비 낙폭",
      lines=[(-10, "−10% 이하 초록불")], note="인공지능 주식만이 아니라 나머지 종목까지 하락이 번졌는지(골드만 그래프 6).")
 item("MI17", "2년 금리 − 연준 기준금리", _mv("MI17"), unit="%p", title="2년 금리(FRED DGS2) − 기준금리(IORB)",
-     note="0보다 낮을수록 시장이 금리 인하를 미리 반영(골드만 조건 2 연준 완화). 초록불 기준값은 의장 결정 대기.")
+     lines=[(VOTE.MI17_ON, f"{VOTE.MI17_ON:+g}%p 이하 초록불")],
+     note="0보다 낮을수록 시장이 금리 인하를 미리 반영(골드만 조건 2 연준 완화). 기준: −1%p보다 낮으면 곧 인하(J. Tillberg 관찰, 한 사람 기준).")
 item("MI18", "미국 주식 ETF 자금 흐름 (4주 합)", _mv("MI18"), unit="억 달러", digits=1, title="SPYM + SPDR 섹터 11개 4주 유입",
      lines=[(0, "0 미만 초록불")], note="유입 = 좌수 변화 × NAV (State Street 공식 이력). 골드만 그래프 11.")
 item("MI19", "섹터 자금 방어 쏠림 (4주 합)", _mv("MI19"), unit="억 달러", digits=1, title="방어 유입 − 기술·임의소비재·통신 유입",
      note="방어 = 필수소비재·유틸리티·헬스케어. 방어 유입 + 이면서 기술·임의소비재·통신 유출 − 이면 초록불. 골드만 그래프 15·16.")
 item("MI20", "자산운용사 S&P 500 선물 순매수", _mv("MI20"), unit="%", digits=1, title="CFTC 자산운용사 (매수 − 매도) ÷ (매수 + 매도)",
-     note="주 1번(화요일 기준). 골드만 그래프 12. 10년 백분위 초록불 기준값은 의장 결정 대기.")
+     note="주 1번(화요일 기준). 골드만 그래프 12. 초록불 = 10년 백분위 10 이하(포지션 지표 90/10 관행).")
 item("MI21", "개인투자자 강세 − 약세", _mv("MI21"), unit="%p", digits=1, title="AAII 투자심리 조사 강세 − 약세",
-     note="주 1번(목요일). 골드만 그래프 10(투자심리) 대신 공개 자료. 초록불 기준값은 의장 결정 대기.")
+     note="주 1번(목요일). 골드만 그래프 10(투자심리) 대신 공개 자료. 초록불 = 10년 평균 − 2 표준편차 이하(LPL Research)"
+          + (f", 지금 문턱 {_mv('MI21 문턱').dropna().iloc[-1]:+.1f}%p" if len(_mv('MI21 문턱').dropna()) else "") + ".")
 item("MI22", "S&P 500 향후 12개월 PER", _mv("MI22"), unit="배", digits=1, title="S&P 500 ÷ 앞으로 4분기 영업이익 전망",
      lines=[(VOTE.MI22_ON, f"{VOTE.MI22_ON:g}배 이하 초록불")],
      note="S&P 다우존스 지수 공식 전망 엑셀. 과거 전망 이력이 없어 11/30부터 쌓음. 골드만 그래프 5.")
+item("MI23", "RSP ÷ S&P 500(SPYM) 비율", _mv("MI23"), digits=4, title="동일 가중 ÷ 시가총액 가중",
+     note="낮을수록 대형주 몇 개만 오르는 시장(쏠림). 일반 기준값을 찾지 못해 값만 보여 줍니다(켜진 수에 안 들어감).")
 # 고객예탁금: 값만 보여 줌(의장 11/27). 신용잔고는 의장 11/27 20:06 "기준에서 빼세요"로 화면에서 뺌(수집은 계속).
 item("", "고객예탁금", g("고객예탁금"), unit="억원", digits=0, title="고객예탁금 (억원)",
      note="한투 증시자금 종합(금융투자협회 자료). 기준 없이 값만 봅니다.")
@@ -691,7 +695,7 @@ st.subheader("6. 기타")
 if MI_US is not None:
     with st.container(border=True, key="card_mi_rules"):
         st.markdown("<div class='hd'><span class='no'>MI 초록불 기준</span></div>", unsafe_allow_html=True)
-        st.markdown("<div class='note'>미국 19개(MI01~MI08·MI10·MI11·MI14~MI22, 이 중 MI17·MI20·MI21은 기준값 대기라 값만), 한국 13개(MI01~MI08·MI10~MI13·MI15, "
+        st.markdown("<div class='note'>미국 19개(MI01~MI08·MI10·MI11·MI14~MI22) + MI23 값만, 한국 13개(MI01~MI08·MI10~MI13·MI15, "
                     "MI08은 코스피, MI15는 한국 유니버스) · MI09 뺌 · 계산 analysis/market_index/vote.py</div>",
                     unsafe_allow_html=True)
         criteria_table(MI_US, MI_KR, MI_VALS, MI_F)
