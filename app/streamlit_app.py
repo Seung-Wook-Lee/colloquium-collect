@@ -809,3 +809,7 @@ def _map():
 
 _map()
 _HIDE.empty()   # 고르지 않은 센터는 지움
+if SEL:   # 의장 11/30 15:21 "제일 아래에도 있어야지"
+    st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
+    _b, _ = st.columns([1, 5])
+    _b.button("← 닫기 (다섯 센터로)", on_click=_open, args=(0,), width="stretch", key="close_center_bottom")
