@@ -486,7 +486,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
     item("MI21", "개인투자자 강세 − 약세", _mv("MI21"), unit="%p", digits=1, title="AAII 투자심리 조사 강세 − 약세",
          note="주 1번(목요일). 골드만 그래프 10(투자심리) 대신 공개 자료. 초록불 = 10년 평균 − 2 표준편차 이하(LPL Research)"
               + (f", 지금 문턱 {_mv('MI21 문턱').dropna().iloc[-1]:+.1f}%p" if len(_mv('MI21 문턱').dropna()) else "") + ".")
-    item("MI22", "S&P 500 향후 12개월 PER", _mv("MI22"), unit="배", digits=1, title="S&P 500 ÷ 앞으로 4분기 영업이익 전망",
+    item("MI22", "S&P 500 향후 12개월 PER", _mv("MI22"), unit="배", digits=1, title="팩트셋 주간 보고서(Earnings Insight)의 S&P 500 향후 12개월 PER",
          lines=[(VOTE.MI22_ON, f"{VOTE.MI22_ON:g}배 이하 초록불")],
          note="S&P 다우존스 지수 공식 전망 엑셀. 과거 전망 이력이 없어 11/30부터 쌓음. 골드만 그래프 5.")
     item("MI23", "RSP ÷ S&P 500(SPYM) 비율", _mv("MI23"), digits=4, title="동일 가중 ÷ 시가총액 가중",

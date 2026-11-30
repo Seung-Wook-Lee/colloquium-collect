@@ -59,7 +59,7 @@ RULES = [  # (번호, 이름, 기준 글)
     ("MI19", "섹터 자금 방어 쏠림 (4주 합)", "방어(필수소비재·유틸리티·헬스케어) 유입 + 이면서 기술·임의소비재·통신 유출 −"),
     ("MI20", "자산운용사 S&P 500 선물 순매수 (CFTC, 총포지션 대비 %)", "10년 백분위 10 이하 (포지션 극단 하위 10%, 업계 관행 90/10)"),
     ("MI21", "개인투자자 강세 − 약세 (AAII 조사)", "10년 평균 − 2 표준편차 이하 (LPL Research 극단 비관 기준)"),
-    ("MI22", "S&P 500 향후 12개월 PER (S&P 다우존스 이익 전망)", "15배 이하 (골드만 그래프의 과거 저점 14~15배)"),
+    ("MI22", "S&P 500 향후 12개월 PER (팩트셋 주간 보고서, 11/30 의장)", "15배 이하 (골드만 그래프의 과거 저점 14~15배)"),
     ("MI23", "RSP ÷ S&P 500(SPYM) 비율", "일반 기준값 없음 — 값만 (의장 11/30 '일단 코딩')"),
     # 11/30 16:39 의장 "1번은 바로 MI에" — check_sector_ratio.py 시험 1위(10년 바닥 구간 8/33, 켜진 날 62%가 구간 안)
     ("MI24", "성장주 ÷ 현금 (SPYG ÷ BIL)", "26주 최저 (의장 11/30 확정)"),
@@ -208,7 +208,10 @@ def values(m, P=None, Vol=None, E=None):
         sp = (m["AAII_BULL"] - m["AAII_BEAR"]).dropna()
         v["MI21"] = weekly_daily(sp)
         v["MI21 문턱"] = weekly_daily(sp.rolling(520, min_periods=104).mean() - MI21_SD * sp.rolling(520, min_periods=104).std())
-    if "SP_FWD_EPS" in m and m["SP_FWD_EPS"].notna().any():
+    if "SP_FWD_PE" in m and m["SP_FWD_PE"].notna().any():   # 11/30 의장: 팩트셋 주간 보고서 S&P500 향후 12개월 PER(금요일) → 다음 보고서까지 그대로
+        pe = m["SP_FWD_PE"].dropna()
+        v["MI22"] = pe.reindex(pe.index.union(spx.index)).ffill(limit=10).reindex(spx.index).dropna()
+    elif "SP_FWD_EPS" in m and m["SP_FWD_EPS"].notna().any():
         eps = m["SP_FWD_EPS"].dropna()
         v["MI22"] = (spx / eps.reindex(eps.index.union(spx.index)).ffill(limit=10).reindex(spx.index)).dropna()
     return v
