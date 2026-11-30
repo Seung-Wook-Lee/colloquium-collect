@@ -732,79 +732,79 @@ with box(6):   # 의장 11/30: 고른 센터만 보임
 
 # ---------------- 맨 앞 센터 지도 (의장 11/30: 각 센터의 역할과 주요 결과가 한눈에) ----------------
 def _map():
+    """맨 앞 센터 지도: 센터마다 색 칸 하나(역할·큰 숫자·주요 결과 줄), 아래 '열기' (의장 11/30 15:22 디자인)"""
     nm = dict(US + KR)
     sg = lambda v, d=1: (f"<span class='up'>{v:+.{d}f}</span>" if v > 0 else f"<span class='down'>{v:+.{d}f}</span>").replace("-", "−")
     cards = []
 
-    def card(no, title, role, big, lines, anchor):
-        ln = "".join(f"<div class='ln'>{x}</div>" for x in lines)
-        cards.append(f"<div class='c'><div class='t'>{no}. {title}</div><div class='r'>{role}</div>"
-                     f"<div class='big'>{big}</div>{ln}</div>")
+    def card(no, title, role, big, sub, rows):
+        """rows: (이름, 값) — 한 줄에 하나"""
+        rr = "".join(f"<div class='row'><span class='k'>{k}</span><span class='v'>{v}</span></div>" for k, v in rows)
+        cards.append(f"<div class='c c{no}'><div class='head'><div class='t'>{no}. {title}</div><div class='r'>{role}</div></div>"
+                     f"<div class='body'><div class='big'>{big}</div><div class='sub'>{sub}</div><div class='rows'>{rr}</div></div></div>")
 
+    names = lambda s, f=lambda v: sg(v): "<br>".join(f"<b>{nm.get(t, t)}</b> {f(v)}" for t, v in s.items())
     # 1. 마켓
     try:
-        a, b = MI_US.dropna(subset=["켜진 수"]).iloc[-1], MI_KR.dropna(subset=["켜진 수"]).iloc[-1]
+        tu, tk = MI_US.dropna(subset=["켜진 수"]), MI_KR.dropna(subset=["켜진 수"])
+        a, b = tu.iloc[-1], tk.iloc[-1]
         card(1, "마켓센터", "미스터 마켓 · 바닥 가능성",
-             f"{int(a['켜진 수'])}<small>/ {int(a['자료 수'])} 미국</small> {int(b['켜진 수'])}<small>/ {int(b['자료 수'])} 한국</small>",
-             ["우리가 기다리는 바닥권 기준 중 켜진 개수",
-              f"<span class='dim'>미국 {MI_US.dropna(subset=['켜진 수']).index[-1]:%m-%d} · 한국 {MI_KR.dropna(subset=['켜진 수']).index[-1]:%m-%d}</span>"],
-             "sec-1")
+             f"{int(a['켜진 수'])}<small>/{int(a['자료 수'])}</small> <span class='sep'>·</span> {int(b['켜진 수'])}<small>/{int(b['자료 수'])}</small>",
+             "바닥권 기준 중 켜진 수 (미국 · 한국)",
+             [("미국", f"{int(a['켜진 수'])}개 켜짐 <span class='dim'>({tu.index[-1]:%m-%d}, 전 거래일 {int(tu['켜진 수'].iloc[-2])}개)</span>"),
+              ("한국", f"{int(b['켜진 수'])}개 켜짐 <span class='dim'>({tk.index[-1]:%m-%d}, 전 거래일 {int(tk['켜진 수'].iloc[-2])}개)</span>")])
     except Exception:
-        card(1, "마켓센터", "미스터 마켓 · 바닥 가능성", "—", ["자료 없음"], "sec-1")
-    # 2. 밸류: 나스닥100 대비 3달 상대 강도 위·아래 3개 (미국)
+        card(1, "마켓센터", "미스터 마켓 · 바닥 가능성", "—", "자료 없음", [])
+    # 2. 밸류
     try:
         r = RT["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
-        card(2, "밸류센터", "미스 밸류 · 기업 보고", f"{nm.get(r.index[-1], r.index[-1])} {sg(r.iloc[-1])}<small>가장 강함</small>",
-             ["상대 강도(나스닥100 대비 3달, %포인트)", "강함 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in r.tail(3).iloc[::-1].items()),
-              "약함 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in r.head(3).items())], "sec-2")
+        card(2, "밸류센터", "미스 밸류 · 기업 보고", f"{nm.get(r.index[-1], r.index[-1])} {sg(r.iloc[-1])}",
+             "상대 강도 1위 (나스닥100 대비 3달, %포인트)",
+             [("강함", names(r.tail(3).iloc[::-1])), ("약함", names(r.head(3)))])
     except Exception:
-        card(2, "밸류센터", "미스 밸류 · 기업 보고", "—", ["자료 없음"], "sec-2")
-    # 3. 차트: 10개월선 위 종목 수, 52주 고가 가까운 종목
+        card(2, "밸류센터", "미스 밸류 · 기업 보고", "—", "자료 없음", [])
+    # 3. 차트
     try:
         u, k = CT.reindex([t for t, _ in US]), CT.reindex([t for t, _ in KR])
-        hi = CT.reindex([t for t, _ in US + KR])["C07"].dropna().sort_values().tail(3).iloc[::-1]
-        lo = CT.reindex([t for t, _ in US + KR])["C06"].dropna().sort_values().head(3)
+        both = CT.reindex([t for t, _ in US + KR])
         card(3, "차트센터", "미스 차트 · 차트 보고",
-             f"{int((u['C06'] > 0).sum())}<small>/ {int(u['C06'].notna().sum())} 미국</small> {int((k['C06'] > 0).sum())}<small>/ {int(k['C06'].notna().sum())} 한국</small>",
-             ["10개월선 위에 있는 종목 수",
-              "52주 고가 근접 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in hi.items()),
-              "10개월선 아래 깊음 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in lo.items())], "sec-3")
+             f"{int((u['C06'] > 0).sum())}<small>/{int(u['C06'].notna().sum())}</small> <span class='sep'>·</span> "
+             f"{int((k['C06'] > 0).sum())}<small>/{int(k['C06'].notna().sum())}</small>",
+             "10개월선 위 종목 수 (미국 · 한국)",
+             [("52주 고가 근접", names(both["C07"].dropna().sort_values().tail(3).iloc[::-1])),
+              ("10개월선 아래 깊음", names(both["C06"].dropna().sort_values().head(3)))])
     except Exception:
-        card(3, "차트센터", "미스 차트 · 차트 보고", "—", ["자료 없음"], "sec-3")
-    # 4. 수급: 한국 외국인 20일, 미국 공매도 커버일수
+        card(3, "차트센터", "미스 차트 · 차트 보고", "—", "자료 없음", [])
+    # 4. 수급
     try:
         f = FK["FLOW01"].dropna().sort_values()
-        lines = ["한국 외국인 20일 순매수 · 사는 쪽 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in f.tail(2).iloc[::-1].items()),
-                 "파는 쪽 " + " · ".join(f"<b>{nm.get(t, t)}</b> {sg(v)}" for t, v in f.head(2).items())]
+        rows = [("외국인 사는 쪽", names(f.tail(2).iloc[::-1])), ("외국인 파는 쪽", names(f.head(2)))]
         if FU is not None and "FLOW01" in FU:
-            c = FU["FLOW01"].dropna().sort_values().tail(2).iloc[::-1]
-            lines.append("미국 공매도 커버일수 큼 " + " · ".join(f"<b>{nm.get(t, t)}</b> {v:.1f}일" for t, v in c.items()))
+            rows.append(("미국 공매도 커버일수", names(FU["FLOW01"].dropna().sort_values().tail(2).iloc[::-1], lambda v: f"{v:.1f}일")))
         card(4, "수급분석센터", "누가 사고 파는가 · 한국·미국 따로",
-             f"{int((f > 0).sum())}<small>/ {len(f)} 한국 외국인 순매수</small>", lines, "sec-4")
+             f"{int((f > 0).sum())}<small>/{len(f)}</small>", "한국 외국인 20일 순매수 종목 수", rows)
     except Exception:
-        card(4, "수급분석센터", "누가 사고 파는가", "—", ["자료 없음"], "sec-4")
+        card(4, "수급분석센터", "누가 사고 파는가", "—", "자료 없음", [])
     # 5. 퀀트
     try:
         z = Q1.iloc[-1]
-        card(5, "퀀트센터", "뚜지 · 투자전략(미국)", f"{int(z['단계'])}<small>단계</small>",
-             [f"Q01 S&P 500 주봉 이동평균 묶음: <b>{z['단계 이름']}</b>",
-              f"가장 위 선 대비 {sg(z['가장 위 선 대비%'])}% · 오르는 선 {int(z['오르는 선'])}/6",
-              f"<span class='dim'>지난주: {Q1['단계 이름'].iloc[-2]}</span>"], "sec-5")
+        card(5, "퀀트센터", "뚜지 · 투자전략 (미국)", f"{int(z['단계'])}<small>단계</small>",
+             f"Q01 S&P 500 주봉 이동평균 묶음 ({Q1.index[-1]:%m-%d})",
+             [("이번 주", f"<b>{z['단계 이름']}</b>"), ("가장 위 선 대비", f"{sg(z['가장 위 선 대비%'])}%"),
+              ("오르는 선", f"{int(z['오르는 선'])}/6"), ("지난주", Q1['단계 이름'].iloc[-2])])
     except Exception:
-        card(5, "퀀트센터", "뚜지 · 투자전략", "—", ["자료 없음"], "sec-5")
+        card(5, "퀀트센터", "뚜지 · 투자전략", "—", "자료 없음", [])
     with MAP.container():
         if SEL:
             c1, _ = st.columns([1, 5])
             c1.button("← 닫기 (다섯 센터로)", on_click=_open, args=(0,), width="stretch", key="close_center")
             return
-        st.markdown("<div class='note'>센터 칸 아래 '열기'를 누르면 그 센터만 열립니다. 닫으면 이 화면으로 돌아옵니다.</div>",
-                    unsafe_allow_html=True)
         cols = st.columns(5, gap="small")
         for i, (col, html_) in enumerate(zip(cols, cards), start=1):
             with col:
-                st.markdown("<div class='map one'>" + html_ + "</div>", unsafe_allow_html=True)
+                st.markdown(html_, unsafe_allow_html=True)
                 st.button("열기", key=f"open_{i}", on_click=_open, args=(i,), width="stretch")
-        st.button("6. 기타 (기준표) 열기", key="open_6", on_click=_open, args=(6,))
+        st.button("6. 기타 · 기준표 열기", key="open_6", on_click=_open, args=(6,), width="stretch")
 
 
 _map()

@@ -110,6 +110,38 @@ div.st-key-card_mi_lights div[data-testid="stButtonGroup"] button {background: r
 .st-key-hidden_centers {display: none !important;}
 .map.one {grid-template-columns: 1fr; margin: 0 0 6px 0;}
 .map.one .c {min-height: 230px;}
+/* 센터 지도 칸 (의장 11/30 15:22: 더 예쁘게, 여러 색, 읽기 쉽게, 빈 곳 없이 꽉) */
+div[data-testid="stColumn"] .c {display: flex; flex-direction: column; min-height: calc(100vh - 230px); border-radius: 16px;
+    overflow: hidden; background: #ffffff; box-shadow: 0 6px 20px rgba(15,23,42,0.10); border: none; margin-bottom: 8px;}
+.c .head {padding: 16px 18px 14px 18px; color: #ffffff;}
+.c .head .t {font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em;}
+.c .head .r {font-size: 0.85rem; opacity: 0.9; margin-top: 2px;}
+.c .body {flex: 1; padding: 16px 18px 18px 18px; display: flex; flex-direction: column;}
+.c .big {font-size: 2.7rem; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; color: #0f172a;}
+.c .big small {font-size: 1.2rem; font-weight: 700; color: #64748b; margin-left: 2px;}
+.c .big .sep {color: #cbd5e1; font-weight: 400; margin: 0 4px;}
+.c .sub {font-size: 0.88rem; color: #475569; margin: 6px 0 14px 0; font-weight: 600;}
+.c .rows {display: flex; flex-direction: column; gap: 10px;}
+.c .row {background: #f8fafc; border-radius: 10px; padding: 9px 12px;}
+.c .row .k {display: block; font-size: 0.75rem; font-weight: 700; color: #64748b; margin-bottom: 3px;}
+.c .row .v {display: block; font-size: 0.98rem; line-height: 1.55; color: #0f172a;}
+.c .up {color: #e0313b; font-weight: 700;}
+.c .down {color: #1f5fd6; font-weight: 700;}
+.c .dim {color: #94a3b8; font-size: 0.85rem;}
+.c1 .head {background: linear-gradient(135deg, #047857, #10b981);}
+.c2 .head {background: linear-gradient(135deg, #4338ca, #818cf8);}
+.c3 .head {background: linear-gradient(135deg, #c2410c, #f59e0b);}
+.c4 .head {background: linear-gradient(135deg, #6d28d9, #c084fc);}
+.c5 .head {background: linear-gradient(135deg, #0e7490, #22d3ee);}
+.c1 .row {border-left: 4px solid #10b981;} .c2 .row {border-left: 4px solid #818cf8;} .c3 .row {border-left: 4px solid #f59e0b;}
+.c4 .row {border-left: 4px solid #c084fc;} .c5 .row {border-left: 4px solid #22d3ee;}
+div[class*="st-key-open_"] button {min-height: 44px; border-radius: 12px; font-weight: 800; font-size: 1rem; color: #ffffff;
+    border: none;}
+div[class*="st-key-open_"] button p {font-size: 1rem; font-weight: 800;}
+div.st-key-open_1 button {background: #059669;} div.st-key-open_2 button {background: #4f46e5;}
+div.st-key-open_3 button {background: #ea580c;} div.st-key-open_4 button {background: #7c3aed;}
+div.st-key-open_5 button {background: #0891b2;} div.st-key-open_6 button {background: #334155;}
+div[class*="st-key-open_"] button:hover {filter: brightness(1.1); color: #ffffff;}
 .role {font-size: 0.8rem; color: #6b7280; margin: 0.2rem 0 0.8rem 0;}
 .warn {background: #fff1f2; color: #b91c1c; border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; margin-bottom: 6px;}
 </style>
