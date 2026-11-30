@@ -60,6 +60,8 @@ RULES = [  # (번호, 이름, 기준 글)
     ("MI21", "개인투자자 강세 − 약세 (AAII 조사)", "10년 평균 − 2 표준편차 이하 (LPL Research 극단 비관 기준)"),
     ("MI22", "S&P 500 향후 12개월 PER (S&P 다우존스 이익 전망)", "15배 이하 (골드만 그래프의 과거 저점 14~15배)"),
     ("MI23", "RSP ÷ S&P 500(SPYM) 비율", "일반 기준값 없음 — 값만 (의장 11/30 '일단 코딩')"),
+    # 11/30 16:39 의장 "1번은 바로 MI에" — check_sector_ratio.py 시험 1위(10년 바닥 구간 8/33, 켜진 날 62%가 구간 안)
+    ("MI24", "성장주 ÷ 현금 (SPYG ÷ BIL)", "26주(126거래일) 최저 (신저가 규칙, 의장 결정 대기: 26주·52주)"),
 ]
 # 의장이 기준값을 정하기 전에는 값만 보여 주고 켜진 수·자료 수에 넣지 않는다(None)
 MI17_ON = -1.0    # 2년 금리 − 기준금리 %p 이하 (Seeking Alpha, J. Tillberg "Watch The 2-Year Treasury Yield For Fed Cut Insights")
@@ -67,6 +69,7 @@ MI20_ON = 10      # CFTC 자산운용사 순매수 10년 백분위 이하 (포�
 MI21_SD = 2       # AAII 강세 − 약세가 10년 이동 평균 − 2 표준편차 이하 (LPL Research)
 MI23_ON = None    # RSP ÷ SPYM: 일반 기준값을 못 찾음 → 값만
 MI22_ON = 15      # 향후 12개월 PER 이하
+MI24_W = 126      # SPYG ÷ BIL 신저가 기간(거래일). 26주 = 바닥 구간 14/33·켜진 날 45% 구간 안, 52주 = 8/33·62%
 ETF_ALL = ["SPYM", "XLK", "XLC", "XLY", "XLF", "XLI", "XLB", "XLE", "XLV", "XLP", "XLU", "XLRE"]
 ETF_DEF = ["XLP", "XLU", "XLV"]          # 방어
 ETF_GRO = ["XLK", "XLY", "XLC"]          # 기술·임의소비재·통신
@@ -165,6 +168,10 @@ def values(m, P=None, Vol=None, E=None):
         v["MI16"] = (rsp / rsp.rolling(252, min_periods=1).max() - 1) * 100
     if P is not None and {"RSP", "SPYM"} <= set(P.columns):
         v["MI23"] = (P["RSP"] / P["SPYM"]).dropna()
+    if P is not None and {"SPYG", "BIL"} <= set(P.columns):
+        r = (P["SPYG"] / P["BIL"]).dropna()
+        v["MI24"] = r
+        v["MI24 최저"] = r.rolling(MI24_W, min_periods=int(MI24_W * 0.95)).min()
     if "DGS2" in m and m["DGS2"].notna().any():
         pol = pd.concat([m["IOER"].dropna(), m["IORB"].dropna()]).sort_index()
         pol = pol[~pol.index.duplicated(keep="last")]
@@ -234,6 +241,9 @@ def signals(m, P=None, Vol=None, E=None):
         S["MI22"] = f(v["MI22"] <= MI22_ON)
     if "MI23" in v:
         S["MI23"] = nan(v["MI23"])
+    if "MI24" in v:
+        lo = v["MI24 최저"]
+        S["MI24"] = f(v["MI24"] <= lo).where(lo.notna())
     return S
 
 
@@ -247,7 +257,7 @@ def table(m, P=None, Vol=None, E=None):
     """미국: 날마다 MI 켜짐(1)·꺼짐(0), 켜진 수, 켜진 비율(%). 날짜 = S&P500 거래일."""
     S = signals(m, P, Vol, E)
     cols = ["MI01", "MI02", "MI03", "MI04", "MI05", "MI06", "MI07", "MI08", "MI10", "MI11"]
-    cols += [c for c in ("MI14", "MI15", "MI16", "MI17", "MI18", "MI19", "MI20", "MI21", "MI22", "MI23") if c in S]
+    cols += [c for c in ("MI14", "MI15", "MI16", "MI17", "MI18", "MI19", "MI20", "MI21", "MI22", "MI23", "MI24") if c in S]
     return _table(S, m["SPX"].dropna().index, cols)
 
 
