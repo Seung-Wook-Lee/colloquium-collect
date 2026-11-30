@@ -142,6 +142,8 @@ def main():
                              else (pd.Timestamp.today() - pd.DateOffset(years=10)).strftime("%Y-%m-%d"))),
         ("VIX", cboe_vix),
         ("OVX", lambda: cboe_vix("OVX")),   # 원유 변동성 지수(의장 11/27 20:54, MI07)
+        ("VIX3M", lambda: cboe_vix("VIX3M")),   # MI10 VIX÷VIX3M (11/30: 수집에서 빠져 11/23에 멈춰 있었음)
+        ("IORB", lambda: fred("IORB", start)),   # MI05 10년 금리 − 기준금리(11/30: 수집에서 빠져 있었음)
         ("공포탐욕", cnn_fear_greed),
         ("CPCE", lambda: cboe_cpce(df["CPCE"].last_valid_index() if "CPCE" in df.columns else None)),
     ]

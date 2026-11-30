@@ -313,7 +313,7 @@ def market_funds(kis, dry):
     print("[증시자금] 드라이브에 씀")
 
 
-def foreign_flow(kis, sub, dry):
+def foreign_flow(kis, sub, dry, day=None):
     """MI13 외국인 순매도(의장 11/27 20:06): 한국 종목 투자자별 순매수 거래대금(백만원)
     한투 종목별 투자자매매동향(일별) FHPTJ04160001 → 드라이브 가격10년_국내수급.csv.gz(날짜·코드·외국인·기관·개인·종가)
     파일에 이미 있는 종목(한국 유니버스 개별주)만, 종목마다 마지막 날짜 다음 날부터 덧붙인다. 장 마감(15:40) 뒤라 밤 8시에 받는다."""
@@ -323,7 +323,8 @@ def foreign_flow(kis, sub, dry):
     old = old.drop_duplicates(["날짜", "코드"], keep="last")
     last = old.groupby("코드")["날짜"].max()
     codes = [c for c in (t.split(".")[0] for t in sub) if c in last.index]
-    today = pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y%m%d")
+    # 기준일 = 이번에 받은 가격의 거래일(11/30: 11/27 밤 수집이 토요일 새벽에 늦게 돌아 새 0줄 — 거래일로 묻도록)
+    today = pd.Timestamp(day).strftime("%Y%m%d") if day else pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y%m%d")
     cols = {"frgn_ntby_tr_pbmn": "외국인", "orgn_ntby_tr_pbmn": "기관", "prsn_ntby_tr_pbmn": "개인", "stck_clpr": "종가"}
     rows = []
     for code in codes:
@@ -369,7 +370,7 @@ def main():
         except Exception as e:
             print(f"[증시자금] 못 받음 ({e})")
         try:
-            foreign_flow(kis, sub, a.dry)
+            foreign_flow(kis, sub, a.dry, day)
         except Exception as e:
             print(f"[국내수급] 못 받음 ({e})")
     val = values(a.market, kis, sub)

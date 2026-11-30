@@ -24,18 +24,19 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import vote as VOTE  # noqa: E402
 
 _AN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "analysis")
-for _d in ("chart", "value", "flow", os.path.join("flow", "kr"), os.path.join("flow", "us")):
+for _d in ("chart", "value", "quant", "flow", os.path.join("flow", "kr"), os.path.join("flow", "us")):
     sys.path.insert(0, os.path.join(_AN, _d))
 import chart as CHART  # noqa: E402
 import value as VALUE  # noqa: E402
 import flow_kr as FLOW_KR  # noqa: E402
 import flow_us as FLOW_US  # noqa: E402
+import quant as QUANT  # noqa: E402
 
 import style as S  # noqa: E402
 
 # 스트림릿 서버는 한 번 불러온 모듈을 기억해 두므로, 새 코드가 올라오면 바로 쓰도록 매번 다시 불러온다
 import importlib  # noqa: E402
-for _m in (CTA, VOTE, S, CHART, VALUE, FLOW_KR, FLOW_US):
+for _m in (CTA, VOTE, S, CHART, VALUE, FLOW_KR, FLOW_US, QUANT):
     importlib.reload(_m)
 
 st.set_page_config(page_title="스튜디오 톰앤수 회의", layout="wide")
@@ -627,11 +628,30 @@ with st.container(border=True, key="card_4-2"):
                   note=f"FINRA 공매도 잔고(2주마다, 마지막 결제일 {last}) · FLOW05 13F는 자료 없음")
 
 
-# 5. 퀀트센터 — 내용은 의장 지시 후
+# 5. 퀀트센터 — 하루에 하나씩(의장 11/29), 미국만
 st.markdown("<div id='sec-5' class='anchor'></div>", unsafe_allow_html=True)
 st.subheader("5. 퀀트센터 (뚜지)")
+Q1 = opt(lambda: QUANT.q01(P["^GSPC"]))
 with st.container(border=True, key="card_5-1"):
-    st.markdown("<div class='note'>투자전략 발표 자리입니다. 내용은 의장님 지시를 받은 뒤 채웁니다.</div>", unsafe_allow_html=True)
+    st.markdown("<div class='hd'><span class='no'>Q01. S&P 500 주봉 이동평균 묶음 상태</span></div>", unsafe_allow_html=True)
+    if Q1 is None or Q1.empty:
+        st.markdown("<div class='warn'>S&P 500 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
+    else:
+        z = Q1.iloc[-1]
+        st.markdown(f"<div class='mkt-h'>{int(z['단계'])}. {z['단계 이름']}</div>", unsafe_allow_html=True)
+        st.markdown("<div class='note'>묶음 = 50·55·60·65·70·75주 이동평균, 기울기 = 4주 전 대비. 단계 이름은 의장 제공 그래프에 적힌 글 그대로 "
+                    "(1 묶음 위·6개 모두 상승 / 2 묶음 안 / 3 이번 주 묶음 아래로 뚫음 / 4 아래·일부 선 하락 / 5 아래·6개 모두 하락)</div>",
+                    unsafe_allow_html=True)
+        q = Q1.tail(8).iloc[::-1].reset_index().rename(columns={"index": "주"})
+        q["주"] = pd.to_datetime(q["주"]).dt.strftime("%m-%d")
+        for c in ["S&P 500", "50주선", "75주선", "110주선"]:
+            q[c] = q[c].map(lambda x: f"{x:,.1f}")
+        for c in ["가장 위 선 대비%", "가장 아래 선 대비%"]:
+            q[c] = q[c].map(lambda x: f"{x:+.1f}".replace("-", "−"))
+        q["오르는 선"] = q["오르는 선"].map(lambda x: f"{int(x)}/6")
+        q["단계"] = q["단계"].astype(int).astype(str) + ". " + q["단계 이름"]
+        cols = ["주", "S&P 500", "50주선", "75주선", "110주선", "위치", "오르는 선", "가장 위 선 대비%", "가장 아래 선 대비%", "단계"]
+        st.markdown(S.table(q[cols], color_cols=("가장 위 선 대비%", "가장 아래 선 대비%")), unsafe_allow_html=True)
 
 # ---------------- 맨 아래: MI 기준 ----------------
 st.markdown("<div id='sec-6' class='anchor'></div>", unsafe_allow_html=True)
@@ -646,7 +666,8 @@ if MI_US is not None:
 
 for _key, _title, _rules in (("card_v_rules", "밸류 V01~V13 기준", VALUE.RULES), ("card_c_rules", "차트 C01~C10·C12 기준", CHART.RULES),
                              ("card_fk_rules", "한국 수급 FLOW01~FLOW07 기준", FLOW_KR.RULES),
-                             ("card_fu_rules", "미국 수급 FLOW01~FLOW05 기준", FLOW_US.RULES)):
+                             ("card_fu_rules", "미국 수급 FLOW01~FLOW05 기준", FLOW_US.RULES),
+                             ("card_q_rules", "퀀트 Q01~ 기준", QUANT.RULES)):
     with st.container(border=True, key=_key):
         st.markdown(f"<div class='hd'><span class='no'>{_title}</span></div>", unsafe_allow_html=True)
         st.markdown(S.table(pd.DataFrame(_rules, columns=["번호", "이름", "기준·계산", "출처"])), unsafe_allow_html=True)
