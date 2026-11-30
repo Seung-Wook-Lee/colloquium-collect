@@ -73,6 +73,14 @@ if __name__ == "__main__":
     ret = np.log(spx).diff() * 100
     print(f"기간 {spx.index[0]:%Y-%m-%d} ~ {spx.index[-1]:%Y-%m-%d}, {len(spx)}거래일, 켜진 수 평균 {cnt.mean():.1f} 최대 {cnt.max():.0f}")
 
+    # 의장 11/30 20:26 "하나도 켜지지 않는 날이 있었나?" → 켜진 수 0인 날: 연도별 일수와 이어진 구간
+    z = cnt[cnt == 0]
+    print(f"\n===== 켜진 수 0인 날: {len(z)}일 / {cnt.notna().sum()}일 =====")
+    print("연도별: " + " · ".join(f"{y} {n}일" for y, n in z.groupby(z.index.year).size().items()))
+    g = (cnt.ne(0)).cumsum()[cnt == 0]
+    for _, d in z.groupby(g):
+        print(f"  {d.index[0]:%Y-%m-%d} ~ {d.index[-1]:%Y-%m-%d} ({len(d)}일), 자료 수 {int(T.loc[d.index[0], '자료 수'])}")
+
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
