@@ -1,5 +1,5 @@
-"""11월 20일부터 켜진 MI 기준 목록 (의장 11/30 19:46 "11월 20일부터 지금까지 켜졌던 숫자들을 리스트로"):
-미국·한국 날마다 켜진 수 / 자료 수와 켜진 번호, 꺼진 번호, 자료 없는 번호.
+"""11월 15일부터 오늘까지 표 (의장 11/30 19:48):
+열 = 켜진 수 / 자료 수, S&P500 종가, 전일 대비 %, S&P500 향후 12개월 PER(MI22 값, 시장지표 SP_FWD_EPS).
 실행: python analysis/market_index/check_mi_days.py   (시크릿 DRIVE_URL, DRIVE_TOKEN)
 """
 import os
@@ -12,31 +12,26 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import drive as DR  # noqa: E402
 import vote as V  # noqa: E402
 
-START = "2026-11-20"
+START = "2026-11-15"
 
 if __name__ == "__main__":
     m, P, Vol = DR.wide("가격10년_시장지표"), DR.wide("가격10년_종가"), DR.wide("가격10년_거래량")
-    E = F = None
+    E = None
     try:
         E = DR.long("가격10년_ETF좌수일별", dtype={"코드": str})
     except Exception:
         pass
-    try:
-        F = DR.long("가격10년_국내수급", dtype={"코드": str, "날짜": str})
-    except Exception:
-        pass
-    us, kr = V.table(m, P, Vol, E), V.table_kr(m, P, F, Vol)
-    for name, T in (("미국", us), ("한국", kr)):
-        T = T.dropna(subset=["켜진 수"]).loc[START:]
-        cols = [c for c in T.columns if c.startswith("MI")]
-        print(f"\n===== {name} {START} 이후 =====")
-        for d, r in T.iterrows():
-            on = [c for c in cols if pd.notna(r[c]) and r[c] >= 1]
-            off = [c for c in cols if pd.notna(r[c]) and r[c] < 1]
-            na = [c for c in cols if pd.isna(r[c])]
-            print(f"{d:%Y-%m-%d} 켜진 수 {int(r['켜진 수'])} / 자료 수 {int(r['자료 수'])}")
-            print(f"  켜짐: {' '.join(on) or '-'}")
-            print(f"  꺼짐: {' '.join(off) or '-'}")
-            print(f"  자료 없음: {' '.join(na) or '-'}")
-        on = pd.DataFrame({c: (T[c] >= 1) for c in cols})
-        print(f"\n{name} 기준별 켜진 날 수 ({len(T)}일 중): " + " · ".join(f"{c} {int(on[c].sum())}" for c in cols if on[c].sum()))
+    us = V.table(m, P, Vol, E).dropna(subset=["켜진 수"])
+    v = V.values(m, P, Vol, E)
+    spx = m["SPX"].dropna()
+    per = v.get("MI22", pd.Series(dtype=float))
+    out = pd.DataFrame({"켜진 수": us["켜진 수"], "자료 수": us["자료 수"]}).join(
+        pd.DataFrame({"S&P500": spx, "전일 대비 %": spx.pct_change() * 100}), how="outer")
+    out["S&P500 PER"] = per.reindex(out.index)
+    out = out.loc[START:]
+    print(out.to_string(formatters={"켜진 수": lambda x: "" if pd.isna(x) else f"{int(x)}",
+                                    "자료 수": lambda x: "" if pd.isna(x) else f"{int(x)}",
+                                    "S&P500": "{:,.2f}".format, "전일 대비 %": "{:+.2f}".format,
+                                    "S&P500 PER": lambda x: "자료 없음" if pd.isna(x) else f"{x:.2f}"}))
+    e = m["SP_FWD_EPS"].dropna() if "SP_FWD_EPS" in m else pd.Series(dtype=float)
+    print("SP_FWD_EPS 마지막 자료:", f"{e.index[-1]:%Y-%m-%d} {e.iloc[-1]}" if len(e) else "없음")
