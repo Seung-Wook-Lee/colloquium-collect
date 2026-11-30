@@ -128,19 +128,20 @@ div[data-testid="stColumn"] .c {display: flex; flex-direction: column; min-heigh
 .c .up {color: #e0313b; font-weight: 700;}
 .c .down {color: #1f5fd6; font-weight: 700;}
 .c .dim {color: #94a3b8; font-size: 0.85rem;}
+/* 센터 색 (의장 11/30 23:09): 1 마켓 초록, 2 밸류 노랑, 3 차트 빨강, 4 수급 파랑, 5 퀀트 보라 */
 .c1 .head {background: linear-gradient(135deg, #047857, #10b981);}
-.c2 .head {background: linear-gradient(135deg, #4338ca, #818cf8);}
-.c3 .head {background: linear-gradient(135deg, #c2410c, #f59e0b);}
-.c4 .head {background: linear-gradient(135deg, #6d28d9, #c084fc);}
-.c5 .head {background: linear-gradient(135deg, #0e7490, #22d3ee);}
-.c1 .row {border-left: 4px solid #10b981;} .c2 .row {border-left: 4px solid #818cf8;} .c3 .row {border-left: 4px solid #f59e0b;}
-.c4 .row {border-left: 4px solid #c084fc;} .c5 .row {border-left: 4px solid #22d3ee;}
+.c2 .head {background: linear-gradient(135deg, #a16207, #eab308);}
+.c3 .head {background: linear-gradient(135deg, #b91c1c, #ef4444);}
+.c4 .head {background: linear-gradient(135deg, #1d4ed8, #60a5fa);}
+.c5 .head {background: linear-gradient(135deg, #6d28d9, #c084fc);}
+.c1 .row {border-left: 4px solid #10b981;} .c2 .row {border-left: 4px solid #eab308;} .c3 .row {border-left: 4px solid #ef4444;}
+.c4 .row {border-left: 4px solid #60a5fa;} .c5 .row {border-left: 4px solid #c084fc;}
 div[class*="st-key-open_"] button {min-height: 44px; border-radius: 12px; font-weight: 800; font-size: 1rem; color: #ffffff;
     border: none;}
 div[class*="st-key-open_"] button p {font-size: 1rem; font-weight: 800;}
-div.st-key-open_1 button {background: #059669;} div.st-key-open_2 button {background: #4f46e5;}
-div.st-key-open_3 button {background: #ea580c;} div.st-key-open_4 button {background: #7c3aed;}
-div.st-key-open_5 button {background: #0891b2;} div.st-key-open_6 button {background: #334155;}
+div.st-key-open_1 button {background: #059669;} div.st-key-open_2 button {background: #ca8a04;}
+div.st-key-open_3 button {background: #dc2626;} div.st-key-open_4 button {background: #2563eb;}
+div.st-key-open_5 button {background: #7c3aed;} div.st-key-open_6 button {background: #334155;}
 div[class*="st-key-open_"] button:hover {filter: brightness(1.1); color: #ffffff;}
 .role {font-size: 0.8rem; color: #6b7280; margin: 0.2rem 0 0.8rem 0;}
 .warn {background: #fff1f2; color: #b91c1c; border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; margin-bottom: 6px;}
