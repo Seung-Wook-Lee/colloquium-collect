@@ -170,6 +170,20 @@ def _fs_week(fri):
     return None
 
 
+def factset_fill(have):
+    """한 번만: 10년 안에서 SP_FWD_PE가 비어 있는 주(막힘 429 등으로 못 받은 주)를 다시 받음"""
+    from concurrent.futures import ThreadPoolExecutor
+    have = pd.to_datetime(pd.Index(have))
+    fris = [f for f in pd.date_range(pd.Timestamp.today() - pd.DateOffset(years=10), pd.Timestamp.today(), freq="W-FRI")
+            if not ((have >= f - pd.Timedelta(days=1)) & (have <= f + pd.Timedelta(days=3))).any()]
+    with ThreadPoolExecutor(2) as ex:
+        got = [x for x in ex.map(_fs_week, fris) if x]
+    if FS_ODD:
+        print(f"[팩트셋 PER 채우기] 404 아닌 실패 {len(FS_ODD)}번: {pd.Series(FS_ODD).astype(str).value_counts().to_dict()}")
+    print(f"[팩트셋 PER 채우기] 빈 주 {len(fris)}주 중 {len(got)}주 받음")
+    return pd.Series({d.strftime("%Y-%m-%d"): v for d, v in got}, dtype=float).sort_index()
+
+
 def factset_pe(last=None):
     """팩트셋 Earnings Insight 주간 보고서의 S&P500 향후 12개월 PER. last 다음 주부터, 없으면 10년치."""
     from concurrent.futures import ThreadPoolExecutor
@@ -257,6 +271,7 @@ def add_new(df, col, s, log):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true", help="받기만 하고 드라이브에 쓰지 않음")
+    ap.add_argument("--fill-pe", action="store_true", help="SP_FWD_PE 빈 주만 다시 받아 채움(다른 자료는 받지 않음)")
     a = ap.parse_args()
 
     out = drive("get", path=DB)
@@ -268,6 +283,23 @@ def main():
     print(f"[읽기] 시장지표 {df.shape}, 마지막 날짜 {df.index[-1]}")
 
     log, fail = [], []
+    if a.fill_pe:
+        f = factset_fill(df["SP_FWD_PE"].dropna().index)
+        for d, val in f.items():
+            if d not in df.index:
+                df.loc[d] = float("nan")
+            if pd.isna(df.at[d, "SP_FWD_PE"]):
+                df.at[d, "SP_FWD_PE"] = val
+        df = df.sort_index()
+        df.index.name = name
+        print(f"[채움] SP_FWD_PE {len(f)}주, 지금 값 있는 주 {df['SP_FWD_PE'].notna().sum()}")
+        if not a.dry:
+            buf = io.BytesIO()
+            with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as g:
+                g.write(df.to_csv().encode("utf-8"))
+            drive("put", path=DB, data=base64.b64encode(buf.getvalue()).decode(), mime="application/x-gzip")
+            print("[끝] 드라이브에 씀")
+        return
     start = (pd.Timestamp.today() - pd.Timedelta(days=60)).strftime("%Y-%m-%d")
     jobs = [
         ("DGS10", lambda: fred("DGS10", start)),
