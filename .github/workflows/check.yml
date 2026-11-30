@@ -9,9 +9,10 @@ on:
         description: "돌릴 검증 프로그램"
         type: choice
         required: true
-        default: check_vix
+        default: check_vix_level
         options:
           - check_vix
+          - check_vix_level
           - check_sector_ratio
           - check_mi
           - check_lows
