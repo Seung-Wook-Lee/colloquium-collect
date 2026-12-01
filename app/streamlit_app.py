@@ -177,7 +177,7 @@ def price_cta(name, price, score, freq):
     for v, txt in ((-4, "−4σ 바닥"), (4, "+4σ 고점")):
         fig.add_hline(y=v, line_dash="dot", line_color=S.MUTED, line_width=1, annotation_text=txt,
                       annotation_font=dict(size=10, color=S.MUTED), row=2, col=1)
-    for v in (-3.5, 3.5):  # 의장 11/27: ±3.5σ부터 주의 (점선 하나 더)
+    for v in (-3.0, 3.0):  # MI02 초록불 기준 −3.0σ (점선)
         fig.add_hline(y=v, line_dash="dash", line_color="#b6bcc6", line_width=0.8,
                       annotation_text=f"{v:+.1f}σ".replace("-", "−"), annotation_position="top left",
                       annotation_font=dict(size=9, color="#9ca3af"), row=2, col=1)
@@ -356,7 +356,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
             else ("🟢" if t[c].dropna().iloc[-1] >= 1 else "⚪")
         fmt = {"MI01": "{:.1f}", "MI02": "{:+.2f}σ", "MI03": "{:.2f}", "MI04": "{:.2f}%", "MI05": "{:+.2f}%p",
                "MI06": "{:.1f}", "MI07": "{:.1f}", "MI10": "{:.2f}", "MI11": "{:.2f}", "MI12": "{:.1f}",
-               "MI16": "{:+.1f}%", "MI17": "{:+.2f}%p", "MI18": "{:+,.1f}억 달러", "MI22": "{:.1f}배", "MI23": "{:.4f}", "MI24": "{:.2f}",
+               "MI17": "{:+.2f}%p", "MI18": "{:+,.1f}억 달러", "MI22": "{:.1f}배", "MI23": "{:.4f}", "MI24": "{:.2f}",
                "MI25": "{:.0f}개", "MI26": "{:.3f}", "MI27": "{:.3f}", "MI28": "{:.3f}"}
         last = lambda k: vals.get(k, pd.Series(dtype=float)).dropna()
 
@@ -446,7 +446,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
     cta_s = cta_d["CTA σ"]
     with st.container(border=True, key="card_1-2"):
         head("MI02", "CTA 근사값", cta_s, unit="σ",
-             note="S&P500 20%·나스닥100 60%·러셀2000 20% 가격 추세로 계산. −4σ 바닥·+4σ 고점 기준(11/23 회의), ±3.5σ부터 주의(11/27).")
+             note="S&P500 20%·나스닥100 60%·러셀2000 20% 가격 추세로 계산. −4σ 바닥·+4σ 고점 기준(11/23 회의), −3.0σ 이하 초록불.")
         cs = cta_s if rule is None else cta_s.resample(rule).last().dropna()
         c1, c2 = st.columns([1, 1], gap="medium")
         with c1:
@@ -472,8 +472,6 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
          lines=[(VOTE.OVX_ON, f"{VOTE.OVX_ON:g} 이상 초록불")])
     # MI16~MI22 (11/30 의장 "코딩해서 넣어", 골드만삭스 '바닥 형성 세 조건' 그래프, 미국만)
     _mv = lambda k: MI_VALS.get(k, pd.Series(dtype=float)) if MI_US is not None else pd.Series(dtype=float)
-    item("MI16", "S&P 500 동일 가중(RSP) 낙폭", _mv("MI16"), unit="%", digits=1, title="RSP 1년 최고 대비 낙폭",
-         lines=[(-10, "−10% 이하 초록불")], note="인공지능 주식만이 아니라 나머지 종목까지 하락이 번졌는지(골드만 그래프 6).")
     item("MI17", "2년 금리 − 연준 기준금리", _mv("MI17"), unit="%p", title="2년 금리(FRED DGS2) − 기준금리(IORB)",
          lines=[(VOTE.MI17_ON, f"{VOTE.MI17_ON:+g}%p 이하 초록불")],
          note="0보다 낮을수록 시장이 금리 인하를 미리 반영(골드만 조건 2 연준 완화). 기준: −1%p보다 낮으면 곧 인하(J. Tillberg 관찰, 한 사람 기준).")
