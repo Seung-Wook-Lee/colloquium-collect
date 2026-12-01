@@ -21,6 +21,10 @@ on:
         description: "true면 가격은 건너뛰고 PER·EPS·PEG만"
         required: false
         default: "false"
+      overwrite:
+        description: "true면 그날 줄을 새 값으로 덮어씀"
+        required: false
+        default: "false"
 
 concurrency:
   group: stock-db
@@ -47,6 +51,7 @@ jobs:
             M="${{ inputs.market }}"
             [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
             [ "${{ inputs.value_only }}" = "true" ] && D="$D --value-only"
+            [ "${{ inputs.overwrite }}" = "true" ] && D="$D --overwrite"
           elif [ "${{ github.event.schedule }}" = "47 22 * * 1-5" ]; then   # 아침 예약 = 미국 (예약 시각과 반드시 같은 글자)
             M=us; D=""
           else

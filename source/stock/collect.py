@@ -207,8 +207,11 @@ def collect(market, kis, sub):
     return pd.Timestamp(day).strftime("%Y-%m-%d"), {t: v[day] for t, v in got.items() if day in v}
 
 
+OVERWRITE = False   # --overwrite: 그날 줄을 새 값으로 덮어씀(의장 12/1 16:46 "오늘 종가로", 장 열기 전에 잘못 들어간 줄 고치기)
+
+
 def write_day(field, day, vals, dry):
-    """가격10년_{field} 의 day 줄에 vals{종목: 값} 중 빈 칸만 채운다. 파일이 없으면 새로 만든다(PER·EPS·PEG)."""
+    """가격10년_{field} 의 day 줄에 vals{종목: 값} 중 빈 칸만 채운다(OVERWRITE면 덮어씀). 파일이 없으면 새로 만든다(PER·EPS·PEG)."""
     path = f"{DB_DIR}/가격10년_{field}.csv.gz"
     try:
         df = pd.read_csv(io.BytesIO(drive_get(path)), compression="gzip", index_col=0)
@@ -226,7 +229,7 @@ def write_day(field, day, vals, dry):
             continue
         if t not in df.columns:
             df[t] = float("nan")
-        if pd.isna(df.at[day, t]):
+        if pd.isna(df.at[day, t]) or (OVERWRITE and df.at[day, t] != v):
             df.at[day, t] = v
             filled += 1
         else:
@@ -338,7 +341,7 @@ def foreign_flow(kis, sub, dry, day=None):
             "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""})
         for x in j.get("output2") or []:
             d = x.get("stck_bsop_date")
-            if d and d > last[code]:
+            if d and (d > last[code] or (OVERWRITE and d >= today)):
                 rows.append({"날짜": d, "코드": code, **{v: V.num(x.get(k)) for k, v in cols.items()}})
     new = pd.DataFrame(rows)
     print(f"[국내수급] {len(codes)}종목, 새 {len(new)}줄" + (f" ({new['날짜'].min()}~{new['날짜'].max()})" if len(new) else ""))
@@ -360,7 +363,10 @@ def main():
     ap.add_argument("--market", choices=["us", "kr"], required=True)
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--value-only", action="store_true")
+    ap.add_argument("--overwrite", action="store_true")
     a = ap.parse_args()
+    global OVERWRITE
+    OVERWRITE = a.overwrite
     sub = [t for t in load_universe() if is_kr(t) == (a.market == "kr")]
     kis = Kis()
     if a.value_only:
