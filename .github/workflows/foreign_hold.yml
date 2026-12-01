@@ -1,0 +1,36 @@
+# 외국인 보유 비율 과거치 (source/stock/foreign_hold.py) — 손으로 돌림. 한 번 = 한투 접속 1번.
+name: 외국인 보유 비율
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "true면 받기만 하고 드라이브에 쓰지 않음"
+        required: true
+        default: "false"
+
+concurrency:
+  group: stock-db
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests pykrx
+      - name: 받기
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: |
+          cd source/stock
+          [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
+          python foreign_hold.py $D | tee out.txt
+          { echo '```'; cat out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
