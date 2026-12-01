@@ -97,7 +97,7 @@ def build(m, P, V, F, E):
         name = nm or short(RULE.get(no, (no, ""))[0])
         rule = short(RULE.get(no, ("", ""))[1])
         if no == "MI08":
-            rule = "S&P −10% 또는 나스닥 −15% 이하" if uc else "코스피 −20% 이하"
+            rule = "S&P −10%·나스닥 −15% 이하" if uc else "코스피 −20% 이하"
         if no == "MI15":
             rule = "−50 이하" if uc else "−80 이하"
         rule = RULE_SHORT.get(no, rule)
@@ -146,10 +146,10 @@ def build(m, P, V, F, E):
                         no=no, name=name, d=("+" if dd.iloc[-1] > 0 else "") + fmt(dd.iloc[-1], dg),
                         a=fmt(x.iloc[-2], dg), v=fmt(x.iloc[-1], dg), k=fmt(abs(dd.iloc[-1]) / sd, 1))))
         ext = pct is not None and (pct <= EXT or pct >= 100 - EXT)
-        rows.append([no, name, rule, fmt(today, dg), fmt(prev, dg), fmt(pct, 0) + ("*" if short_hist else "")] + mark)
+        rows.append([no, name, fmt(today, dg), fmt(prev, dg), fmt(pct, 0) + ("*" if short_hist else "")] + mark + [rule])
         on_style = {"color": "#059669", "weight": "bold"}
-        styles.append([None] * 5 + [{"weight": "bold", "color": "#dc2626"} if ext else None]
-                      + [on_style if mk.startswith("●") else None for mk in mark])
+        styles.append([None] * 4 + [{"weight": "bold", "color": "#dc2626"} if ext else None]
+                      + [on_style if mk.startswith("●") else None for mk in mark] + [None])
 
     seen, picked = set(), []
     for pr_, no, s in sorted(lines, key=lambda r: r[0]):
@@ -181,16 +181,16 @@ def draw(r, when, path):
     if len(ls) > MAX_LINES:
         pg.para(f"· 이 밖에 {len(ls) - MAX_LINES}건은 아래 표에 있습니다.", color=a4.GREY)
     pg.section("② 바닥권 기준 전체")
-    pg.table(["번호", "기준", "켜지는 조건", "오늘", "전 거래일", "백분위", "미", "한"], r["rows"],
-             [0.45, 2.4, 2.2, 0.6, 0.65, 0.45, 0.27, 0.27], styles=r["styles"])
+    pg.table(["번호", "항목", "오늘", "전 거래일", "백분위", "미국", "한국", "기준"], r["rows"],   # 의장 12/1 18:47 칸 순서
+             [0.45, 2.25, 0.6, 0.7, 0.5, 0.42, 0.42, 1.95], styles=r["styles"])
     pg.section("③ 켜진 기준 수, 최근 1년 (빨강 = 미국, 검정 = 한국)")
-    ax = pg.axes(1.2)
+    ax = pg.axes(1.0)
     start = r["du"] - pd.Timedelta(days=365)
     for t, c, lab in ((r["us"], "#dc2626", "미국"), (r["kr"], "#111827", "한국")):
         x = t["켜진 수"][start:]
         ax.step(x.index, x.values, where="post", color=c, lw=1.3)
-    pg.foot("계산: analysis/report/market.py (깃허브). 고르는 규칙 세 가지와 문장 틀은 코드에 고정, AI 해석 없음. "
-            "백분위 = 지난 10년 중 오늘 값 이하인 날의 비율(* = 자료가 10년이 안 되어 있는 기간만), 붉은 글씨 = 5 이하 또는 95 이상. 미 = 미국, 한 = 한국, ● = 켜짐.")
+    pg.foot("계산: analysis/report/market.py (깃허브), 규칙과 문장 틀은 코드에 고정, AI 해석 없음. "
+            "백분위 = 지난 10년 중 오늘 값 이하인 날 비율(* = 자료가 10년 안 됨), 붉은 글씨 = 5 이하·95 이상, ● = 켜짐.")
     return pg.save(path)
 
 
