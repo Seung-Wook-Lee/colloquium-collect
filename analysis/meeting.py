@@ -66,7 +66,7 @@ def market(m, P, V, F):
 def valuation(P):
     r = VALUE.rel(P, [t for t, _ in US])["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
     return ["**2. 밸류센터 (미스 밸류): 상대 강도 V12(나스닥100 지수 대비 3달, %포인트, 미국)**",
-            f"- 강함: {names(r.tail(3).iloc[::-1])}", f"- 약함: {names(r.head(3))}"]
+            f"- 약함: {names(r.head(3))}", f"- 강함: {names(r.tail(3).iloc[::-1])}"]
 
 
 def charts(P, H, L, V):
