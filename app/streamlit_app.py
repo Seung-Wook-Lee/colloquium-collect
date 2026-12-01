@@ -798,13 +798,13 @@ def _map():
         x = D[(D["날짜"] == d0) & D["코드"].isin(code2t)].drop_duplicates("코드", keep="last")
         f = pd.Series(x["외국인"].values / 100, index=[code2t[c] for c in x["코드"]]).sort_values()
         day = f"{pd.to_datetime(d0):%m/%d}"
-        rows = [(f"외국인 사는 쪽 ({day}, 억 원)", names(f.tail(2).iloc[::-1], lambda v: f"{v:+,.0f}")),
-                (f"외국인 파는 쪽 ({day}, 억 원)", names(f.head(2), lambda v: f"{v:+,.0f}"))]
+        rows = [(f"외국인 순매수 ({day}, 억 원)", names(f.tail(3).iloc[::-1], lambda v: f"{v:+,.0f}")),
+                (f"외국인 순매도 ({day}, 억 원)", names(f.head(3), lambda v: f"{v:+,.0f}"))]
         try:   # 외국인 보유 비율: 4개 기업만, 한 줄씩(12/2 대표). 과거치 = 한투·한국거래소(source/stock/foreign_hold.py)
             H = load_flow("콜로키움 수집데이터/1_data/가격10년_외국인보유율.csv.gz")
             H["날짜"] = pd.to_datetime(H["날짜"].astype(str))
             H = H.sort_values("날짜")
-            rows.append((f"외국인 보유 비율 ({H['날짜'].max():%m/%d})", "전날 · 1달 · 1년 대비 %포인트"))
+            rows.append((f"외국인 보유 비율 ({H['날짜'].max():%m/%d})", "보유율 · 오늘 하루 · 최근 한 달 변화(%포인트)"))
             for c, g in H.groupby("코드", sort=False):
                 s_ = g.set_index("날짜")["외국인보유율"]
                 v, t = s_.iloc[-1], s_.index[-1]
@@ -812,11 +812,9 @@ def _map():
                     p_ = s_[s_.index <= t - off]
                     return f"{v - p_.iloc[-1]:+.2f}" if len(p_) else "—"
                 d1 = f"{v - s_.iloc[-2]:+.2f}" if len(s_) > 1 else "—"
-                rows.append((g["이름"].iloc[-1], f"<b>{v:.2f}%</b> · {d1} · {ago(pd.DateOffset(months=1))} · {ago(pd.DateOffset(years=1))}"))
+                rows.append((g["이름"].iloc[-1], f"<b>{v:.2f}%</b> · {d1} · {ago(pd.DateOffset(months=1))}"))
         except Exception:  # noqa: BLE001
             rows.append(("외국인 보유 비율", "자료 받는 중"))
-        if FU is not None and "FLOW01" in FU:
-            rows.append(("미국 공매도 커버일수", names(FU["FLOW01"].dropna().sort_values().tail(2).iloc[::-1], lambda v: f"{v:.1f}일")))
         card(4, "수급분석센터", "누가 사고 파는가 · 한국·미국 따로",
              f"{int((f > 0).sum())}<small>/{len(f)}</small>", f"한국 외국인 순매수 종목 수 ({day})", rows)
     except Exception:
