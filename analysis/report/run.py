@@ -41,6 +41,7 @@ def load():
     D["DART"] = opt(lambda: DR.long("가격10년_DART재무"))
     D["S"] = opt(lambda: DR.long("가격10년_공매도"))
     D["PER"] = opt(lambda: DR.wide("가격10년_PER"))
+    D["I13"] = opt(lambda: DR.long("가격10년_13F", dtype={"cusip": str}))
     return D
 
 

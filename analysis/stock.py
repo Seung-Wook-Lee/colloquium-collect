@@ -94,7 +94,11 @@ def main(q):
                               DR.wide("가격10년_거래량"), E, [t])
             out += block("4. 수급분석센터 (한국)", FLOW_KR.RULES, F.loc[t].to_dict() if t in F.index else None, "계산")
         else:
-            F = FLOW_US.table(DR.long("가격10년_공매도"), DR.wide("가격10년_거래량"), E, [t])
+            try:
+                I13 = DR.long("가격10년_13F", dtype={"cusip": str})
+            except Exception:  # noqa: BLE001
+                I13 = None
+            F = FLOW_US.table(DR.long("가격10년_공매도"), DR.wide("가격10년_거래량"), E, [t], I13)
             out += block("4. 수급분석센터 (미국)", FLOW_US.RULES, F.loc[t].to_dict() if t in F.index else None, "계산")
     except Exception as e:
         out += [f"(수급 계산 실패: {e})"]
