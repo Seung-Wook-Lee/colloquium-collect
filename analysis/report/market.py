@@ -53,7 +53,7 @@ ROWS = [
 ]
 ROWS.sort(key=lambda r: r[0])
 RULE = {no: (nm, txt) for no, nm, txt in VOTE.RULES}
-RULE_SHORT = {"MI20": "방어 섹터 유입·성장 섹터 유출", "MI17": "주황선 아래 1.5% 이상", "MI21": "이번 주 순매도가 전주보다 줄면"}
+RULE_SHORT = {"MI20": "방어 섹터 유입·성장 섹터 유출", "MI17": "주황선(2023-08-11부터 거래량 가중 평균) 아래 1.5% 이상", "MI21": "이번 주 순매도가 전주보다 줄면"}
 
 
 def short(s):
