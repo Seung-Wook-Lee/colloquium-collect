@@ -356,8 +356,8 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
             else ("🟢" if t[c].dropna().iloc[-1] >= 1 else "⚪")
         fmt = {"MI01": "{:.1f}", "MI02": "{:+.2f}σ", "MI03": "{:.2f}", "MI04": "{:.2f}%", "MI05": "{:+.2f}%p",
                "MI06": "{:.1f}", "MI07": "{:.1f}", "MI10": "{:.2f}", "MI11": "{:.2f}", "MI12": "{:.1f}",
-               "MI17": "{:+.2f}%p", "MI18": "{:+,.1f}억 달러", "MI22": "{:.1f}배", "MI23": "{:.4f}", "MI24": "{:.2f}",
-               "MI25": "{:.0f}개", "MI26": "{:.3f}", "MI27": "{:.3f}", "MI28": "{:.3f}"}
+               "MI22": "{:.1f}배", "MI23": "{:.4f}", "MI24": "{:.2f}",
+               "MI25": "{:.0f}개", "MI26": "{:.3f}", "MI27": "{:.3f}"}
         last = lambda k: vals.get(k, pd.Series(dtype=float)).dropna()
 
         def prec(i, no):
@@ -461,22 +461,17 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
                         unsafe_allow_html=True)
             st.markdown(S.table(tt, color_cols=("CTA σ", "5일 변화")), unsafe_allow_html=True)
 
-    item("MI03", "VIX", g("VIX"), title="VIX (Cboe)")
-    item("MI04", "하이일드 스프레드", g("BAMLH0A0HYM2"), unit="%",
+    item("MI03", "VIX", g("VIX"), title="VIX (Cboe)", lines=[(30, "30 이상 켜짐"), (25, "25 아래로 내려오면 꺼짐")])
+    item("MI04", "하이일드 스프레드", g("BAMLH0A0HYM2"), unit="%", lines=[(3.15, "3.15% 이상 초록불")],
          note="ICE BofA 미국 하이일드 옵션조정 스프레드(FRED BAMLH0A0HYM2). FRED 공개가 최근 3년치뿐.")
     item("MI05", "미국채 10년 금리", g("DGS10"), unit="%", title="미국채 10년 금리 (FRED DGS10)")
     item("MI05", "10년 금리 − 연준 기준금리", VOTE.rate_gap(D), unit="%p", title="10년 금리 − 연준 기준금리 (IOER→IORB)",
-         lines=[(0.52, "+0.52%p 이상 초록불")])
-    item("MI06", "MOVE 지수", g("MOVE"), title="MOVE 지수 (미국채 변동성)")
+         lines=[(0.546, "+0.546%p 이상 초록불")])
+    item("MI06", "MOVE 지수", g("MOVE"), title="MOVE 지수 (미국채 변동성)", lines=[(99.75, "99.75 이상 5거래일 초록불")])
     item("MI07", "원유 변동성 지수", g("OVX"), title="원유 변동성 지수 (Cboe OVX)",
          lines=[(VOTE.OVX_ON, f"{VOTE.OVX_ON:g} 이상 초록불")])
     # MI16~MI22 (11/30 의장 "코딩해서 넣어", 골드만삭스 '바닥 형성 세 조건' 그래프, 미국만)
     _mv = lambda k: MI_VALS.get(k, pd.Series(dtype=float)) if MI_US is not None else pd.Series(dtype=float)
-    item("MI17", "2년 금리 − 연준 기준금리", _mv("MI17"), unit="%p", title="2년 금리(FRED DGS2) − 기준금리(IORB)",
-         lines=[(VOTE.MI17_ON, f"{VOTE.MI17_ON:+g}%p 이하 초록불")],
-         note="0보다 낮을수록 시장이 금리 인하를 미리 반영(골드만 조건 2 연준 완화). 기준: −1%p보다 낮으면 곧 인하(J. Tillberg 관찰, 한 사람 기준).")
-    item("MI18", "미국 주식 ETF 자금 흐름 (4주 합)", _mv("MI18"), unit="억 달러", digits=1, title="SPYM + SPDR 섹터 11개 4주 유입",
-         lines=[(0, "0 미만 초록불")], note="유입 = 좌수 변화 × NAV (State Street 공식 이력). 골드만 그래프 11.")
     item("MI19", "섹터 자금 방어 쏠림 (4주 합)", _mv("MI19"), unit="억 달러", digits=1, title="방어 유입 − 기술·임의소비재·통신 유입",
          note="방어 = 필수소비재·유틸리티·헬스케어. 방어 유입 + 이면서 기술·임의소비재·통신 유출 − 이면 초록불. 골드만 그래프 15·16.")
     item("MI20", "자산운용사 S&P 500 선물 순매수", _mv("MI20"), unit="%", digits=1, title="CFTC 자산운용사 (매수 − 매도) ÷ (매수 + 매도)",
@@ -493,13 +488,11 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
               "52주 최저 = 8개, 62%(analysis/market_index/check_sector_ratio.py). 의장 그래프 SPYG:BIL.")
     _note = "52주(252거래일) 신고가·신저가 규칙. 의장 11/30 '켜진 날 중 바닥 구간 안 10% 넘으면 다 넣고'(check_sector_ratio.py)."
     item("MI25", "섹터 폭 (200일선 아래 섹터 수)", _mv("MI25"), unit="개", digits=0, title="SPDR 섹터 11개 중 200일 이동평균 아래 수",
-         note="52주 최고(가장 많은 섹터가 무너진 날) 초록불. " + _note)
+         note="52주 최고보다 1개 적은 수 이상이면 초록불. " + _note)
     item("MI26", "나스닥100 ÷ RSP", _mv("MI26"), digits=3, title="나스닥100 지수 ÷ S&P 500 동일 가중(RSP)",
-         note="52주 최저(대형 기술주가 나머지보다 가장 약한 날) 초록불. " + _note)
+         note="52주 최저에서 1% 안이면 초록불(대형 기술주가 나머지보다 약함). " + _note)
     item("MI27", "성장 ÷ 가치 (IWF ÷ IWD)", _mv("MI27"), digits=3, title="러셀1000 성장(IWF) ÷ 러셀1000 가치(IWD)",
-         note="52주 최저 초록불. " + _note)
-    item("MI28", "방어 ÷ 경기민감", _mv("MI28"), digits=3, title="(필수소비재·유틸리티·헬스케어) ÷ (기술·경기소비재·통신), 같은 비중",
-         note="52주 최고(돈이 방어 섹터로 가장 많이 피한 날) 초록불. " + _note)
+         note="52주 최저에서 1% 안이면 초록불. " + _note)
     # 고객예탁금: 값만 보여 줌(의장 11/27). 신용잔고는 의장 11/27 20:06 "기준에서 빼세요"로 화면에서 뺌(수집은 계속).
     item("", "고객예탁금", g("고객예탁금"), unit="억원", digits=0, title="고객예탁금 (억원)",
          note="한투 증시자금 종합(금융투자협회 자료). 기준 없이 값만 봅니다.")
