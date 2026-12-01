@@ -46,7 +46,7 @@ RULES = [  # (번호, 이름, 기준 글)
     # check_sector_ratio.py에서 켜진 날 중 바닥 구간 안 10% 넘은 비율 (미국만)
     ("MI14", "섹터 폭", "SPDR 섹터 11개 중 200일선 아래 6개 이상"),
     ("MI15", "나스닥100 ÷ RSP", "52주 최저에서 0.5% 위까지 (대형 기술주가 같은 비중보다 약함)"),
-    ("MI18", "성장 ÷ 가치 (IWF ÷ IWD)", "52주 최저에서 1% 안"),
+    ("MI18", "성장 ÷ 가치 (IWF ÷ IWD)", "52주 최저에서 2.2% 안"),
 ]
 RULES.sort(key=lambda r: r[0])
 # 기준값을 정하기 전에는 값만 보여 주고 켜진 수·자료 수에 넣지 않는다(None)
@@ -233,7 +233,7 @@ def signals(m, P=None, Vol=None, E=None):
             elif hi:
                 ok = x >= ext
             else:
-                ok = x <= ext * (1.005 if k == "MI15" else 1.01)   # 52주 최저에서 MI15 0.5%, MI18 1% 위까지
+                ok = x <= ext * (1.005 if k == "MI15" else 1.022)   # 52주 최저에서 MI15 0.5%, MI18 2.2% 위까지
             S[k] = f(ok).where(ext.notna())
     return S
 
