@@ -34,3 +34,5 @@ jobs:
         run: |
           [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
           python source/stock/add_tickers.py --tickers "${{ inputs.tickers }}" $D
+          # 12/1 의장: 새 개별주는 SEC 재무·FINRA 공매도 칸도 채움(이미 있으면 그대로)
+          python source/stock/fill_one.py --tickers "${{ inputs.tickers }}" $D
