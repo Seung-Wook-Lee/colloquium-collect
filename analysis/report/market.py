@@ -21,7 +21,7 @@ import a4  # noqa: E402
 import vote as VOTE  # noqa: E402
 
 EXT, MOVE_K, MAX_LINES = 5, 2.0, 5     # 규칙 2 백분위(하위·상위 %), 규칙 3 표준편차 배수, ① 최대 줄 수
-WEEKLY = ("MI10", "MI22")      # 주 1번 자료: 새 값이 들어온 날만 변화를 잼
+WEEKLY = ("MI10", "MI21")      # 주 1번 자료: 새 값이 들어온 날만 변화를 잼
 
 # 고정 문장 틀 (숫자만 바뀜)
 TEMPLATE = {
@@ -43,17 +43,16 @@ ROWS = [
     ("MI07", "MI07", "MI07", "MI07", None, 1), ("MI11", "MI11", "MI11", None, "S&P 500 낙폭 (1년 최고 대비 %)", 1),
     ("MI11", "MI11 코스피", None, "MI11", "코스피 낙폭 (1년 최고 대비 %)", 1), ("MI05", "MI05", "MI05", "MI05", None, 2),
     ("MI02", "MI02", "MI02", "MI02", None, 2), ("MI12", "MI12", None, "MI12", None, 1),
-    ("MI21", None, None, "MI21", None, 0), ("MI17", "MI17", "MI17", None, "QQQM÷RSP 주황선 대비 (%)", 1),
+    ("MI20", None, None, "MI20", None, 0), ("MI17", "MI17", "MI17", None, "QQQM÷RSP 거래량 가중 평균선 대비 (%)", 1),
     ("MI13", "MI13", "MI13", None, "맥클렐런 오실레이터 (미국)", 1), ("MI13", "MI13 한국", None, "MI13", "맥클렐런 오실레이터 (한국)", 1),
-    ("MI20", "MI20", "MI20", None, "방어−성장 섹터 자금 4주 (억 달러)", 1),
     ("MI10", "MI10", "MI10", None, "자산운용사 S&P 선물 순매수 (%)", 1),
-    ("MI22", "MI22", "MI22", None, "S&P 500 향후 12개월 PER", 1), ("MI15", "MI15", "MI15", None, None, 3),
+    ("MI21", "MI21", "MI21", None, "S&P 500 향후 12개월 PER", 1), ("MI15", "MI15", "MI15", None, None, 3),
     ("MI18", "MI18", "MI18", None, None, 2), ("MI14", "MI14", "MI14", None, "섹터 폭 (200일선 아래 섹터 수)", 0),
     ("MI16", "MI16", "MI16", None, None, 2), ("MI19", "MI19", "MI19", None, None, 3),
 ]
 ROWS.sort(key=lambda r: r[0])
 RULE = {no: (nm, txt) for no, nm, txt in VOTE.RULES}
-RULE_SHORT = {"MI20": "방어 섹터 유입·성장 섹터 유출", "MI17": "주황선(2023-08-11부터 거래량 가중 평균) 아래 1.5% 이상", "MI21": "이번 주 순매도가 전주보다 줄면"}
+RULE_SHORT = {"MI17": "거래량 가중 평균선(2023-08-11부터) 아래 1.5% 이상", "MI20": "이번 주 순매도가 전주보다 줄면"}
 
 
 def short(s):

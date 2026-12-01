@@ -66,7 +66,7 @@ def load(path=DB):
 
 @st.cache_data(ttl=600, show_spinner=False)
 def load_flow(path="콜로키움 수집데이터/1_data/가격10년_국내수급.csv.gz"):
-    """MI21 외국인 순매수(날짜·코드 줄 형식이라 load()와 따로 읽음)"""
+    """MI20 외국인 순매수(날짜·코드 줄 형식이라 load()와 따로 읽음)"""
     body = {"token": secret("DRIVE_TOKEN"), "action": "get", "path": path}
     out = requests.post(secret("DRIVE_URL"), data=json.dumps(body), timeout=300).json()
     if not out.get("ok") or not out.get("found"):
@@ -356,7 +356,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
             else ("🟢" if t[c].dropna().iloc[-1] >= 1 else "⚪")
         fmt = {"MI01": "{:.1f}", "MI03": "{:+.2f}σ", "MI04": "{:.2f}", "MI08": "{:.2f}%", "MI09": "{:.2f}%",
                "MI06": "{:.1f}", "MI07": "{:.1f}", "MI05": "{:.2f}", "MI02": "{:.2f}", "MI12": "{:.1f}",
-               "MI22": "{:.1f}배", "MI15": "{:.4f}", "MI18": "{:.2f}",
+               "MI21": "{:.1f}배", "MI15": "{:.4f}", "MI18": "{:.2f}",
                "MI14": "{:.0f}개", "MI16": "{:.3f}", "MI19": "{:.3f}"}
         last = lambda k: vals.get(k, pd.Series(dtype=float)).dropna()
 
@@ -371,7 +371,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
         rows = []
         for no, name, rule_txt in VOTE.RULES:
             v = last(no)
-            if no == "MI21":
+            if no == "MI20":
                 if F is None:
                     val, dt = "자료 없음", ""
                 else:
@@ -383,13 +383,9 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
                 val = " · ".join(f"{n} {x.iloc[-1]:+.1f}%" for n, x in parts if len(x))
                 dt = f"{v.index[-1]:%m-%d}"
             elif no == "MI17":
-                r, o = last("MI17 비율"), last("MI17 주황선")
-                val = f"비율 {r.iloc[-1]:.4f} · 주황선 {o.iloc[-1]:.4f} ({v.iloc[-1]:+.1f}%)" if len(v) else "자료 없음"
+                r, o = last("MI17 비율"), last("MI17 평균선")
+                val = f"비율 {r.iloc[-1]:.4f} · 거래량 가중 평균선 {o.iloc[-1]:.4f} ({v.iloc[-1]:+.1f}%)" if len(v) else "자료 없음"
                 dt = f"{v.index[-1]:%m-%d}" if len(v) else ""
-            elif no == "MI20":
-                a, b = last("MI20 방어"), last("MI20 성장")
-                val = f"방어 {a.iloc[-1]:+,.1f}억 · 기술·소비·통신 {b.iloc[-1]:+,.1f}억 달러" if len(a) and len(b) else "자료 없음"
-                dt = f"{a.index[-1]:%m-%d}" if len(a) else ""
             elif no == "MI10":
                 k = last("MI10 백분위")
                 val = f"{v.iloc[-1]:+.1f}% · 10년 백분위 {k.iloc[-1]:.0f}" if len(v) and len(k) else "자료 없음"
@@ -485,10 +481,8 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
               "52주 최저 = 8개, 62%(analysis/market_index/check_sector_ratio.py). 골드만 그래프 SPYG:BIL.")
     item("MI19", "성장 ÷ 가치 (IWF ÷ IWD)", _mv("MI19"), digits=3, title="러셀1000 성장(IWF) ÷ 러셀1000 가치(IWD)",
          note="52주 최저에서 1% 안이면 초록불. " + _note)
-    item("MI20", "섹터 자금 방어 쏠림 (4주 합)", _mv("MI20"), unit="억 달러", digits=1, title="방어 유입 − 기술·임의소비재·통신 유입",
-         note="방어 = 필수소비재·유틸리티·헬스케어. 방어 유입 + 이면서 기술·임의소비재·통신 유출 − 이면 초록불. 골드만 그래프 15·16.")
-    item("MI22", "S&P 500 향후 12개월 PER", _mv("MI22"), unit="배", digits=1, title="팩트셋 주간 보고서(Earnings Insight)의 S&P 500 향후 12개월 PER",
-         lines=[(VOTE.MI22_ON, f"{VOTE.MI22_ON:g}배 이하 초록불")],
+    item("MI21", "S&P 500 향후 12개월 PER", _mv("MI21"), unit="배", digits=1, title="팩트셋 주간 보고서(Earnings Insight)의 S&P 500 향후 12개월 PER",
+         lines=[(VOTE.MI21_ON, f"{VOTE.MI21_ON:g}배 이하 초록불")],
          note="S&P 다우존스 지수 공식 전망 엑셀. 과거 전망 이력이 없어 11/30부터 쌓음. 골드만 그래프 5.")
     # 고객예탁금: 값만 보여 줌. 신용잔고는 기준에서 빼서 화면에서 뺌(수집은 계속).
     item("", "고객예탁금", g("고객예탁금"), unit="억원", digits=0, title="고객예탁금 (억원)",
@@ -735,7 +729,7 @@ with box(6):   # 의장 11/30: 고른 센터만 보임
     if MI_US is not None:
         with st.container(border=True, key="card_mi_rules"):
             st.markdown("<div class='hd'><span class='no'>MI 초록불 기준</span></div>", unsafe_allow_html=True)
-            st.markdown("<div class='note'>미국 19개(MI01~MI11·MI13·MI14·MI16~MI20·MI22) + MI15 값만, 한국(MI01~MI09·MI11·MI12·MI13·MI21, "
+            st.markdown("<div class='note'>미국 18개(MI01~MI11·MI13·MI14·MI16~MI19·MI21) + MI15 값만, 한국(MI01~MI09·MI11·MI12·MI13·MI20, "
                         "MI11은 코스피, MI13은 한국 유니버스) · 계산 analysis/market_index/vote.py</div>",
                         unsafe_allow_html=True)
             criteria_table(MI_US, MI_KR, MI_VALS, MI_F)

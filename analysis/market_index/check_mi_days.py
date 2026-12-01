@@ -1,5 +1,5 @@
 """11월 15일부터 오늘까지 표 (의장 11/30 19:48):
-열 = 켜진 수 / 자료 수, S&P500 종가, 전일 대비 %, S&P500 향후 12개월 PER(MI22 값, 시장지표 SP_FWD_EPS).
+열 = 켜진 수 / 자료 수, S&P500 종가, 전일 대비 %, S&P500 향후 12개월 PER(MI21 값, 시장지표 SP_FWD_EPS).
 실행: python analysis/market_index/check_mi_days.py   (시크릿 DRIVE_URL, DRIVE_TOKEN)
 """
 import os
@@ -24,7 +24,7 @@ if __name__ == "__main__":
     us = V.table(m, P, Vol, E).dropna(subset=["켜진 수"])
     v = V.values(m, P, Vol, E)
     spx = m["SPX"].dropna()
-    per = v.get("MI22", pd.Series(dtype=float))
+    per = v.get("MI21", pd.Series(dtype=float))
     out = pd.DataFrame({"켜진 수": us["켜진 수"], "자료 수": us["자료 수"]}).join(
         pd.DataFrame({"S&P500": spx, "전일 대비 %": spx.pct_change() * 100}), how="outer")
     out["S&P500 PER"] = per.reindex(out.index)
