@@ -181,7 +181,7 @@ def factset_fill(have):
     if FS_ODD:
         print(f"[팩트셋 PER 채우기] 404 아닌 실패 {len(FS_ODD)}번: {pd.Series(FS_ODD).astype(str).value_counts().to_dict()}")
     print(f"[팩트셋 PER 채우기] 빈 주 {len(fris)}주 중 {len(got)}주 받음")
-    return pd.Series({d.strftime("%Y-%m-%d"): v for d, v in got}, dtype=float).sort_index()
+    return pd.Series([v for _, v in got], index=pd.Index([d.strftime("%Y-%m-%d") for d, _ in got], dtype=object), dtype=float).sort_index()
 
 
 def factset_pe(last=None):
@@ -194,7 +194,7 @@ def factset_pe(last=None):
     if FS_ODD:
         print(f"[팩트셋 PER] 404 아닌 실패 {len(FS_ODD)}번: {pd.Series(FS_ODD).astype(str).value_counts().to_dict()}")
     print(f"[팩트셋 PER] 금요일 {len(fris)}주 중 {len(got)}주 받음" + (f", 마지막 {got[-1][0]:%Y-%m-%d} {got[-1][1]}" if got else ""))
-    return pd.Series({d.strftime("%Y-%m-%d"): v for d, v in got}, dtype=float).sort_index()
+    return pd.Series([v for _, v in got], index=pd.Index([d.strftime("%Y-%m-%d") for d, _ in got], dtype=object), dtype=float).sort_index()
 
 
 def sp_fwd_eps():
