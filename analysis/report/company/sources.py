@@ -16,7 +16,7 @@ from urllib.parse import urljoin, urlparse
 import pandas as pd
 import requests
 
-UA = {"User-Agent": "Mozilla/5.0 (compatible; colloquium-research research-bot)"}
+UA = {"User-Agent": "colloquium-research research-bot"}   # 브라우저인 척하지 않음(의장 규칙)
 WIKI_UA = {"User-Agent": "colloquium-research research-bot"}
 YEAR = re.compile(r"\b(18[5-9]\d|19\d\d|20[0-2]\d)\b")
 
@@ -84,8 +84,10 @@ def news(t, name, days):
     except Exception as e:  # noqa: BLE001
         print(f"[야후 기사 실패] {e}")
     base = re.sub(r"[,.]? ?(Inc|Corp|Corporation|Co|Ltd|plc|N\.V|S\.A|Holdings)\.?$", "", name or t, flags=re.I).strip()
-    r = get("https://news.google.com/rss/search", {"q": f'"{base}" when:{days}d', "hl": "en-US", "gl": "US", "ceid": "US:en"})
-    if r:
+    for qq in (f'"{base}" price target', f'"{base}"'):
+        r = get("https://news.google.com/rss/search", {"q": f"{qq} when:{days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+        if not r:
+            continue
         for it in ET.fromstring(r.content).findall(".//item"):
             title = it.findtext("title") or ""
             rows.append({"날짜": pd.Timestamp(parsedate_to_datetime(it.findtext("pubDate"))).tz_convert(None),
@@ -95,8 +97,62 @@ def news(t, name, days):
     if d.empty:
         return d
     d = d[d["날짜"] >= pd.Timestamp.now() - pd.Timedelta(days=days)]
+    key = re.escape(base.split()[0]) if base else re.escape(t)
+    d = d[d["제목"].str.contains(rf"\b(?:{key}|{re.escape(t.split('.')[0])})\b", case=False, regex=True)]   # 이 회사 이름이 제목에 있는 기사만
     d["k"] = d["제목"].str.lower().str.replace(r"[^a-z0-9가-힣]", "", regex=True)
     return d.sort_values("날짜", ascending=False).drop_duplicates("k").drop(columns="k").reset_index(drop=True)
+
+
+# ---------- 기사 제목의 목표 주가 ----------
+NUM = r"\$?\s?([\d,]+(?:\.\d+)?)"
+FIRM_AT = re.compile(r"(?:\bat|\bby(?: (?i:analysts) at)?)\s+([A-Z][\w&.\- ]{1,40}?)(?:\s*$|\s*[,;(]| -| –|:)")
+FIRM_HEAD = re.compile(r"^(?:\w+ \(\w+:?\w*\) )?([A-Z][\w&.\- ]{1,30}?)\s+(?:lowers|raises|cuts|boosts|lifts|trims|reiterates|maintains|"
+                       r"sets|upgrades|downgrades|initiates|hikes|slashes|reduces|increases|keeps)\b", re.I)
+TO_FROM = re.compile(r"to " + NUM + r"\s*(?:from|vs\.?)\s*" + NUM, re.I)
+FROM_TO = re.compile(r"from " + NUM + r"\s*to\s*" + NUM, re.I)
+ONE = re.compile(r"(?:price target|target price|PT)[^$\d]{0,30}" + NUM + r"|" + NUM + r"(?:\.00)?\s*(?:price target|target)", re.I)
+
+
+def _f(x):
+    try:
+        v = float(str(x).replace(",", ""))
+        return v if 1 <= v <= 100000 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def headline_targets(d):
+    """기사 제목 → 날짜·회사·이전·새 목표·언론사·제목·링크. 제목에 쓰인 숫자만(짐작하지 않음)."""
+    out = []
+    for _, r in (d if d is not None else pd.DataFrame(columns=["제목"])).iterrows():
+        s = r["제목"]
+        if not re.search(r"target", s, re.I):
+            continue
+        old = new = None
+        m = TO_FROM.search(s)
+        if m:
+            new, old = _f(m.group(1)), _f(m.group(2))
+        elif FROM_TO.search(s):
+            m = FROM_TO.search(s)
+            old, new = _f(m.group(1)), _f(m.group(2))
+        else:
+            m = ONE.search(s)
+            if m:
+                new = _f(m.group(1) or m.group(2))
+        if new is None:
+            continue
+        f = FIRM_AT.search(s) or FIRM_HEAD.search(s)
+        firm = f.group(1).strip() if f else ""
+        if firm.lower() in ("analysts", "the", "wall street", "analyst"):
+            firm = ""
+        out.append({"날짜": r["날짜"], "회사": firm, "이전": old, "새 목표": new, "언론사": r["언론사"], "제목": s, "링크": r["링크"]})
+    t = pd.DataFrame(out, columns=["날짜", "회사", "이전", "새 목표", "언론사", "제목", "링크"])
+    if t.empty:
+        return t
+    t["k"] = t["회사"].str.lower().str.replace(r"[^a-z]", "", regex=True)
+    t = t.assign(_o=t["이전"].isna()).sort_values(["_o", "날짜"], ascending=[True, False]).drop(columns="_o")   # 이전 값이 있는 줄을 남김
+    t = pd.concat([t[t["k"] != ""].drop_duplicates(["k", "새 목표"]), t[t["k"] == ""].drop_duplicates("새 목표")])
+    return t.drop(columns="k").sort_values("날짜", ascending=False).reset_index(drop=True)
 
 
 # ---------- 회사 홈페이지 ----------
@@ -152,7 +208,7 @@ def tenk(t):
     """→ (소개 첫 문단들, 역사 문장들, 10-K 주소)"""
     try:
         from edgar import Company, set_identity
-        set_identity("colloquium-research research-bot@users.noreply.github.com")
+        set_identity("colloquium-research research-bot")   # 다른 SEC 수집 코드와 같은 이름
         f = Company(t).get_filings(form="10-K").latest()
         doc = f.obj()
         body = str(doc["Item 1"] or "")
@@ -219,7 +275,8 @@ if __name__ == "__main__":
     print({k: (str(v)[:80] if v else v) for k, v in p.items()})
     print(targets(t, 60).to_string())
     n = news(t, p.get("longName"), 60)
-    print(len(n), "기사"), print(n.head(8).to_string())
+    print(len(n), "기사"), print(n[["날짜", "언론사", "제목"]].head(12).to_string())
+    print(headline_targets(n)[["날짜", "회사", "이전", "새 목표", "언론사"]].to_string())
     h, url = homepage(p.get("website"))
     print("홈페이지", url, len(h)), print("\n".join(h[:6]))
     a, b, u = tenk(t)
