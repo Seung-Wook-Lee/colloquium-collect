@@ -1,9 +1,9 @@
-"""C13 후보 검사: RSI 강세 다이버전스 + 망치형 캔들이 같은 날 (유니버스 전체, 지난 10년).
+"""차트 기준 후보 검사: RSI 강세 다이버전스 + 망치형 캔들이 같은 날 (유니버스 전체, 지난 10년).
 - RSI 강세 다이버전스(Murphy, Technical Analysis of the Financial Markets, 1999): 오늘 저가가 3~20거래일 전 저점보다 낮은데,
   오늘 RSI(14)는 그 저점 날 RSI보다 높음. 그 저점 날 RSI ≤ 35(과매도 근처)일 때만.
 - 망치형 캔들(Nison, Japanese Candlestick Charting Techniques, 1991): 아래꼬리 ≥ 몸통 × 2, 위꼬리 ≤ 몸통, 하락 중(종가 < 20일선).
 저가·시가·고가를 씀(종가만 쓰지 않음). 결과: 신호 뒤 5·10·20거래일 수익률(신호 다음 날 시가에 삼) vs 모든 날 평균, 최근 신호 목록.
-실행: python analysis/market_index/check_c13.py
+실행: python analysis/market_index/check_divergence.py
 """
 import os
 import sys
