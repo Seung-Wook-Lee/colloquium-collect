@@ -66,7 +66,7 @@ def load(path=DB):
 
 @st.cache_data(ttl=600, show_spinner=False)
 def load_flow(path="콜로키움 수집데이터/1_data/가격10년_국내수급.csv.gz"):
-    """MI20 외국인 순매수(날짜·코드 줄 형식이라 load()와 따로 읽음)"""
+    """MI19 외국인 순매수(날짜·코드 줄 형식이라 load()와 따로 읽음)"""
     body = {"token": secret("DRIVE_TOKEN"), "action": "get", "path": path}
     out = requests.post(secret("DRIVE_URL"), data=json.dumps(body), timeout=300).json()
     if not out.get("ok") or not out.get("found"):
@@ -356,22 +356,22 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
             else ("🟢" if t[c].dropna().iloc[-1] >= 1 else "⚪")
         fmt = {"MI01": "{:.1f}", "MI03": "{:+.2f}σ", "MI04": "{:.2f}", "MI08": "{:.2f}%", "MI09": "{:.2f}%",
                "MI06": "{:.1f}", "MI07": "{:.1f}", "MI05": "{:.2f}", "MI02": "{:.2f}", "MI12": "{:.1f}",
-               "MI21": "{:.1f}배", "MI15": "{:.4f}", "MI18": "{:.2f}",
-               "MI14": "{:.0f}개", "MI16": "{:.3f}", "MI19": "{:.3f}"}
+               "MI20": "{:.1f}배", "참고1": "{:.4f}", "MI17": "{:.2f}",
+               "MI14": "{:.0f}개", "MI15": "{:.3f}", "MI18": "{:.3f}"}
         last = lambda k: vals.get(k, pd.Series(dtype=float)).dropna()
 
         def prec(i, no):
             PR = globals().get("MI_PREC")
             if not PR or no not in PR[i][0].index:
                 return ""
-            if no == "MI15":
+            if no == "참고1":
                 return "값만"
             r = PR[i][0].loc[no]
             return "켜진 적 없음" if pd.isna(r["구간 안 %"]) else f"{r['구간 안 %']:.0f}% ({int(r['잡은 바닥'])}/{int(r['바닥 수'])})"
         rows = []
         for no, name, rule_txt in VOTE.RULES:
             v = last(no)
-            if no == "MI20":
+            if no == "MI19":
                 if F is None:
                     val, dt = "자료 없음", ""
                 else:
@@ -382,8 +382,8 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
                 parts = [("S&P", last("MI11")), ("나스닥", last("MI11 나스닥100")), ("코스피", last("MI11 코스피"))]
                 val = " · ".join(f"{n} {x.iloc[-1]:+.1f}%" for n, x in parts if len(x))
                 dt = f"{v.index[-1]:%m-%d}"
-            elif no == "MI17":
-                r, o = last("MI17 비율"), last("MI17 평균선")
+            elif no == "MI16":
+                r, o = last("MI16 비율"), last("MI16 평균선")
                 val = f"비율 {r.iloc[-1]:.4f} · 거래량 가중 평균선 {o.iloc[-1]:.4f} ({v.iloc[-1]:+.1f}%)" if len(v) else "자료 없음"
                 dt = f"{v.index[-1]:%m-%d}" if len(v) else ""
             elif no == "MI10":
@@ -470,21 +470,21 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
     _note = "52주(252거래일) 신고가·신저가 규칙(check_sector_ratio.py에서 켜진 날 중 바닥 구간 안 10% 넘은 것)."
     item("MI14", "섹터 폭 (200일선 아래 섹터 수)", _mv("MI14"), unit="개", digits=0, title="SPDR 섹터 11개 중 200일 이동평균 아래 수",
          note="200일선 아래 섹터 6개 이상이면 초록불. " + _note)
-    item("MI15", "RSP ÷ S&P 500(SPYM) 비율", _mv("MI15"), digits=4, title="동일 가중 ÷ 시가총액 가중",
-         note="낮을수록 대형주 몇 개만 오르는 시장(쏠림). 일반 기준값을 찾지 못해 값만 보여 줍니다(켜진 수에 안 들어감).")
-    item("MI16", "나스닥100 ÷ RSP", _mv("MI16"), digits=3, title="나스닥100 지수 ÷ S&P 500 동일 가중(RSP)",
+    item("MI15", "나스닥100 ÷ RSP", _mv("MI15"), digits=3, title="나스닥100 지수 ÷ S&P 500 동일 가중(RSP)",
          note="52주 최저에서 0.5% 위까지 오면 초록불(대형 기술주가 나머지보다 약함). " + _note)
-    _lo = _mv("MI18 최저").dropna()
-    item("MI18", "성장주 ÷ 현금 (SPYG ÷ BIL)", _mv("MI18"), digits=2, title="S&P 500 성장주(SPYG) ÷ 단기 국채(BIL)",
+    _lo = _mv("MI17 최저").dropna()
+    item("MI17", "성장주 ÷ 현금 (SPYG ÷ BIL)", _mv("MI17"), digits=2, title="S&P 500 성장주(SPYG) ÷ 단기 국채(BIL)",
          lines=[(float(_lo.iloc[-1]), f"{VOTE.MI24_W // 5}주 최저(여기 닿으면 초록불)")] if len(_lo) else (),
          note=f"성장주가 현금보다 {VOTE.MI24_W // 5}주 중 가장 약해진 날 초록불. 10년 시험: 26주 최저 = 바닥 구간 33개 중 14개, 켜진 날 45%가 구간 안 / "
               "52주 최저 = 8개, 62%(analysis/market_index/check_sector_ratio.py). 골드만 그래프 SPYG:BIL.")
-    item("MI19", "성장 ÷ 가치 (IWF ÷ IWD)", _mv("MI19"), digits=3, title="러셀1000 성장(IWF) ÷ 러셀1000 가치(IWD)",
+    item("MI18", "성장 ÷ 가치 (IWF ÷ IWD)", _mv("MI18"), digits=3, title="러셀1000 성장(IWF) ÷ 러셀1000 가치(IWD)",
          note="52주 최저에서 1% 안이면 초록불. " + _note)
-    item("MI21", "S&P 500 향후 12개월 PER", _mv("MI21"), unit="배", digits=1, title="팩트셋 주간 보고서(Earnings Insight)의 S&P 500 향후 12개월 PER",
-         lines=[(VOTE.MI21_ON, f"{VOTE.MI21_ON:g}배 이하 초록불")],
+    item("MI20", "S&P 500 향후 12개월 PER", _mv("MI20"), unit="배", digits=1, title="팩트셋 주간 보고서(Earnings Insight)의 S&P 500 향후 12개월 PER",
+         lines=[(VOTE.MI20_ON, f"{VOTE.MI20_ON:g}배 이하 초록불")],
          note="S&P 다우존스 지수 공식 전망 엑셀. 과거 전망 이력이 없어 11/30부터 쌓음. 골드만 그래프 5.")
     # 고객예탁금: 값만 보여 줌. 신용잔고는 기준에서 빼서 화면에서 뺌(수집은 계속).
+    item("참고1", "RSP ÷ S&P 500(SPYM) 비율", _mv("참고1"), digits=4, title="동일 가중 ÷ 시가총액 가중",
+         note="낮을수록 대형주 몇 개만 오르는 시장(쏠림). 일반 기준값을 찾지 못해 값만 보여 줍니다(켜진 수에 안 들어감).")
     item("", "고객예탁금", g("고객예탁금"), unit="억원", digits=0, title="고객예탁금 (억원)",
          note="한투 증시자금 종합(금융투자협회 자료). 기준 없이 값만 봅니다.")
 
@@ -729,7 +729,7 @@ with box(6):   # 의장 11/30: 고른 센터만 보임
     if MI_US is not None:
         with st.container(border=True, key="card_mi_rules"):
             st.markdown("<div class='hd'><span class='no'>MI 초록불 기준</span></div>", unsafe_allow_html=True)
-            st.markdown("<div class='note'>미국 18개(MI01~MI11·MI13·MI14·MI16~MI19·MI21) + MI15 값만, 한국(MI01~MI09·MI11·MI12·MI13·MI20, "
+            st.markdown("<div class='note'>미국 18개(MI01~MI11·MI13~MI18·MI20) + 참고1 값만, 한국(MI01~MI09·MI11·MI12·MI13·MI19, "
                         "MI11은 코스피, MI13은 한국 유니버스) · 계산 analysis/market_index/vote.py</div>",
                         unsafe_allow_html=True)
             criteria_table(MI_US, MI_KR, MI_VALS, MI_F)

@@ -48,15 +48,15 @@ def specs(v, S):
     add("MI12", "코스피 50일 이격도", v.get("MI12"), 93, "<=", "")
     add("MI13", "맥클렐런 오실레이터 (미국 유니버스)", v.get("MI13"), -50, "<=", "")
     add("MI14", "섹터 폭: 200일선 아래 섹터 수", v.get("MI14"), 6, ">=", "개")
-    for no, name, w, th in (("MI15", "RSP ÷ SPYM: 52주 최저 대비 % (기준 없음, 참고)", 252, 0),
-                            ("MI16", "나스닥100 ÷ RSP: 52주 최저 대비", 252, 0.5),
-                            ("MI18", "SPYG ÷ BIL: 26주 최저 대비", V.MI24_W, 0),
-                            ("MI19", "IWF ÷ IWD: 52주 최저 대비", 252, 1)):
+    for no, name, w, th in (("참고1", "RSP ÷ SPYM: 52주 최저 대비 % (기준 없음, 참고)", 252, 0),
+                            ("MI15", "나스닥100 ÷ RSP: 52주 최저 대비", 252, 0.5),
+                            ("MI17", "SPYG ÷ BIL: 26주 최저 대비", V.MI24_W, 0),
+                            ("MI18", "IWF ÷ IWD: 52주 최저 대비", 252, 1)):
         if no in v:
             x = v[no]
             add(no, name, (x / ext(x, w, False) - 1) * 100, th, "<=", "%")
-    add("MI17", "QQQM ÷ RSP: 거래량 가중 평균선(2023-08-11부터 RSP 거래량 가중) 대비", v.get("MI17"), -1.5, "<=", "%")
-    add("MI21", "S&P 500 향후 12개월 PER", v.get("MI21"), V.MI21_ON, "<=", "배")
+    add("MI16", "QQQM ÷ RSP: 거래량 가중 평균선(2023-08-11부터 RSP 거래량 가중) 대비", v.get("MI16"), -1.5, "<=", "%")
+    add("MI20", "S&P 500 향후 12개월 PER", v.get("MI20"), V.MI20_ON, "<=", "배")
     return sorted(out, key=lambda r: r[0])
 
 

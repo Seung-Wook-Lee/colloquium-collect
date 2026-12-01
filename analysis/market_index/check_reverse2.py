@@ -71,8 +71,8 @@ def run(m, P, Vol):
     if "OVX" in m:   # 원유 변동성 지수(의장 20:54 "유가를 유가변동성지수로"), 기준 미정 → 5일 최고값으로 역산
         US.append(("MI07 원유 변동성 지수(5일 최고)", h5(m["OVX"]), 1, None))
         US.append(("MI07 원유 변동성 지수(그날)", m["OVX"].dropna(), 1, None))
-    if "MI17" in v:
-        US.append(("MI17 QQQM÷RSP 주황선 대비 %", v["MI17"], -1, 10))
+    if "MI16" in v:
+        US.append(("MI16 QQQM÷RSP 주황선 대비 %", v["MI16"], -1, 10))
     KR = [("MI11 코스피 낙폭", v["MI11 코스피"], -1, -20), ("MI12 코스피 50일 이격도", v["MI12"], -1, 93),
           ("MI13 맥클렐런 한국", v["MI13 한국"], -1, -80)]
     rows = []
