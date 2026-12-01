@@ -123,6 +123,24 @@ def stale(m, P, F):
     return ["**자료 점검**", "- 멈춘 자료: " + ", ".join(late)] if late else ["**자료 점검**", "- 멈춘 자료 없음"]
 
 
+def fresh(when, m, P, F):
+    """새 자료 확인(의장 12/1 10:52 "새 자료 없이는 자료 만들지 않도록, 모든 게 다 비어 있어야 함").
+    아침 = 지난밤 미국 장(한국 날짜 하루 전, 토요일 아침이면 금요일)의 S&P 500 종가가 시장지표·종가 파일 모두에 있어야 함.
+    저녁 = 오늘 한국 장의 코스피 종가와 국내수급이 있어야 함.
+    → (새 자료 있음?, 빠진 것 목록)"""
+    today = pd.Timestamp.now(tz="Asia/Seoul").tz_localize(None).normalize()
+    last = lambda s: s.dropna().index[-1].normalize() if s is not None and s.dropna().size else None  # noqa: E731
+    if when == "아침":
+        want = today - pd.Timedelta(days=1)
+        checks = [("S&P 500(시장지표)", last(m.get("SPX"))), ("S&P 500 종가", last(P.get("^GSPC")))]
+    else:
+        want = today
+        fd = pd.to_datetime(F["날짜"].astype(str)).max().normalize() if F is not None else None
+        checks = [("코스피 종가", last(P.get("^KS11"))), ("국내수급", fd)]
+    miss = [f"{nm} 마지막 {d:%m-%d}" if d is not None else f"{nm} 없음" for nm, d in checks if d is None or d < want]
+    return not miss, want, miss
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--when", default="")
@@ -132,6 +150,14 @@ def main():
     F = opt(lambda: DR.long("가격10년_국내수급", dtype={"코드": str, "날짜": str}))
     now = pd.Timestamp.now(tz="Asia/Seoul")
     when = a.when or ("아침" if now.hour < 15 else "저녁")
+    ok, want, miss = fresh(when, m, P, F)
+    if not ok:   # 새 자료가 없으면 원고를 만들지 않음: 센터 칸을 모두 비움
+        print("\n\n".join([
+            f"**{when} 회의: 새 자료가 들어오지 않아 원고를 만들지 않았습니다 ({now:%m월 %d일})**\n"
+            f"- 기다리는 자료 날짜: {want:%m-%d}\n- " + "\n- ".join(miss)]
+            + [f"**{t}**\n(비어 있음: 새 자료 없음)" for t in
+               ("1. 마켓센터 (미스터 마켓)", "2. 밸류센터 (미스 밸류)", "3. 차트센터 (미스 차트)", "4. 수급분석센터", "5. 퀀트센터 (뚜지)")]))
+        return
     parts = [[f"**{when} 회의가 준비되었습니다 ({now:%m월 %d일})**", f"스트림릿: {LINK}"]]
     for f in (lambda: market(m, P, V, F), lambda: valuation(P), lambda: charts(P, H, L, V),
               lambda: flows(P, V), lambda: quant(P), lambda: stale(m, P, F)):
