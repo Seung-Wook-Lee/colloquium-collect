@@ -354,7 +354,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
         """맨 아래 기준표: 번호·지표·초록불 기준·최근 값·미국/한국 초록불"""
         dot = lambda t, c: "" if t is None or c not in t or pd.isna(t[c].dropna().iloc[-1] if len(t[c].dropna()) else float("nan")) \
             else ("🟢" if t[c].dropna().iloc[-1] >= 1 else "⚪")
-        fmt = {"MI01": "{:.1f}", "MI03": "{:+.2f}σ", "MI04": "{:.2f}", "MI08": "{:.2f}%", "MI09": "{:+.2f}%p",
+        fmt = {"MI01": "{:.1f}", "MI03": "{:+.2f}σ", "MI04": "{:.2f}", "MI08": "{:.2f}%", "MI09": "{:.2f}%",
                "MI06": "{:.1f}", "MI07": "{:.1f}", "MI05": "{:.2f}", "MI02": "{:.2f}", "MI12": "{:.1f}",
                "MI22": "{:.1f}배", "MI15": "{:.4f}", "MI18": "{:.2f}",
                "MI14": "{:.0f}개", "MI16": "{:.3f}", "MI19": "{:.3f}"}
@@ -465,21 +465,19 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
     item("MI06", "MOVE 지수", g("MOVE"), title="MOVE 지수 (미국채 변동성)", lines=[(99.75, "99.75 이상 5거래일 초록불")])
     item("MI07", "원유 변동성 지수", g("OVX"), title="원유 변동성 지수 (Cboe OVX)",
          lines=[(VOTE.OVX_ON, f"{VOTE.OVX_ON:g} 이상 초록불")])
-    item("MI08", "하이일드 스프레드", g("BAMLH0A0HYM2"), unit="%", lines=[(3.15, "3.15% 이상 초록불")],
+    item("MI08", "하이일드 스프레드", g("BAMLH0A0HYM2"), unit="%", lines=[(3.7, "3.7% 이상 초록불")],
          note="ICE BofA 미국 하이일드 옵션조정 스프레드(FRED BAMLH0A0HYM2). FRED 공개가 최근 3년치뿐.")
-    item("MI09", "미국채 10년 금리", g("DGS10"), unit="%", title="미국채 10년 금리 (FRED DGS10)")
-    item("MI09", "10년 금리 − 연준 기준금리", VOTE.rate_gap(D), unit="%p", title="10년 금리 − 연준 기준금리 (IOER→IORB)",
-         lines=[(0.546, "+0.546%p 이상 초록불")])
+    item("MI09", "미국채 10년 금리", g("DGS10"), unit="%", title="미국채 10년 금리 (FRED DGS10)", lines=[(4.8, "4.8% 이상 초록불")])
     _mv = lambda k: MI_VALS.get(k, pd.Series(dtype=float)) if MI_US is not None else pd.Series(dtype=float)
     item("MI10", "자산운용사 S&P 500 선물 순매수", _mv("MI10"), unit="%", digits=1, title="CFTC 자산운용사 (매수 − 매도) ÷ (매수 + 매도)",
          note="주 1번(화요일 기준). 골드만 그래프 12. 초록불 = 10년 백분위 10 이하(포지션 지표 90/10 관행).")
     _note = "52주(252거래일) 신고가·신저가 규칙(check_sector_ratio.py에서 켜진 날 중 바닥 구간 안 10% 넘은 것)."
     item("MI14", "섹터 폭 (200일선 아래 섹터 수)", _mv("MI14"), unit="개", digits=0, title="SPDR 섹터 11개 중 200일 이동평균 아래 수",
-         note="52주 최고보다 1개 적은 수 이상이면 초록불. " + _note)
+         note="200일선 아래 섹터 6개 이상이면 초록불. " + _note)
     item("MI15", "RSP ÷ S&P 500(SPYM) 비율", _mv("MI15"), digits=4, title="동일 가중 ÷ 시가총액 가중",
          note="낮을수록 대형주 몇 개만 오르는 시장(쏠림). 일반 기준값을 찾지 못해 값만 보여 줍니다(켜진 수에 안 들어감).")
     item("MI16", "나스닥100 ÷ RSP", _mv("MI16"), digits=3, title="나스닥100 지수 ÷ S&P 500 동일 가중(RSP)",
-         note="52주 최저에서 1% 안이면 초록불(대형 기술주가 나머지보다 약함). " + _note)
+         note="52주 최저에서 0.5% 위까지 오면 초록불(대형 기술주가 나머지보다 약함). " + _note)
     _lo = _mv("MI18 최저").dropna()
     item("MI18", "성장주 ÷ 현금 (SPYG ÷ BIL)", _mv("MI18"), digits=2, title="S&P 500 성장주(SPYG) ÷ 단기 국채(BIL)",
          lines=[(float(_lo.iloc[-1]), f"{VOTE.MI24_W // 5}주 최저(여기 닿으면 초록불)")] if len(_lo) else (),

@@ -26,45 +26,38 @@ def ext(x, w, hi):
 
 
 def specs(v, S):
-    """(새 번호, 이름, 값, 기준, 켜짐 방향 '<=' 또는 '>=', 단위, 켜짐 시리즈)
-    기준이 움직이는 것(52주 최저 등)은 값 = 그 선에서 몇 % 떨어졌는가, 기준 = 0."""
+    """(번호, 이름, 값, 기준, 켜짐 방향 '<=' 또는 '>=', 단위, 켜짐 시리즈)
+    기준이 움직이는 것(52주 최저 등)은 값 = 그 선에서 몇 % 떨어졌는가."""
     out = []
 
-    def add(new, old, name, x, th, side, unit, lit=None):
-        if x is None or not len(x):
-            return
-        out.append((old, name, x, th, side, unit, lit if lit is not None else S.get(old)))
+    def add(no, name, x, th, side, unit):
+        if x is not None and len(x):
+            out.append((no, name, x, th, side, unit, S.get(no)))
 
-    add("MI01", "MI01", "공포와 탐욕 지수", v.get("MI01"), 15, "<=", "")
-    add("MI03", "MI02", "주식 풋콜 비율", v.get("MI02"), 1.0, ">=", "")
-    add("MI04", "MI04", "VIX (30 이상 켜짐 → 25 아래로 내려오면 꺼짐)", v.get("MI04"), 30, ">=", "")
-    add("MI08", "MI05", "VIX ÷ VIX3M", v.get("MI05"), 1.0, ">=", "")
-    add("MI09", "MI06", "MOVE (5거래일 유지)", v.get("MI06"), 99.75, ">=", "")
-    add("MI06", "MI07", "원유 변동성 지수", v.get("MI07"), V.OVX_ON, ">=", "")
-    add("MI07", "MI08", "하이일드 스프레드", v.get("MI08"), 3.15, ">=", "%")
-    add("MI11", "MI09", "10년 금리 − 연준 기준금리", v.get("MI09"), 0.546, ">=", "%p")
-    add("MI05", "MI03", "CTA 근사값", v.get("MI03"), -3.0, "<=", "σ")
-    add("MI02", "MI10", "자산운용사 S&P 선물 순매수 10년 백분위", v.get("MI10 백분위"), V.MI20_ON, "<=", "")
-    add("MI12", "MI11", "S&P 500 1년 최고 대비 낙폭", v.get("MI11"), -10, "<=", "%")
-    add("MI17", "MI12", "코스피 50일 이격도", v.get("MI12"), 93, "<=", "")
-    add("MI13", "MI13", "맥클렐런 오실레이터 (미국 유니버스)", v.get("MI13"), -50, "<=", "")
-    if "MI14" in v:
-        x = v["MI14"]
-        add("MIX16", "MI14", "섹터 폭: 200일선 아래 섹터 수 − 52주 최고", x - ext(x, 252, True), -1, ">=", "개")
-    if "MI15" in v:
-        x = v["MI15"]
-        add("MIX17", "MI15", "RSP ÷ SPYM: 52주 최저 대비 % (기준 없음, 참고)", (x / ext(x, 252, False) - 1) * 100, 0, "<=", "%")
-    for new, old, name, hi, w in (("MIX18", "MI16", "나스닥100 ÷ RSP: 52주 최저 대비", False, 252),
-                                  ("MI10", "MI18", "SPYG ÷ BIL: 26주 최저 대비", False, V.MI24_W),
-                                  ("MIX21", "MI19", "IWF ÷ IWD: 52주 최저 대비", False, 252),
-):
-        if old in v:
-            x = v[old]
-            add(new, old, name, (x / ext(x, w, hi) - 1) * 100, 0 if "26주" in name else 1, "<=", "%")
-    add("MI20", "MI17", "QQQM ÷ RSP: 주황선(앵커드 VWAP) 대비", v.get("MI17"), 5, "<=", "%")
-    if "MI20" in v:
-        add("MI18", "MI20", "섹터 자금: 방어 유입 − 성장 유입 (방어 + 이고 성장 − 이면 켜짐)", v["MI20"], 0, ">=", "")
-    add("MI16", "MI22", "S&P 500 향후 12개월 PER", v.get("MI22"), V.MI22_ON, "<=", "배")
+    add("MI01", "공포와 탐욕 지수", v.get("MI01"), 15, "<=", "")
+    add("MI02", "주식 풋콜 비율", v.get("MI02"), 0.7, ">=", "")
+    add("MI03", "CTA 근사값", v.get("MI03"), -3.0, "<=", "σ")
+    add("MI04", "VIX (30 이상 켜짐 → 25 아래로 내려오면 꺼짐)", v.get("MI04"), V.VIX_ON, ">=", "")
+    add("MI05", "VIX ÷ VIX3M", v.get("MI05"), 1.0, ">=", "")
+    add("MI06", "MOVE (5거래일 유지)", v.get("MI06"), 99.75, ">=", "")
+    add("MI07", "원유 변동성 지수", v.get("MI07"), V.OVX_ON, ">=", "")
+    add("MI08", "하이일드 스프레드", v.get("MI08"), 3.7, ">=", "%")
+    add("MI09", "미국채 10년 금리", v.get("MI09"), 4.8, ">=", "%")
+    add("MI10", "자산운용사 S&P 선물 순매수 10년 백분위", v.get("MI10 백분위"), V.MI20_ON, "<=", "")
+    add("MI11", "S&P 500 1년 최고 대비 낙폭", v.get("MI11"), -10, "<=", "%")
+    add("MI12", "코스피 50일 이격도", v.get("MI12"), 93, "<=", "")
+    add("MI13", "맥클렐런 오실레이터 (미국 유니버스)", v.get("MI13"), -50, "<=", "")
+    add("MI14", "섹터 폭: 200일선 아래 섹터 수", v.get("MI14"), 6, ">=", "개")
+    for no, name, w, th in (("MI15", "RSP ÷ SPYM: 52주 최저 대비 % (기준 없음, 참고)", 252, 0),
+                            ("MI16", "나스닥100 ÷ RSP: 52주 최저 대비", 252, 0.5),
+                            ("MI18", "SPYG ÷ BIL: 26주 최저 대비", V.MI24_W, 0),
+                            ("MI19", "IWF ÷ IWD: 52주 최저 대비", 252, 1)):
+        if no in v:
+            x = v[no]
+            add(no, name, (x / ext(x, w, False) - 1) * 100, th, "<=", "%")
+    add("MI17", "QQQM ÷ RSP: 주황선(앵커드 VWAP) 대비", v.get("MI17"), 5, "<=", "%")
+    add("MI20", "섹터 자금: 방어 유입 − 성장 유입 (방어 + 이고 성장 − 이면 켜짐)", v.get("MI20"), 0, ">=", "")
+    add("MI22", "S&P 500 향후 12개월 PER", v.get("MI22"), V.MI22_ON, "<=", "배")
     return sorted(out, key=lambda r: r[0])
 
 
