@@ -12,10 +12,7 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import drive as DR  # noqa: E402
 import vote as V  # noqa: E402
 
-NEW = {"MI01": "MI01", "MI11": "MI02", "MI03": "MI03", "MI10": "MI04", "MI06": "MI05", "MI07": "MI06", "MI04": "MI07",
-       "MI05": "MI08", "MI17": "MI09", "MI02": "MI10", "MI20": "MI11", "MI08": "MI12", "MI12": "MI14", "MI15": "MI15",
-       "MI25": "MI16", "MI23": "MI17", "MI26": "MI18", "MI14": "MI19", "MI24": "MI20", "MI27": "MI21", "MI28": "MI22",
-       "MI18": "MI23", "MI19": "MI24", "MI13": "MI25", "MI22": "MI26"}
+NEW = {}   # 12/2 번호를 새로 매긴 뒤로는 옛 번호 = 새 번호
 NAME = {r[0]: r[1] for r in V.RULES} if hasattr(V, "RULES") else {}
 BOTTOMS = [pd.Timestamp("2026-11-20"), pd.Timestamp("2026-11-25")]
 
@@ -35,7 +32,7 @@ def stats(T, label, v=None):
             continue
         inn = s.reindex(target)
         out = s.drop(target, errors="ignore")
-        rows.append({"새 번호": NEW.get(old, "?"), "옛": old, "이름": NAME.get(old, "")[:22],
+        rows.append({"새 번호": NEW.get(old, old), "옛": old, "이름": NAME.get(old, "")[:22],
                      "11/20": "켜짐" if s.get(BOTTOMS[0]) == 1 else "꺼짐", "11/25": "켜짐" if s.get(BOTTOMS[1]) == 1 else "꺼짐",
                      "구간 켜진 날": f"{int((inn == 1).sum())}/{int(inn.notna().sum())}",
                      "구간 비율%": round((inn == 1).sum() / max(inn.notna().sum(), 1) * 100),
@@ -45,7 +42,7 @@ def stats(T, label, v=None):
     G = T[[c for c in T.columns if c.startswith("MI") and " " not in c and T[c].notna().any()]].loc["2026-11-14":].T
     G = G.map(lambda x: "·" if pd.isna(x) else ("O" if x == 1 else "X"))
     G.columns = [f"{d:%m/%d}" + ("*" if d in BOTTOMS else "") for d in G.columns]
-    G.index = [f"{NEW.get(o, '?')} {NAME.get(o, '')[:14]}" for o in G.index]
+    G.index = [f"{NEW.get(o, o)} {NAME.get(o, '')[:14]}" for o in G.index]
     print(f"\n[{label}] 날짜별 O/X (* = 바닥)")
     print(G.sort_index().to_string())
     # 한 번도 안 켜진 지표: 11/14~ 값의 범위와 기준
@@ -56,7 +53,7 @@ def stats(T, label, v=None):
     for o in sorted(never, key=lambda x: NEW.get(x, x)):
         x = v.get(o, pd.Series(dtype=float)).loc["2026-11-14":].dropna() if v is not None else pd.Series(dtype=float)
         rng = f"{x.min():.2f} ~ {x.max():.2f}, 마지막 {x.index[-1]:%m/%d} {x.iloc[-1]:.2f}, 값 {len(x)}일" if len(x) else "값 없음(수집 안 됨)"
-        print(f"{NEW.get(o, '?')} {NAME.get(o, '')[:20]}: {rng} | 기준 {rule.get(o, '')}")
+        print(f"{NEW.get(o, o)} {NAME.get(o, '')[:20]}: {rng} | 기준 {rule.get(o, '')}")
     print(f"\n[{label}] 목표 구간 {target[0]:%m-%d}~{target[-1]:%m-%d} ({len(target)}영업일)")
     print(R.to_string(index=False))
 

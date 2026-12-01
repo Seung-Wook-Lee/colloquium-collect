@@ -1,7 +1,7 @@
 """시험용(의장 11/27 19:28, 나중에 지움): 하락 4번 바닥 구간(고점~저점 폭의 아래쪽 0.1)의 값으로 기준을 거꾸로 구한다.
-- MI05 10년 금리 − 연준 기준금리(IOER, 2021-07-29부터 IORB = 목표 범위 위쪽)
-- MI04 하이일드 스프레드(FRED가 2023-11부터만 공개 → 2025·2026 두 번만)
-- MI08 낙폭(1년 최고 대비): S&P500·나스닥100·코스피
+- MI09 10년 금리 − 연준 기준금리(IOER, 2021-07-29부터 IORB = 목표 범위 위쪽)
+- MI08 하이일드 스프레드(FRED가 2023-11부터만 공개 → 2025·2026 두 번만)
+- MI11 낙폭(1년 최고 대비): S&P500·나스닥100·코스피
 '네 번 다 잡는 기준' = 구간마다 가장 바닥 쪽 값 중 가장 덜 극단적인 값(그 값이면 네 구간 모두 하루 이상 켜짐).
 """
 import os
@@ -18,11 +18,11 @@ def series(m, P):
     pol = pd.concat([m["IOER"].dropna(), m["IORB"].dropna()]).sort_index()
     pol = pol[~pol.index.duplicated(keep="last")].reindex(tn.index, method="ffill")
     dd = lambda px: (px / px.rolling(252, min_periods=1).max() - 1) * 100
-    return {"MI05 10년 − 기준금리(%p)": (tn - pol).dropna(),
-            "MI04 하이일드(%)": m["BAMLH0A0HYM2"].dropna(),
-            "MI08 S&P500 낙폭(%)": dd(m["SPX"].dropna()),
-            "MI08 나스닥100 낙폭(%)": dd(m["NDX"].dropna()),
-            "MI08 코스피 낙폭(%)": dd(P["^KS11"].dropna())}
+    return {"MI09 10년 − 기준금리(%p)": (tn - pol).dropna(),
+            "MI08 하이일드(%)": m["BAMLH0A0HYM2"].dropna(),
+            "MI11 S&P500 낙폭(%)": dd(m["SPX"].dropna()),
+            "MI11 나스닥100 낙폭(%)": dd(m["NDX"].dropna()),
+            "MI11 코스피 낙폭(%)": dd(P["^KS11"].dropna())}
 
 
 def run(m, P):

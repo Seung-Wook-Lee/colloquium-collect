@@ -40,7 +40,7 @@ def rules(m):
     vix = m["VIX"].dropna()
     r = {}
     r["1 VIX ≥ 30 (그날)"] = vix >= 30
-    r["1' VIX ≥ 30 (5거래일 유지, 지금 MI03)"] = V.hold(vix >= 30, 5)
+    r["1' VIX ≥ 30 (5거래일 유지, 지금 MI04)"] = V.hold(vix >= 30, 5)
     st = first(vix >= 30)
     for n in (0, 3, 5, 10):
         r[f"2 처음 30 넘은 날 + {n}거래일"] = st.shift(n, fill_value=False)
