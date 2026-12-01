@@ -358,13 +358,27 @@ def last_day(market):
     return str(df.dropna(how="all").index[-1])[:10]
 
 
+MARK = DB_DIR + "/수집기록_{}.txt"   # 그날 한 번 끝까지 돈 시장 → 한국 날짜 (다시 돌 때 한투 접속 전에 확인)
+
+
+def done_today(market):
+    try:
+        return drive_get(MARK.format(market)).decode().strip() == pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d")
+    except Exception:  # noqa: BLE001  (기록 파일이 없으면 아직 안 돈 것)
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--market", choices=["us", "kr"], required=True)
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--value-only", action="store_true")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--once", action="store_true", help="예약 실행: 오늘 이미 끝났으면 한투에 접속하지 않고 끝냄")
     a = ap.parse_args()
+    if a.once and done_today(a.market):
+        print(f"[건너뜀] {a.market} 오늘 이미 받음(수집기록) → 한투 접속 안 함")
+        return 0
     global OVERWRITE
     OVERWRITE = a.overwrite
     sub = [t for t in load_universe() if is_kr(t) == (a.market == "kr")]
@@ -387,6 +401,8 @@ def main():
     val = values(a.market, kis, sub)
     for i, field in enumerate(VALUES):
         write_day(field, day, {t: v[i] for t, v in val.items()}, a.dry)
+    if not a.dry and not a.value_only:
+        drive_put(MARK.format(a.market), pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d").encode(), "text/plain")
     print("[끝] 시험 실행: 드라이브에 쓰지 않음" if a.dry else "[끝]")
 
 

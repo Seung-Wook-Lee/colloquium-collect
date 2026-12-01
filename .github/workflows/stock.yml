@@ -5,8 +5,15 @@ name: 매일 가격 수집
 
 on:
   schedule:
-    - cron: "47 22 * * 1-5"   # UTC 월~금 22:47 = 한국 화~토 07:47 → 미국 (정각은 깃허브가 붐벼 늦거나 빠짐, 의장 12/1 허락)
-    - cron: "47 10 * * 1-5"   # UTC 월~금 10:47 = 한국 월~금 19:47 → 한국
+    # 깃허브 예약은 몇 시간 늦거나 빠짐(11/27 한국 예약 8시간 늦음, 12/1 한국 예약 안 돎) → 30분마다 여러 번 걸어 두고,
+    # 먼저 끝난 실행이 드라이브 '수집기록'을 남기면 뒤 실행은 한투 접속 없이 끝남(--once, 접속 문자 한 번만).
+    - cron: "47 22 * * 1-5"   # 미국: 한국 화~토 07:47
+    - cron: "17 23 * * 1-5"   # 미국: 08:17
+    - cron: "37 23 * * 1-5"   # 미국: 08:37 (아침 보고서 8:42 전)
+    - cron: "47 10 * * 1-5"   # 한국: 한국 월~금 19:47
+    - cron: "17 11 * * 1-5"   # 한국: 20:17
+    - cron: "47 11 * * 1-5"   # 한국: 20:47
+    - cron: "17 12 * * 1-5"   # 한국: 21:17 (저녁 보고서 21:52 전)
   workflow_dispatch:
     inputs:
       market:
@@ -52,9 +59,11 @@ jobs:
             [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
             [ "${{ inputs.value_only }}" = "true" ] && D="$D --value-only"
             [ "${{ inputs.overwrite }}" = "true" ] && D="$D --overwrite"
-          elif [ "${{ github.event.schedule }}" = "47 22 * * 1-5" ]; then   # 아침 예약 = 미국 (예약 시각과 반드시 같은 글자)
-            M=us; D=""
-          else
-            M=kr; D=""
+          else   # 예약: 시(UTC) 22·23 = 미국, 10~12 = 한국
+            case "${{ github.event.schedule }}" in
+              *" 22 "*|*" 23 "*) M=us ;;
+              *) M=kr ;;
+            esac
+            D="--once"
           fi
           python source/stock/collect.py --market "$M" $D
