@@ -20,7 +20,7 @@ NAME = {r[0]: r[1] for r in V.RULES} if hasattr(V, "RULES") else {}
 BOTTOMS = [pd.Timestamp("2026-11-20"), pd.Timestamp("2026-11-25")]
 
 
-def stats(T, label):
+def stats(T, label, v=None):
     T = T.loc["2026-11-01":]
     days = T.index
     target = set()
@@ -48,6 +48,15 @@ def stats(T, label):
     G.index = [f"{NEW.get(o, '?')} {NAME.get(o, '')[:14]}" for o in G.index]
     print(f"\n[{label}] 날짜별 O/X (* = 바닥)")
     print(G.sort_index().to_string())
+    # 한 번도 안 켜진 지표: 11/14~ 값의 범위와 기준
+    rule = {r[0]: r[2] for r in V.RULES}
+    never = [o for o in T.columns if o.startswith("MI") and " " not in o and T[o].loc["2026-11-14":].notna().any()
+             and (T[o].loc["2026-11-14":] == 1).sum() == 0]
+    print(f"\n[{label}] 한 번도 안 켜진 지표: 11/14 이후 값 (최저 ~ 최고, 마지막) vs 기준")
+    for o in sorted(never, key=lambda x: NEW.get(x, x)):
+        x = v.get(o, pd.Series(dtype=float)).loc["2026-11-14":].dropna() if v is not None else pd.Series(dtype=float)
+        rng = f"{x.min():.2f} ~ {x.max():.2f}, 마지막 {x.index[-1]:%m/%d} {x.iloc[-1]:.2f}, 값 {len(x)}일" if len(x) else "값 없음(수집 안 됨)"
+        print(f"{NEW.get(o, '?')} {NAME.get(o, '')[:20]}: {rng} | 기준 {rule.get(o, '')}")
     print(f"\n[{label}] 목표 구간 {target[0]:%m-%d}~{target[-1]:%m-%d} ({len(target)}영업일)")
     print(R.to_string(index=False))
 
@@ -60,7 +69,7 @@ if __name__ == "__main__":
         E = DR.long("가격10년_ETF좌수일별", dtype={"코드": str})
     except Exception:
         pass
-    stats(V.table(m, P, Vol, E), "미국")
+    stats(V.table(m, P, Vol, E), "미국", V.values(m, P, Vol, E))
     try:
         F = DR.long("가격10년_국내수급", dtype={"코드": str, "날짜": str})
         stats(V.table_kr(m, P, F, Vol), "한국")
