@@ -4,7 +4,9 @@
   일(최근 30거래일)·주(30주)·월(30달)을 받는다.
 - 10년 일별: 파이썬 라이브러리 pykrx(한국거래소 자료) get_exhaustion_rates_of_foreign_investment 의 '지분율'.
   못 받으면 한투 것만 쓴다.
-- 기간: 12/2 대표 "3년치만 넣어도 됨" → 한투 월 30달(2024-08~)·주 30주·일 30일, 그 뒤로는 매일 collect.py가 붙인다.
+- 일별 10년(12/2 대표 "네이버에서 구할 수 있으면 csv로 넣어놓으라고"): 네이버 증권 모바일 화면의 종목별 투자자 추이
+  (m.stock.naver.com/api/stock/{코드}/trend, foreignerHoldRatio). bizdate 앞날로 60일씩 거슬러 받는다.
+- 앞으로는 매일 collect.py가 한투 값을 하루씩 붙인다.
 - 같은 날짜는 일별(한투 일 > 거래소 > 네이버 > 한투 주 > 한투 월) 순으로 하나만 남긴다.
 - 드라이브 가격10년_외국인보유율.csv.gz (날짜·코드·이름·외국인보유율·출처)에 합친다.
 실행: python source/stock/foreign_hold.py [--dry]
@@ -20,7 +22,43 @@ import collect as C
 import valuation as V
 
 PATH = f"{C.DB_DIR}/가격10년_외국인보유율.csv.gz"
-RANK = {"한투 일": 0, "한국거래소": 1, "한투 주": 2, "한투 월": 3, "한투 현재": 0}
+RANK = {"한투 일": 0, "한국거래소": 1, "네이버": 2, "한투 주": 3, "한투 월": 4, "한투 현재": 0}
+
+
+def naver_rows(years=10):
+    import time
+    import requests
+    stop = (pd.Timestamp.now(tz="Asia/Seoul") - pd.DateOffset(years=years)).strftime("%Y%m%d")
+    h = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+         "Referer": "https://m.stock.naver.com/"}
+    rows = []
+    for code, nm in C.HOLD.items():
+        got, cur = [], None
+        for _ in range(80):
+            p = {"pageSize": 60}
+            if cur:
+                p["bizdate"] = cur
+            try:
+                js = requests.get(f"https://m.stock.naver.com/api/stock/{code}/trend", params=p, headers=h, timeout=30).json()
+            except Exception as e:  # noqa: BLE001
+                print(f"[네이버] {nm} 못 받음 ({e})")
+                break
+            js = [x for x in js if x.get("bizdate")]
+            if not js:
+                break
+            for x in js:
+                v = str(x.get("foreignerHoldRatio", "")).rstrip("%").replace(",", "")
+                if v and float(v) > 0:
+                    got.append({"날짜": x["bizdate"], "코드": code, "이름": nm, "외국인보유율": float(v), "출처": "네이버"})
+            nxt = min(x["bizdate"] for x in js)
+            if nxt <= stop or nxt == cur:
+                break
+            cur = nxt
+            time.sleep(0.3)
+        got = [r for r in got if r["날짜"] >= stop]
+        rows += got
+        print(f"[네이버] {nm} {len(got)}줄" + (f" ({min(r['날짜'] for r in got)}~{max(r['날짜'] for r in got)})" if got else ""))
+    return rows
 
 
 def kis_rows(kis):
@@ -71,7 +109,7 @@ def main():
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     kis = C.Kis()
-    new = pd.DataFrame(kis_rows(kis) + krx_rows())
+    new = pd.DataFrame(kis_rows(kis) + naver_rows())
     try:
         old = pd.read_csv(io.BytesIO(C.drive_get(PATH)), compression="gzip", dtype={"코드": str, "날짜": str})
         if "출처" not in old:
