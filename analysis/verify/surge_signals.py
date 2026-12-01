@@ -71,7 +71,20 @@ reg("m1rev", "1달 반전(하위 10%)", "21일 수익률 유니버스 하위 10%
 reg("resrev", "잔차 반전(하위 10%)", "S&P500 베타를 뺀 21일 잔차 수익률 하위 10%", "Blitz·Huij·Martens, 2011", "퀀트")
 reg("loser3y", "3년 패자(하위 10%)", "3년 수익률 유니버스 하위 10%", "De Bondt·Thaler, 1985", "퀀트")
 reg("drop10", "하루 10% 이상 급락", "종가 전일 대비 −10% 이하", "Bremer·Sweeney, 1991", "퀀트")
+reg("crsi", "코너스 RSI 10 이하", "RSI(3)·연속 상승일 RSI(2)·100일 등락 백분위 평균 ≤ 10", "Connors·Alvarez·Radtke, 2012", "퀀트")
+reg("fisher", "피셔 변환 교차", "피셔(10)가 0 아래에서 하루 전 값 위로", "Ehlers, 2002", "퀀트")
+reg("vortex", "보텍스 교차", "VI+(14)가 VI− 위로", "Botes·Siepman, 2010", "퀀트")
+reg("tsi", "TSI 신호선 교차", "TSI(25·13)가 7일 신호선 위로, 0 아래", "Blau, 1995", "퀀트")
+reg("kst", "KST 신호선 교차", "KST가 9일 신호선 위로, 0 아래", "Pring, 1992", "퀀트")
+reg("impulse", "엘더 임펄스 녹색 전환", "13일 지수이평과 MACD 막대가 함께 오름(전날은 아님)", "Elder, 2002", "퀀트")
+reg("adxx", "ADX 40 위에서 꺾임", "ADX(14) 40 이상에서 하락 전환", "Murphy, 1999", "퀀트")
+reg("stochf", "패스트 스토캐스틱 20 위로", "%K(14) 20 아래 → 위", "Lane, 1984", "퀀트")
+reg("wvf", "윌리엄스 VIX 픽스", "WVF(22)가 20일 볼린저 위 띠 이상", "Williams, 2007", "퀀트")
 # 차트센터
+reg("hull", "헐 이동평균 상승 전환", "HMA(20) 내리다 오름", "Hull, 2005", "차트")
+reg("kama", "카우프만 적응 이평 돌파", "종가가 KAMA(10) 아래 → 위", "Kaufman, 1995", "차트")
+reg("mass", "매스 인덱스 반전 혹", "매스 인덱스(25) 27 위 → 26.5 아래", "Dorsey, 1992", "차트")
+reg("tsoup", "터틀 수프", "앞 20일 최저가(4일 이상 전)를 깼다가 종가는 그 위", "Raschke·Connors, 1995", "차트")
 reg("bbl", "볼린저 아래 띠 밖", "종가 < 20일 평균 − 2표준편차", "Bollinger, 2001", "차트")
 reg("bbre", "볼린저 아래 띠 안으로 복귀", "어제 아래 띠 밖 → 오늘 안", "Bollinger, 2001", "차트")
 reg("squeeze", "볼린저 수축", "띠 폭이 6개월(125일) 최저", "Bollinger, 2001", "차트")
@@ -97,6 +110,9 @@ reg("adosc", "차이킨 오실레이터 0 위로", "ADOSC(3·10) 0 아래 → �
 reg("hivol", "거래량 50일 중 상위 10%", "오늘 거래량이 50일 중 5위 안", "Gervais·Kaniel·Mingelgrin, 2001", "수급")
 reg("spring", "와이코프 스프링", "앞 20일 최저가 아래로 갔다가 종가는 그 위", "Pruden, 2007", "수급")
 reg("pocket", "포켓 피벗", "오른 날 거래량 > 앞 10일 내린 날 최대 거래량", "Morales·Kacher, 2010", "수급")
+reg("klinger", "클링거 오실레이터 교차", "KVO(34·55)가 13일 신호선 위로", "Klinger, 1997", "수급")
+reg("nvi", "NVI 255일선 위로", "음의 거래량 지수가 255일 지수이평 아래 → 위", "Fosback, 1976", "수급")
+reg("emv", "이즈 오브 무브먼트 0 위로", "EMV(14) 0 아래 → 위", "Arms, 1996", "수급")
 reg("climax", "매도 절정", "거래량 50일 중 최대 + 종가 하락", "Wyckoff · Pruden, 2007", "수급")
 # 시장 신호(종목 고르기 아님, 마켓센터 MI 담당과 겹침 → 10년 초과 수익은 0, 날짜만 봄)
 MKT = [("vix30", "VIX 30 이상", "VIX 종가 30 이상", "Whaley, 2000", "마켓"),
@@ -281,6 +297,64 @@ def one(o, h, l, c, v):
     downv = vs.where(pd.Series(Cc).diff() < 0)
     s["pocket"] = (pd.Series(Cc).diff() > 0).values & (V > downv.shift(1).rolling(10, min_periods=1).max().values)
     s["climax"] = (vs >= vs.rolling(50).max()).values & (pd.Series(Cc).diff() < 0).values
+    cS = pd.Series(Cc)
+    streak = np.zeros(len(Cc))
+    for i in range(1, len(Cc)):
+        streak[i] = (max(streak[i - 1], 0) + 1) if Cc[i] > Cc[i - 1] else ((min(streak[i - 1], 0) - 1) if Cc[i] < Cc[i - 1] else 0)
+    pr = cS.pct_change().rolling(101).apply(lambda x: (x[:-1] < x[-1]).mean() * 100, raw=True).values
+    s["crsi"] = (talib.RSI(Cc, 3) + talib.RSI(streak, 2) + pr) / 3 <= 10
+    hl = (Hh + L) / 2
+    mx, mn = pd.Series(hl).rolling(10).max().values, pd.Series(hl).rolling(10).min().values
+    val = np.zeros(len(Cc))
+    fs = np.zeros(len(Cc))
+    for i in range(1, len(Cc)):
+        if np.isnan(mx[i]) or mx[i] == mn[i]:
+            continue
+        val[i] = np.clip(0.33 * 2 * ((hl[i] - mn[i]) / (mx[i] - mn[i]) - 0.5) + 0.67 * val[i - 1], -0.999, 0.999)
+        fs[i] = 0.5 * np.log((1 + val[i]) / (1 - val[i])) + 0.5 * fs[i - 1]
+    s["fisher"] = _x_up(fs, np.r_[np.nan, fs[:-1]]) & (fs < 0)
+    tr_ = talib.TRANGE(Hh, L, Cc)
+    vmp = pd.Series(np.abs(Hh - np.r_[np.nan, L[:-1]])).rolling(14).sum()
+    vmm = pd.Series(np.abs(L - np.r_[np.nan, Hh[:-1]])).rolling(14).sum()
+    trs = pd.Series(tr_).rolling(14).sum()
+    s["vortex"] = _x_up((vmp / trs).values, (vmm / trs).values)
+    mtm = cS.diff()
+    tsi = 100 * mtm.ewm(span=25, adjust=False).mean().ewm(span=13, adjust=False).mean() / \
+        mtm.abs().ewm(span=25, adjust=False).mean().ewm(span=13, adjust=False).mean()
+    s["tsi"] = _x_up(tsi.values, tsi.ewm(span=7, adjust=False).mean().values) & (tsi.values < 0)
+    roc = lambda n: (cS / cS.shift(n) - 1) * 100
+    kst = roc(10).rolling(10).mean() + 2 * roc(15).rolling(10).mean() + 3 * roc(20).rolling(10).mean() + 4 * roc(30).rolling(15).mean()
+    s["kst"] = _x_up(kst.values, kst.rolling(9).mean().values) & (kst.values < 0)
+    e13s, hs2 = pd.Series(e13), pd.Series(hist)
+    green = ((e13s > e13s.shift(1)) & (hs2 > hs2.shift(1))).values
+    s["impulse"] = green & ~np.r_[True, green[:-1]]
+    adx = pd.Series(talib.ADX(Hh, L, Cc, 14))
+    s["adxx"] = ((adx.shift(1) >= 40) & (adx < adx.shift(1)) & (adx.shift(1) >= adx.shift(2))).values
+    fk2, _ = talib.STOCHF(Hh, L, Cc, 14, 3, 0)
+    s["stochf"] = _x_up(fk2, 20)
+    wvf = (cS.rolling(22).max() - pd.Series(L)) / cS.rolling(22).max() * 100
+    s["wvf"] = (wvf >= wvf.rolling(20).mean() + 2 * wvf.rolling(20).std()).values
+    wma = lambda x, n: talib.WMA(np.asarray(x, dtype="float64"), n)
+    hma = pd.Series(wma(2 * wma(Cc, 10) - wma(Cc, 20), 4))
+    s["hull"] = ((hma > hma.shift(1)) & (hma.shift(1) <= hma.shift(2))).values
+    s["kama"] = _x_up(Cc, talib.KAMA(Cc, 10))
+    er = pd.Series(Hh - L).ewm(span=9, adjust=False).mean()
+    mi = (er / er.ewm(span=9, adjust=False).mean()).rolling(25).sum()
+    s["mass"] = ((mi < 26.5) & (mi.rolling(10).max() > 27)).values & ~np.r_[False, ((mi < 26.5) & (mi.rolling(10).max() > 27)).values[:-1]]
+    lowpos = pd.Series(L).rolling(20).apply(lambda x: len(x) - 1 - np.argmin(x), raw=True).shift(1).values
+    s["tsoup"] = (L < low20) & (Cc > low20) & (lowpos >= 3)
+    dm = cS.diff()
+    trend = np.sign((Hh + L + Cc) - np.r_[np.nan, (Hh + L + Cc)[:-1]])
+    vf = pd.Series(V * trend * 100)
+    kvo = vf.ewm(span=34, adjust=False).mean() - vf.ewm(span=55, adjust=False).mean()
+    s["klinger"] = _x_up(kvo.values, kvo.ewm(span=13, adjust=False).mean().values)
+    vS = pd.Series(V)
+    nvi = (1 + cS.pct_change().where(vS < vS.shift(1), 0).fillna(0)).cumprod() * 1000
+    s["nvi"] = _x_up(nvi.values, nvi.ewm(span=255, adjust=False).mean().values)
+    box = np.where(Hh > L, (V / 1e6) / (Hh - L), np.nan)
+    emv = pd.Series(((Hh + L) / 2 - np.r_[np.nan, ((Hh + L) / 2)[:-1]]) / box).rolling(14).mean()
+    s["emv"] = _x_up(emv.values, 0)
+    del dm
     for f in CDLS:
         try:
             s["c_" + f] = getattr(talib, f)(O, Hh, L, Cc) > 0
@@ -638,8 +712,9 @@ def build_pdf(out, cases, CASE, T, PHI, info, VAL, FLOW, PX, SHARE, mk_keys):
           "V10": "피오트로스키 F점수", "V11": "예상 밖 이익(SUE)"}
     if len(VAL):
         rows = [[r["종목"], str(r["날짜"]), f"{r['번호']} {VN.get(r['번호'], '')}", f1(r["값"], 2), f1(r["유니버스 백분위"], 0),
-                 f1(r["유니버스 중앙값"], 2)] for _, r in VAL.iterrows()]
-        pg.table(["종목", "날짜", "지표", "값", "유니버스 백분위", "유니버스 중앙값"], rows, [0.8, 1, 2.6, 0.9, 1.2, 1.2])
+                 f1(r["유니버스 중앙값"], 2), "값이 비정상(자료 확인 필요)" if r["번호"] == "V09" and abs(r["값"]) > 50 else ""]
+                for _, r in VAL.iterrows()]
+        pg.table(["종목", "날짜", "지표", "값", "유니버스 백분위", "유니버스 중앙값", "비고"], rows, [0.8, 1, 2.4, 0.9, 1.1, 1.1, 2.0], gap=0.15)
     pg.y += 0.15
     if len(FLOW):
         cols = [c_ for c_ in FLOW.columns]
