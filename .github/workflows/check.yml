@@ -36,6 +36,7 @@ on:
           - check_reports
           - check_reports2
           - check_trash_samples
+          - check_trash_old
 
 jobs:
   run:
