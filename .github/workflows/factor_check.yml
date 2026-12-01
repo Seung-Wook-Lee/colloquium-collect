@@ -1,0 +1,30 @@
+# 센터 지표 검증 — 알파렌즈 (analysis/verify/factor_check.py). 의장 12/1 19:58 "그런 수단을 통해서 검증이란 걸 해봐라".
+# 결과 PDF는 드라이브 '콜로키움 수집데이터/2_report', 표는 실행 로그.
+name: 지표 검증 (알파렌즈)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 글꼴
+        run: |
+          mkdir -p fonts
+          for f in Regular SemiBold; do
+            curl -sSfL -o fonts/Pretendard-$f.otf "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-$f.otf" || true
+          done
+      - run: pip install pandas requests numpy matplotlib alphalens-reloaded
+      - name: 검증
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: |
+          python analysis/verify/factor_check.py --out out
+          python analysis/report/save.py out/*.pdf
