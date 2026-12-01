@@ -753,7 +753,7 @@ def _map():
     def card(no, title, role, big, sub, rows):
         """rows: (이름, 값) — 한 줄에 하나"""
         rr = "".join(f"<div class='row'><span class='k'>{k}</span><span class='v'>{v}</span></div>" for k, v in rows)
-        cards.append(f"<div class='c c{no}'><div class='head'><div class='t'>{no}. {title}</div><div class='r'>{role}</div></div>"
+        cards.append(f"<div class='c c{no}'><div class='head'><div class='t'>{no}. {title}</div></div>"
                      f"<div class='body'><div class='big'>{big}</div><div class='sub'>{sub}</div><div class='rows'>{rr}</div></div></div>")
 
     names = lambda s, f=lambda v: sg(v): "<br>".join(f"<b>{nm.get(t, t)}</b> {f(v)}" for t, v in s.items())
