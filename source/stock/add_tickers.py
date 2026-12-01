@@ -25,6 +25,7 @@ from collect import DB_DIR, FIELDS, drive_get, drive_put
 
 # 유니버스 줄에 넣을 내용(층은 기존 지수 ETF와 같은 U0)
 INFO = {
+    "SNOW": "클라우드 데이터 플랫폼(소프트웨어)",
     "SPYG": "미국 S&P500 성장주",
     "BIL": "현금성(1~3개월 국채)",
     "IWF": "미국 러셀1000 성장주",
@@ -33,6 +34,8 @@ INFO = {
 }
 REASON = "의장 편입 지시(11/29 15:46, 퀀트센터 그래프용)"
 DAY = "2026-11-29"
+# 개별주 편입: 층·구분·이유 (12/1 10:52 의장 "우리 유니버스에 스노우플레이크를 넣는다")
+STOCK = {"SNOW": ("U2", "빅테크·소프트웨어·인터넷", "개별주", "의장 편입 지시(12/1 10:52)", "2026-12-01")}
 
 
 def yahoo(t, years=10):
@@ -113,21 +116,23 @@ def main():
     path = f"{DB_DIR}/가격10년_유니버스.csv.gz"
     u = pd.read_csv(io.BytesIO(drive_get(path)), compression="gzip", dtype=str)
     have = set(u["yfinance 티커"].dropna())
-    n0 = u["번호"].str.extract(r"^U0-(\d+)$")[0].dropna().astype(int).max()
     add = []
     for t in tickers:
         if t in have:
             print(f"[유니버스] {t} 이미 있음 → 그대로")
             continue
-        n0 += 1
+        layer, lname, kind, why, day = STOCK.get(t, ("U0", "지수·채권·현금·금·해외", "ETF", REASON, DAY))
+        nums = pd.concat([u["번호"], pd.Series([r["번호"] for r in add], dtype=str)])
+        n = int(nums.str.extract(rf"^{layer}-(\d+)$")[0].dropna().astype(int).max()) + 1
         nm, ex = names[t]
-        add.append({"번호": f"U0-{n0}", "원본 표기": t, "정식 종목명": nm, "시장": "미국", "거래소": ex,
-                    "구분": "ETF", "섹터/테마": INFO.get(t, ""), "코드": t, "yfinance 티커": t,
-                    "pykrx 코드": "(해당 없음)", "선정 이유(원본)": REASON, "보유/관심": "관심",
-                    "코드 확인": "야후 확인", "편입일": DAY, "층": "U0", "층 이름": "지수·채권·현금·금·해외"})
+        add.append({"번호": f"{layer}-{n}", "원본 표기": t, "정식 종목명": nm, "시장": "미국", "거래소": ex,
+                    "구분": kind, "섹터/테마": INFO.get(t, ""), "코드": t, "yfinance 티커": t,
+                    "pykrx 코드": "(해당 없음)", "선정 이유(원본)": why, "보유/관심": "관심",
+                    "코드 확인": "야후 확인", "편입일": day, "층": layer, "층 이름": lname})
+    for r in add:   # 그 층 마지막 줄 바로 뒤에 넣음
+        k = u[u["층"] == r["층"]].index.max()
+        u = pd.concat([u.loc[:k], pd.DataFrame([r]), u.loc[k + 1:]], ignore_index=True)
     if add:
-        u0 = u[u["층"] == "U0"].index.max()      # U0 마지막 줄 바로 뒤에 넣음
-        u = pd.concat([u.loc[:u0], pd.DataFrame(add), u.loc[u0 + 1:]], ignore_index=True)
         print(f"[유니버스] {len(add)}줄 추가: " + ", ".join(f"{r['번호']} {r['코드']}" for r in add) + f" → 모두 {len(u)}줄")
         put_gz(path, u, a.dry)
     print("끝" + (" (시험: 드라이브에 쓰지 않음)" if a.dry else ""))
