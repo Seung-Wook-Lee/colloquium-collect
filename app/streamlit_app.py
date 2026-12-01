@@ -470,7 +470,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
     item("MI09", "미국채 10년 금리", g("DGS10"), unit="%", title="미국채 10년 금리 (FRED DGS10)", lines=[(4.8, "4.8% 이상 초록불")])
     _mv = lambda k: MI_VALS.get(k, pd.Series(dtype=float)) if MI_US is not None else pd.Series(dtype=float)
     item("MI10", "자산운용사 S&P 500 선물 순매수", _mv("MI10"), unit="%", digits=1, title="CFTC 자산운용사 (매수 − 매도) ÷ (매수 + 매도)",
-         note="주 1번(화요일 기준). 골드만 그래프 12. 초록불 = 10년 백분위 10 이하(포지션 지표 90/10 관행).")
+         note="주 1번(화요일 기준). 골드만 그래프 12. 초록불 = 최근 52주 중 하위 10%.")
     _note = "52주(252거래일) 신고가·신저가 규칙(check_sector_ratio.py에서 켜진 날 중 바닥 구간 안 10% 넘은 것)."
     item("MI14", "섹터 폭 (200일선 아래 섹터 수)", _mv("MI14"), unit="개", digits=0, title="SPDR 섹터 11개 중 200일 이동평균 아래 수",
          note="200일선 아래 섹터 6개 이상이면 초록불. " + _note)

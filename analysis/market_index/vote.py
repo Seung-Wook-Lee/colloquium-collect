@@ -38,7 +38,7 @@ RULES = [  # (번호, 이름, 기준 글)
     ("MI13", "맥클렐런 오실레이터 (유니버스)", "미국 −50 이하 / 한국 −80 이하"),
     # 골드만삭스 '바닥 형성 세 조건'(투자심리·연준 완화·포지션 축소) 그래프에서 (미국만)
     ("MI20", "섹터 자금 방어 쏠림 (4주 합)", "방어(필수소비재·유틸리티·헬스케어) 유입 + 이면서 기술·임의소비재·통신 유출 −"),
-    ("MI10", "자산운용사 S&P 500 선물 순매수 (CFTC, 총포지션 대비 %)", "10년 백분위 10 이하 (포지션 극단 하위 10%, 업계 관행 90/10)"),
+    ("MI10", "자산운용사 S&P 500 선물 순매수 (CFTC, 총포지션 대비 %)", "최근 52주 중 하위 10% (2024년부터 순매수 수준이 25~45%대에서 65~75%대로 바뀌어 1년만 봄)"),
     ("MI22", "S&P 500 향후 12개월 PER (팩트셋 주간 보고서)", "17.5배 이하"),
     ("MI15", "RSP ÷ S&P 500(SPYM) 비율", "일반 기준값 없음 — 값만"),
     # check_sector_ratio.py 시험 1위(10년 바닥 구간 8/33, 켜진 날 62%가 구간 안)
@@ -50,7 +50,7 @@ RULES = [  # (번호, 이름, 기준 글)
 ]
 RULES.sort(key=lambda r: r[0])
 # 기준값을 정하기 전에는 값만 보여 주고 켜진 수·자료 수에 넣지 않는다(None)
-MI20_ON = 10      # CFTC 자산운용사 순매수 10년 백분위 이하 (포지션 지표 90/10 백분위 관행)
+MI20_ON = 10      # MI10 CFTC 자산운용사 순매수 52주 백분위 이하
 VIX_ON = 30       # MI04: 30 이상이면 켜짐
 VIX_OFF = 25      # MI04: 25 아래로 내려오면 꺼짐
 MI23_ON = None    # RSP ÷ SPYM: 일반 기준값을 못 찾음 → 값만
@@ -184,7 +184,7 @@ def values(m, P=None, Vol=None, E=None):
         L, S_ = m["CFTC_AM_LONG"].dropna(), m["CFTC_AM_SHORT"].dropna()
         net = ((L - S_) / (L + S_) * 100).dropna()
         v["MI10"] = weekly_daily(net)
-        v["MI10 백분위"] = weekly_daily(net.rolling(520, min_periods=104).rank(pct=True) * 100)   # 10년(520주)
+        v["MI10 백분위"] = weekly_daily(net.rolling(52, min_periods=47).rank(pct=True) * 100)   # 최근 52주(2024년부터 수준이 크게 바뀜)
     if "SP_FWD_PE" in m and m["SP_FWD_PE"].notna().any():   # 팩트셋 주간 보고서 S&P500 향후 12개월 PER(금요일) → 다음 보고서까지 그대로
         pe = m["SP_FWD_PE"].dropna()
         v["MI22"] = pe.reindex(pe.index.union(spx.index)).ffill(limit=10).reindex(spx.index).dropna()
