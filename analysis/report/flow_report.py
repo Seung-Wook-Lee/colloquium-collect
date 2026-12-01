@@ -43,7 +43,7 @@ def make(D, when, path):
     last = F["날짜"].max()
     K = FK.table(F, P, V, E, kr)
     K0 = FK.table(F[F["날짜"] < last], P, V, E, kr)
-    U = FU.table(S, V, E, us) if S is not None else pd.DataFrame(index=us)
+    U = FU.table(S, V, E, us, D.get("I13")) if S is not None else pd.DataFrame(index=us)
     now = pd.Timestamp.now(tz="Asia/Seoul").tz_localize(None).normalize()
     lines = []
     for t in kr:
@@ -99,14 +99,15 @@ def make(D, when, path):
         sty.append([None, R.updown(x.get("FLOW01")), R.updown(x.get("FLOW02")), None, R.updown(x.get("FLOW04")), None])
     pg.table(["종목", "외국인 20일 %", "기관 20일 %", "같이 산 날", "개인 20일 %", "거래량 급증 (배)"], rows,
              [1.3, 1.2, 1.2, 1.0, 1.2, 1.3], styles=sty, gap=0.178)
-    pg.section("② 미국 회의 종목 (공매도 = FINRA 2주마다)")
+    pg.section("② 미국 회의 종목 (공매도 = FINRA 2주마다, 기관 보유 = SEC 13F 지난 분기 대비)")
     rows = []
     for t in us:
         x = U.loc[t] if t in U.index else pd.Series(dtype=object)
         rows.append([NAME[t], R.fmt(x.get("FLOW01"), 1), R.fmt(x.get("FLOW02"), 1, True), R.fmt(x.get("FLOW03"), 2),
-                     str(x.get("공매도 결제일")) if pd.notna(x.get("공매도 결제일")) else "–"])
-    pg.table(["종목", "공매도 커버일수", "공매도 잔고 변화 %", "거래량 급증 (배)", "공매도 결제일"], rows,
-             [1.3, 1.5, 1.6, 1.5, 1.3], gap=0.178)
+                     str(x.get("공매도 결제일")) if pd.notna(x.get("공매도 결제일")) else "–",
+                     R.fmt(x.get("FLOW05"), 1, True), R.fmt(x.get("13F 기관수"), 0)])
+    pg.table(["종목", "공매도 커버일수", "공매도 잔고 변화 %", "거래량 급증 (배)", "공매도 결제일", "기관 보유 변화 %", "기관 수"], rows,
+             [1.05, 1.05, 1.2, 1.05, 1.0, 1.05, 0.7], gap=0.178)
 
     pg.section("③ 한국 회의 종목 외국인 순매수 합, 날마다 최근 6달 (억 원)")
     ax = pg.axes(0.95)
