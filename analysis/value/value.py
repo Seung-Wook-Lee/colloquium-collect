@@ -20,7 +20,7 @@ RULES = [  # (번호, 이름, 계산, 출처)
     ("V09", "잉여현금흐름 수익률", "(영업현금흐름 − 설비투자) ÷ 시가총액", "표준"),
     ("V10", "피오트로스키 F점수", "재무 건전성 9개 항목 중 맞는 수 (0~9)", "Piotroski, 2000"),
     ("V11", "실적 발표 뒤 흐름(예상 밖 이익)", "(이번 분기 EPS − 1년 전 같은 분기) ÷ 그 차이의 8분기 표준편차", "Bernard·Thomas, 1989"),
-    ("V12", "상대 강도(나스닥100 지수 대비), 미국만", "종목 수익률 − 나스닥100 지수(^NDX) 수익률, 3·6·12개월(%포인트)", "Levy, 1967 / Jegadeesh·Titman, 1993"),
+    ("V12", "상대 강도(미국 = 나스닥100 지수, 한국 = 코스피 대비)", "종목 수익률 − 기준 지수(미국 ^NDX, 한국 ^KS11) 수익률, 3·6·12개월(%포인트)", "Levy, 1967 / Jegadeesh·Titman, 1993"),
     ("V13", "상대 강도(SPYM 대비), 미국만", "종목 수익률 − SPYM 수익률, 3·6·12개월(%포인트)", "Levy, 1967 / Jegadeesh·Titman, 1993"),
 ]
 
@@ -43,6 +43,24 @@ def rel(C, tickers):
                     r[f"{no} {k}"] = ((c.iloc[-1] / c.iloc[-1 - n]) - (bb.asof(c.index[-1]) / bb.asof(c.index[-1 - n]))) * 100
         rows[t] = r
     return pd.DataFrame(rows).T
+
+
+def rel_kr(C, tickers):
+    """한국 종목 상대 강도(코스피 ^KS11 대비) → 표 (칸 'V12 3달' … 'V12 12달', %포인트). 12/2 대표 "한국 종목 넣어"."""
+    rows = {}
+    bb = C["^KS11"].dropna() if "^KS11" in C else pd.Series(dtype=float)
+    for t in tickers:
+        if t not in C or not t.endswith((".KS", ".KQ")) or not len(bb):
+            continue
+        c = C[t].dropna()
+        r = {}
+        for k, n in REL_N.items():
+            if len(c) > n and bb.index[0] <= c.index[-1 - n]:
+                r[f"V12 {k}"] = ((c.iloc[-1] / c.iloc[-1 - n]) - (bb.asof(c.index[-1]) / bb.asof(c.index[-1 - n]))) * 100
+        rows[t] = r
+    return pd.DataFrame(rows).T
+
+
 FLOW = ["매출", "매출총이익", "영업이익", "순이익", "영업현금흐름", "설비투자", "감가상각"]
 STOCK = ["자본", "자산", "부채", "현금", "단기부채", "장기부채", "유동자산", "유동부채", "주식수"]
 

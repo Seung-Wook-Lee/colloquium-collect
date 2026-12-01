@@ -45,7 +45,7 @@ RULES = [  # (번호, 이름, 기준 글)
     ("MI17", "성장주 ÷ 현금 (SPYG ÷ BIL)", "26주 최저"),
     # check_sector_ratio.py에서 켜진 날 중 바닥 구간 안 10% 넘은 비율 (미국만)
     ("MI14", "섹터 폭", "SPDR 섹터 11개 중 200일선 아래 6개 이상"),
-    ("MI15", "나스닥100 ÷ RSP", "52주 최저에서 0.5% 위까지 (대형 기술주가 같은 비중보다 약함)"),
+    ("MI15", "나스닥100 ÷ RSP", "52주 최고 대비 −11.9% 이하 (대형 기술주가 같은 비중보다 약함)"),
     ("MI18", "성장 ÷ 가치 (IWF ÷ IWD)", "52주 최저에서 2.2% 안"),
 ]
 RULES.sort(key=lambda r: r[0])
@@ -224,7 +224,11 @@ def signals(m, P=None, Vol=None, E=None):
     if "MI17" in v:
         lo = v["MI17 최저"]
         S["MI17"] = f(v["MI17"] <= lo).where(lo.notna())
-    for k, hi in (("MI14", True), ("MI15", False), ("MI18", False)):
+    if "MI15" in v:   # 12/2 대표: 52주 최고 대비 −11.9% 이하(이 비율은 오르는 추세라 52주 최저 방식은 맞지 않음)
+        x = v["MI15"]
+        top = x.rolling(252, min_periods=240).max()
+        S["MI15"] = f(x <= top * (1 - 0.119)).where(top.notna())
+    for k, hi in (("MI14", True), ("MI18", False)):
         if k in v:
             x = v[k]
             ext = x.rolling(252, min_periods=240).max() if hi else x.rolling(252, min_periods=240).min()
@@ -233,7 +237,7 @@ def signals(m, P=None, Vol=None, E=None):
             elif hi:
                 ok = x >= ext
             else:
-                ok = x <= ext * (1.005 if k == "MI15" else 1.022)   # 52주 최저에서 MI15 0.5%, MI18 2.2% 위까지
+                ok = x <= ext * 1.022   # 52주 최저에서 MI18 2.2% 위까지
             S[k] = f(ok).where(ext.notna())
     return S
 

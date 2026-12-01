@@ -471,7 +471,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
     item("MI14", "섹터 폭 (200일선 아래 섹터 수)", _mv("MI14"), unit="개", digits=0, title="SPDR 섹터 11개 중 200일 이동평균 아래 수",
          note="200일선 아래 섹터 6개 이상이면 초록불. " + _note)
     item("MI15", "나스닥100 ÷ RSP", _mv("MI15"), digits=3, title="나스닥100 지수 ÷ S&P 500 동일 가중(RSP)",
-         note="52주 최저에서 0.5% 위까지 오면 초록불(대형 기술주가 나머지보다 약함). " + _note)
+         note="52주 최고 대비 −11.9% 이하이면 초록불(대형 기술주가 나머지보다 약함).")
     _lo = _mv("MI17 최저").dropna()
     item("MI17", "성장주 ÷ 현금 (SPYG ÷ BIL)", _mv("MI17"), digits=2, title="S&P 500 성장주(SPYG) ÷ 단기 국채(BIL)",
          lines=[(float(_lo.iloc[-1]), f"{VOTE.MI24_W // 5}주 최저(여기 닿으면 초록불)")] if len(_lo) else (),
@@ -771,9 +771,12 @@ def _map():
     # 2. 밸류
     try:
         r = RT["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
-        card(2, "밸류센터", "미스 밸류 · 기업 보고", f"{int((r < 0).sum())}<small>/{len(r)}</small>",
-             "나스닥100보다 약한 종목 수 (3달)",
-             [("약함", names(r.head(3))), ("강함", names(r.tail(3).iloc[::-1]))])
+        k = VALUE.rel_kr(P, [t for t, _ in KR])["V12 3달"].dropna().sort_values()   # 12/2 대표: 한국 종목 넣기(코스피 대비)
+        card(2, "밸류센터", "미스 밸류 · 기업 보고",
+             f"{int((r < 0).sum())}<small>/{len(r)}</small> <span class='sep'>·</span> {int((k < 0).sum())}<small>/{len(k)}</small>",
+             "기준 지수보다 약한 종목 수 (3달, 미국 나스닥100 · 한국 코스피)",
+             [("미국 약함", names(r.head(3))), ("한국 약함", names(k.head(3))),
+              ("미국 강함", names(r.tail(3).iloc[::-1])), ("한국 강함", names(k.tail(3).iloc[::-1]))])
     except Exception:
         card(2, "밸류센터", "미스 밸류 · 기업 보고", "—", "자료 없음", [])
     # 3. 차트
