@@ -85,6 +85,7 @@ class Doc:
         self.pg.section(s)
 
     def para(self, s, color=a4.INK, gap=0.2):
+        s = str(s).replace("$", r"\$")   # $는 수식 기호로 읽히므로 글자로
         for i, line in enumerate(textwrap.wrap(s, wrap_width(s)) or [""]):
             self.need(gap)
             self.pg.text(a4.M + (0.15 if i else 0), self.pg.y, line, color=color)
@@ -372,14 +373,13 @@ def s_targets(doc, D):
 
 
 def s_news(doc, D):
-    doc.section(f"최근 2달 기사 (야후·구글 뉴스, {DAYS['기사_일']}일, 새것부터)")
+    doc.section(f"최근 2달 기사 (야후·구글 뉴스, {DAYS['기사_일']}일, 새것부터, 날짜 · 언론사 · 제목)")
     n = D["news"]
     if n is None or n.empty:
         doc.para("최근 2달 기사가 없습니다.")
         return True
-    for _, r in n.head(14).iterrows():
+    for _, r in n.head(25).iterrows():
         doc.para(f"{r['날짜']:%m-%d} · {r['언론사']} · {r['제목']}")
-        doc.para(str(r["링크"])[:110], color=a4.GREY, gap=0.17)
     return True
 
 

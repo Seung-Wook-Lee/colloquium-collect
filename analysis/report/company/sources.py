@@ -113,6 +113,11 @@ FROM_TO = re.compile(r"from " + NUM + r"\s*to\s*" + NUM, re.I)
 ONE = re.compile(r"(?:price target|target price|PT)[^$\d]{0,30}" + NUM + r"|" + NUM + r"(?:\.00)?\s*(?:price target|target)", re.I)
 
 
+RATING = {"buy", "strong buy", "sell", "hold", "neutral", "equal-weight", "equal weight", "overweight", "underweight",
+          "outperform", "underperform", "market perform", "sector perform", "peer perform", "positive", "negative",
+          "in-line", "accumulate", "reduce", "market outperform", "sector outperform"}
+
+
 def _f(x):
     try:
         v = float(str(x).replace(",", ""))
@@ -141,10 +146,16 @@ def headline_targets(d):
                 new = _f(m.group(1) or m.group(2))
         if new is None:
             continue
-        f = FIRM_AT.search(s) or FIRM_HEAD.search(s)
-        firm = f.group(1).strip() if f else ""
-        if firm.lower() in ("analysts", "the", "wall street", "analyst"):
-            firm = ""
+        firm = ""
+        for rx in (FIRM_HEAD, FIRM_AT):
+            for f in rx.finditer(s):
+                x = f.group(1).strip()
+                if x.lower() not in RATING and not re.match(r"^(snowflake|stock|shares|analysts?|the|wall street)$", x, re.I) \
+                        and not x.lower().startswith(("snow", "nyse", "nasdaq")):
+                    firm = x
+                    break
+            if firm:
+                break
         out.append({"날짜": r["날짜"], "회사": firm, "이전": old, "새 목표": new, "언론사": r["언론사"], "제목": s, "링크": r["링크"]})
     t = pd.DataFrame(out, columns=["날짜", "회사", "이전", "새 목표", "언론사", "제목", "링크"])
     if t.empty:
