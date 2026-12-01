@@ -43,9 +43,10 @@ def one(url, raw=None):
     """zip 하나 → (분기말, cusip, 이름, 기관수, 보유주식, 금액)"""
     raw = raw or requests.get(url, headers=UA, timeout=600).content
     z = zipfile.ZipFile(io.BytesIO(raw))
-    sub = pd.read_csv(z.open("SUBMISSION.tsv"), sep="\t", dtype=str)
+    f = {n.rsplit("/", 1)[-1].upper(): n for n in z.namelist()}   # 오래된 묶음은 폴더 안에 들어 있음
+    sub = pd.read_csv(z.open(f["SUBMISSION.TSV"]), sep="\t", dtype=str)
     sub = sub[sub["SUBMISSIONTYPE"] == "13F-HR"]
-    it = pd.read_csv(z.open("INFOTABLE.tsv"), sep="\t", dtype=str, quoting=3,
+    it = pd.read_csv(z.open(f["INFOTABLE.TSV"]), sep="\t", dtype=str, quoting=3,
                      usecols=["ACCESSION_NUMBER", "NAMEOFISSUER", "CUSIP", "VALUE", "SSHPRNAMT", "SSHPRNAMTTYPE", "PUTCALL"])
     it = it[(it["SSHPRNAMTTYPE"] == "SH") & it["PUTCALL"].isna()]
     it = it.merge(sub[["ACCESSION_NUMBER", "CIK", "PERIODOFREPORT"]], on="ACCESSION_NUMBER")
