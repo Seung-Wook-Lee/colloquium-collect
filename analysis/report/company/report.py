@@ -38,7 +38,7 @@ DAYS = FMT["기간"]
 BIG7 = FMT.get("빅테크", ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "TSLA"])
 UP, DOWN = "#e0313b", "#1f5fd6"          # 오름 빨강, 내림 파랑
 GREY2, LIGHT = "#9ca3af", "#e5e7eb"
-BOTTOM = a4.H - 0.95                     # 이 아래로는 쓰지 않음(꼬리말 자리)
+BOTTOM = a4.H - 1.15                     # 이 아래로는 쓰지 않음(꼬리말 자리)
 NO = 2                                   # 머리 띠 색
 FS = 8                                   # 그래프 글자 크기
 
@@ -53,7 +53,7 @@ def opt(f):
 
 def wrap_width(s):
     ko = sum(1 for ch in s if "가" <= ch <= "힣")
-    return 56 if ko > len(s) * 0.2 else 100
+    return 50 if ko > len(s) * 0.2 else 90
 
 
 def style(ax):
@@ -82,7 +82,7 @@ class Doc:
 
     def close(self):
         pg = self.pg
-        pg.text(a4.W - a4.M, a4.H - 0.25, f"{self.n}쪽", color=a4.GREY, ha="right")
+        pg.text(a4.W - a4.M, a4.H - 0.5, f"{self.n}쪽", color=a4.GREY, ha="right")
         pg.foot(self.foot, width=88)
         self.pdf.savefig(pg.fig)
         plt.close(pg.fig)
@@ -107,7 +107,7 @@ class Doc:
         lines = textwrap.wrap(s, wrap_width(s) - int(indent * 8)) or [""]
         for i, line in enumerate(lines):
             self.need(gap)
-            self.pg.text(a4.M + indent + (0.16 if i and not indent else (0.16 if i else 0)), self.pg.y, line, color=color)
+            self.pg.text(a4.M + indent, self.pg.y, line, color=color)   # 둘째 줄도 같은 자리에서 시작
             self.pg.y += gap
         self.pg.y += after
 
@@ -134,7 +134,7 @@ class Doc:
             k += room
         self.pg.y += 0.05
 
-    def axes(self, h, left=0.75, right=0.55, top=0.08, below=0.42):
+    def axes(self, h, left=a4.M + 0.45, right=a4.M + 0.1, top=0.08, below=0.42):
         """여백 있는 그래프 한 칸 (below = 아래 눈금·설명 자리)"""
         self.need(h + top + below)
         y = self.pg.y + top
@@ -142,7 +142,7 @@ class Doc:
         self.pg.y = y + h + below
         return style(ax)
 
-    def grid(self, h, n, m, left=0.75, right=0.45, hs=0.62, ws=0.85, top=0.28, below=0.5):
+    def grid(self, h, n, m, left=a4.M + 0.45, right=a4.M + 0.05, hs=0.62, ws=0.75, top=0.28, below=0.5):
         """n줄 × m칸 그래프 (칸마다 제목 자리 top)"""
         self.need(h + 0.3)
         tw = a4.W - left - right

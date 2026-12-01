@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 
 W, H = 8.27, 11.69          # A4 (인치)
-M = 0.5                     # 여백
+M = 0.85                    # 좌우 여백(인치, 약 2.2cm)
 SIZE = 9                    # 모든 글자 크기(제목·본문·표 같음)
 INK, GREY, LINE = "#111827", "#6b7280", "#d1d5db"
 CENTER_COLOR = {1: "#059669", 2: "#ca8a04", 3: "#dc2626", 4: "#2563eb", 5: "#7c3aed"}   # 스트림릿과 같은 색(12/1)
@@ -65,13 +65,16 @@ class Page:
         self.fig.add_artist(plt.Line2D([M / W, 1 - M / W], [1 - self.y / H] * 2, color=LINE, lw=0.8))
         self.y += 0.19
 
-    def para(self, s, color=INK, width=92, gap=0.21, indent=0.0, weight="normal"):
+    def para(self, s, color=INK, width=82, gap=0.21, indent=0.0, weight="normal"):
         for i, line in enumerate(textwrap.wrap(s, width) or [""]):
-            self.text(M + indent + (0.15 if i else 0), self.y, line, color=color, weight=weight)
+            self.text(M + indent, self.y, line, color=color, weight=weight)   # 둘째 줄도 같은 자리에서 시작
             self.y += gap
 
     def table(self, head, rows, widths, gap=0.19, styles=None, size=SIZE):
-        """rows: 글자 목록. styles[i][j] = dict(color=…, weight=…) (없으면 기본)."""
+        """rows: 글자 목록. styles[i][j] = dict(color=…, weight=…) (없으면 기본). 폭 합이 본문 폭보다 크면 줄임."""
+        tw = W - 2 * M
+        if sum(widths) > tw:
+            widths = [w * tw / sum(widths) for w in widths]
         xs = [M]
         for w in widths[:-1]:
             xs.append(xs[-1] + w)
@@ -107,7 +110,7 @@ class Page:
     def foot(self, s, width=80):
         ls = textwrap.wrap(s, width)
         for i, line in enumerate(ls):
-            self.text(M, H - 0.25 - 0.18 * (len(ls) - i), line, color=GREY)
+            self.text(M, H - 0.5 - 0.18 * (len(ls) - i), line, color=GREY)
 
     def save(self, path):
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
