@@ -49,7 +49,9 @@ def fmt(v):
 def block(title, rules, row, rule_col="기준"):
     out = [f"**{title}**", "", f"| 번호 | 이름 | 값 | {rule_col} | 출처 |", "|---|---|---|---|---|"]
     for no, nm, rule, src in rules:
-        out.append(f"| {no} | {nm} | {fmt(row.get(no) if row is not None else None)} | {rule} | {src} |")
+        v = row.get(no) if row is not None else None
+        why = row.get(f"{no} 빈칸 이유") if row is not None else None
+        out.append(f"| {no} | {nm} | {why if why and (v is None or v != v) else fmt(v)} | {rule} | {src} |")
     return out
 
 
@@ -65,7 +67,11 @@ def main(q):
            if len(c) else f"**{r['정식 종목명']} ({t})** · 가격 자료 없음", ""]
     # 밸류
     try:
-        V = VALUE.table(DR.long("가격10년_SEC재무"), DR.long("가격10년_DART재무"), P, [t])
+        try:
+            DIV = DR.long("가격10년_배당")
+        except Exception:  # noqa: BLE001
+            DIV = None
+        V = VALUE.table(DR.long("가격10년_SEC재무"), DR.long("가격10년_DART재무"), P, [t], DIV)
         row = V.loc[t].to_dict() if t in V.index else None
         rules = [x for x in VALUE.RULES if x[0] not in ("V12", "V13")]
         out += block("2. 밸류센터 (미스 밸류)", rules, row, "계산") + [""]

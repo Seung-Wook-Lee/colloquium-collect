@@ -630,7 +630,7 @@ with box(2):   # 의장 11/30: 고른 센터만 보임
         load_long("가격10년_유니버스", dtype=str)))
 
     # 2-2 밸류 V01~V11
-    VT = opt(lambda: VALUE.table(load_long("가격10년_SEC재무"), load_long("가격10년_DART재무"), P, [t for t, _ in ALL]))
+    VT = opt(lambda: VALUE.table(load_long("가격10년_SEC재무"), load_long("가격10년_DART재무"), P, [t for t, _ in ALL], opt(lambda: load_long("가격10년_배당"))))
     with st.container(border=True, key="card_2-2"):
         st.markdown("<div class='hd'><span class='no'>2-2. 밸류 V01~V11</span></div>", unsafe_allow_html=True)
         if VT is None:
