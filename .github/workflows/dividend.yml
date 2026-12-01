@@ -1,0 +1,40 @@
+# 배당 수집 (source/stock/dividend.py) — 밸류센터 V06, 의장 12/1 "자료부터 모으세요"
+# 배당은 분기마다 나오므로 매주 토요일 아침에 확인, 새 줄만 더함
+name: 배당 수집
+
+on:
+  schedule:
+    - cron: "17 0 * * 6"
+  workflow_dispatch:
+    inputs:
+      tickers:
+        description: "비우면 유니버스 전체, 예: SNOW,AAPL"
+        required: false
+        default: ""
+      dry:
+        description: "true면 받기만 하고 드라이브에 쓰지 않음"
+        required: true
+        default: "false"
+
+concurrency:
+  group: dividend
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests
+      - name: 배당
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: |
+          [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
+          T="${{ inputs.tickers }}"
+          cd source/stock && if [ -n "$T" ]; then python dividend.py --tickers "$T" $D; else python dividend.py $D; fi

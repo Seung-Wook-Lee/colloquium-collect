@@ -25,7 +25,7 @@ def make(D, when, path):
     P, SEC, DART, PER = D["P"], D["SEC"], D["DART"], D["PER"]
     us, kr = [t for t, _ in US], [t for t, _ in KR]
     T = VALUE.table(SEC if SEC is not None else pd.DataFrame(columns=["ticker", "공시일"]),
-                    DART if DART is not None else pd.DataFrame(columns=["ticker", "공시일"]), P, us + kr)
+                    DART if DART is not None else pd.DataFrame(columns=["ticker", "공시일"]), P, us + kr, D.get("DIV"))
     rel, rel0 = VALUE.rel(P, us), VALUE.rel(R.drop_last(P), us)
     now = pd.Timestamp.now(tz="Asia/Seoul").tz_localize(None).normalize()
     lines = []

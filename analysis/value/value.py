@@ -3,7 +3,7 @@
 읽는 자료(드라이브만): 가격10년_SEC재무(미국 분기), 가격10년_DART재무(한국 분기), 가격10년_종가.
 흐름 항목(매출·이익·현금흐름)은 최근 4분기 합(TTM), 잔액 항목(자본·자산·부채·현금)은 최근 분기 값.
 시가총액 = 종가 × 희석 주식수(순이익 4분기 합 ÷ 희석 EPS 4분기 합, 없으면 공시 주식수).
-DART 자료에는 자본·자산·부채·현금이 없어 한국은 V01·V02·V05·V07·V08·V10이 빈칸. V06 배당은 배당 자료가 없어 빈칸.
+DART 자료에는 자본·자산·부채·현금이 없어 한국은 V01·V02·V05·V07·V08·V10이 빈칸. V06 배당은 드라이브 가격10년_배당(야후 배당 기록, source/stock/dividend.py), 지난 1년 배당이 없으면 0.
 """
 import numpy as np
 import pandas as pd
@@ -14,7 +14,7 @@ RULES = [  # (번호, 이름, 계산, 출처)
     ("V03", "매출 증가율", "매출(4분기 합) ÷ 1년 전 4분기 합 − 1", "표준 재무비율"),
     ("V04", "영업이익률", "영업이익 ÷ 매출(4분기 합)", "표준 재무비율"),
     ("V05", "부채비율", "부채 ÷ 자본", "표준 재무비율"),
-    ("V06", "배당수익률", "주당 배당 ÷ 주가 (배당 자료 없음 → 빈칸)", "표준"),
+    ("V06", "배당수익률", "지난 1년 주당 배당 합 ÷ 주가 (배당 없으면 0)", "표준"),
     ("V07", "EV/EBITDA", "(시가총액 + 차입금 − 현금) ÷ (영업이익 + 감가상각)", "Loughran·Wellman, 2011"),
     ("V08", "총이익 ÷ 총자산", "매출총이익(4분기 합) ÷ 자산", "Novy-Marx, 2013"),
     ("V09", "잉여현금흐름 수익률", "(영업현금흐름 − 설비투자) ÷ 시가총액", "표준"),
@@ -100,7 +100,7 @@ def sue(q):
     return d.iloc[-1] / sd if sd else np.nan
 
 
-def one(q, price):
+def one(q, price, div=np.nan):
     if q.empty:
         return {}
     eps = ttm(q, "희석EPS")
@@ -120,8 +120,9 @@ def one(q, price):
         "V03": (sales / pos(ttm(q, "매출", 4)) - 1) * 100,
         "V04": ttm(q, "영업이익") / pos(sales) * 100,
         "V05": bal(q, "부채") / pos(eq) * 100,
-        "V06": np.nan,
+        "V06": div / price * 100 if div == div and price == price and price > 0 else np.nan,
         "V07": ev / pos(ebitda),
+        "V07 빈칸 이유": "EBITDA 적자" if ebitda == ebitda and ebitda <= 0 else "",
         "V08": ttm(q, "매출총이익") / pos(bal(q, "자산")) * 100,
         "V09": (ttm(q, "영업현금흐름") - ttm(q, "설비투자")) / pos(cap) * 100,
         "V10": fscore(q) if "자산" in q else np.nan,
@@ -129,7 +130,16 @@ def one(q, price):
     }
 
 
-def table(SEC, DART, C, tickers):
+def div_ttm(DIV, t, day):
+    """지난 1년(day 기준 365일) 주당 배당 합. DIV가 없으면 빈칸, 종목 줄이 없으면 0(배당 없음)"""
+    if DIV is None:
+        return np.nan
+    x = DIV[DIV["ticker"] == t]
+    d = pd.to_datetime(x["날짜"])
+    return float(x.loc[(d > day - pd.Timedelta(days=365)) & (d <= day), "주당배당"].sum())
+
+
+def table(SEC, DART, C, tickers, DIV=None):
     rows = {}
     for t in tickers:
         kr = t.endswith((".KS", ".KQ"))
@@ -137,7 +147,8 @@ def table(SEC, DART, C, tickers):
         if q.empty and not kr:
             q = quarters(SEC, t)
         price = C[t].dropna().iloc[-1] if t in C and C[t].notna().any() else np.nan
-        r = one(q, price)
+        day = C[t].last_valid_index() if t in C and C[t].notna().any() else pd.Timestamp.now()
+        r = one(q, price, div_ttm(DIV, t, pd.Timestamp(day)))
         if r:
             rows[t] = r
     return pd.DataFrame(rows).T
