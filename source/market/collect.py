@@ -255,6 +255,43 @@ def cnn_fear_greed():
 
 
 # ---------------- 덧붙이기 ----------------
+def mcclellan():
+    """뉴욕증권거래소 맥클렐런 오실레이터(NYMO): 만든 회사 McClellan Financial이 무료로 공개하는 매일 값 파일.
+    쪽(market_breadth_data)에서 엑셀·CSV 링크를 찾아 받고, 날짜 칸과 '오실레이터' 칸을 읽는다. 받을 수 있는 만큼만."""
+    base = "https://www.mcoscillator.com/market_breadth_data/"
+    r = requests.get(base, headers=UA, timeout=60)
+    r.raise_for_status()
+    links = sorted(set(re.findall(r'href="([^"]+\.(?:xls|xlsx|csv))"', r.text, re.I)))
+    print("[맥클렐런] 파일 링크:", links)
+    out = None
+    for u in links:
+        u = requests.compat.urljoin(base, u)
+        b = requests.get(u, headers=UA, timeout=60)
+        if not b.ok:
+            print(f"[맥클렐런] {b.status_code} {u}")
+            continue
+        x = pd.read_csv(io.BytesIO(b.content), header=None) if u.lower().endswith(".csv") else pd.read_excel(io.BytesIO(b.content), header=None)
+        print(f"[맥클렐런] {u} {x.shape}\n{x.head(8).to_string()}")
+        h = next((i for i in range(min(len(x), 30)) if any("osc" in str(c).lower() for c in x.iloc[i])), None)
+        if h is None:
+            continue
+        cols = [str(c).strip() for c in x.iloc[h]]
+        j = next(k for k, c in enumerate(cols) if "osc" in c.lower() and "nasdaq" not in c.lower())
+        d = x.iloc[h + 1:]
+        dt = pd.to_datetime(d.iloc[:, 0], errors="coerce")
+        v = pd.to_numeric(d.iloc[:, j], errors="coerce")
+        sr = pd.Series(v.values, index=dt.values).dropna()
+        sr = sr[sr.index.notna()]
+        sr.index = pd.DatetimeIndex(sr.index).strftime("%Y-%m-%d")
+        sr = sr[~sr.index.duplicated(keep="last")].sort_index()
+        print(f"[맥클렐런] 칸 '{cols[j]}' {len(sr)}일 {sr.index[0] if len(sr) else ''}~{sr.index[-1] if len(sr) else ''}")
+        if out is None or len(sr) > len(out):
+            out = sr
+    if out is None or not len(out):
+        raise RuntimeError(f"오실레이터 파일을 찾지 못함 (링크 {len(links)}개)")
+    return out
+
+
 def add_new(df, col, s, log):
     """칸 col의 마지막 값 다음 날짜부터만 덧붙인다. 이미 있는 값은 건드리지 않는다."""
     if col not in df.columns:
@@ -316,6 +353,7 @@ def main():
         # SP_FWD_EPS(sp_fwd_eps): S&P 다우존스 사이트가 자동 접속을 막음(403, 11/30) → 의장 결정 전까지 받지 않음
         ("SP_FWD_PE", lambda: factset_pe(df["SP_FWD_PE"].last_valid_index() if "SP_FWD_PE" in df.columns else None)),
         ("CPCE", lambda: cboe_cpce(df["CPCE"].last_valid_index() if "CPCE" in df.columns else None)),
+        ("NYMO", mcclellan),   # 뉴욕증권거래소 맥클렐런 오실레이터(McClellan Financial 무료 공개 파일)
     ]
     for col, f in jobs:
         try:
