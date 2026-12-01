@@ -66,7 +66,7 @@ def load(path=DB):
 
 @st.cache_data(ttl=600, show_spinner=False)
 def load_flow(path="콜로키움 수집데이터/1_data/가격10년_국내수급.csv.gz"):
-    """MI13 외국인 순매수(날짜·코드 줄 형식이라 load()와 따로 읽음)"""
+    """MI21 외국인 순매수(날짜·코드 줄 형식이라 load()와 따로 읽음)"""
     body = {"token": secret("DRIVE_TOKEN"), "action": "get", "path": path}
     out = requests.post(secret("DRIVE_URL"), data=json.dumps(body), timeout=300).json()
     if not out.get("ok") or not out.get("found"):
@@ -177,7 +177,7 @@ def price_cta(name, price, score, freq):
     for v, txt in ((-4, "−4σ 바닥"), (4, "+4σ 고점")):
         fig.add_hline(y=v, line_dash="dot", line_color=S.MUTED, line_width=1, annotation_text=txt,
                       annotation_font=dict(size=10, color=S.MUTED), row=2, col=1)
-    for v in (-3.0, 3.0):  # MI02 초록불 기준 −3.0σ (점선)
+    for v in (-3.0, 3.0):  # MI03 초록불 기준 −3.0σ (점선)
         fig.add_hline(y=v, line_dash="dash", line_color="#b6bcc6", line_width=0.8,
                       annotation_text=f"{v:+.1f}σ".replace("-", "−"), annotation_position="top left",
                       annotation_font=dict(size=9, color="#9ca3af"), row=2, col=1)
@@ -291,7 +291,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
             F = load_flow()
         except Exception:
             F = None
-        try:   # MI18·MI19 미국 주식 ETF 자금(가격10년_ETF좌수일별)
+        try:   # 섹터 자금 방어 쏠림(가격10년_ETF좌수일별)
             E = load_flow("콜로키움 수집데이터/1_data/가격10년_ETF좌수일별.csv.gz")
         except Exception:
             E = None
@@ -354,48 +354,48 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
         """맨 아래 기준표: 번호·지표·초록불 기준·최근 값·미국/한국 초록불"""
         dot = lambda t, c: "" if t is None or c not in t or pd.isna(t[c].dropna().iloc[-1] if len(t[c].dropna()) else float("nan")) \
             else ("🟢" if t[c].dropna().iloc[-1] >= 1 else "⚪")
-        fmt = {"MI01": "{:.1f}", "MI02": "{:+.2f}σ", "MI03": "{:.2f}", "MI04": "{:.2f}%", "MI05": "{:+.2f}%p",
-               "MI06": "{:.1f}", "MI07": "{:.1f}", "MI10": "{:.2f}", "MI11": "{:.2f}", "MI12": "{:.1f}",
-               "MI22": "{:.1f}배", "MI23": "{:.4f}", "MI24": "{:.2f}",
-               "MI25": "{:.0f}개", "MI26": "{:.3f}", "MI27": "{:.3f}"}
+        fmt = {"MI01": "{:.1f}", "MI03": "{:+.2f}σ", "MI04": "{:.2f}", "MI08": "{:.2f}%", "MI09": "{:+.2f}%p",
+               "MI06": "{:.1f}", "MI07": "{:.1f}", "MI05": "{:.2f}", "MI02": "{:.2f}", "MI12": "{:.1f}",
+               "MI22": "{:.1f}배", "MI15": "{:.4f}", "MI18": "{:.2f}",
+               "MI14": "{:.0f}개", "MI16": "{:.3f}", "MI19": "{:.3f}"}
         last = lambda k: vals.get(k, pd.Series(dtype=float)).dropna()
 
         def prec(i, no):
             PR = globals().get("MI_PREC")
             if not PR or no not in PR[i][0].index:
                 return ""
-            if no == "MI23":
+            if no == "MI15":
                 return "값만"
             r = PR[i][0].loc[no]
             return "켜진 적 없음" if pd.isna(r["구간 안 %"]) else f"{r['구간 안 %']:.0f}% ({int(r['잡은 바닥'])}/{int(r['바닥 수'])})"
         rows = []
         for no, name, rule_txt in VOTE.RULES:
             v = last(no)
-            if no == "MI13":
+            if no == "MI21":
                 if F is None:
                     val, dt = "자료 없음", ""
                 else:
                     full, _ = VOTE.foreign_week(F)
                     val = f"이번 주 {full.iloc[-1]:+,.0f}억 · 전주 {full.iloc[-2]:+,.0f}억"
                     dt = f"{pd.to_datetime(F['날짜'].astype(str)).max():%m-%d}"
-            elif no == "MI08":
-                parts = [("S&P", last("MI08")), ("나스닥", last("MI08 나스닥100")), ("코스피", last("MI08 코스피"))]
+            elif no == "MI11":
+                parts = [("S&P", last("MI11")), ("나스닥", last("MI11 나스닥100")), ("코스피", last("MI11 코스피"))]
                 val = " · ".join(f"{n} {x.iloc[-1]:+.1f}%" for n, x in parts if len(x))
                 dt = f"{v.index[-1]:%m-%d}"
-            elif no == "MI14":
-                r, o = last("MI14 비율"), last("MI14 주황선")
+            elif no == "MI17":
+                r, o = last("MI17 비율"), last("MI17 주황선")
                 val = f"비율 {r.iloc[-1]:.4f} · 주황선 {o.iloc[-1]:.4f} ({v.iloc[-1]:+.1f}%)" if len(v) else "자료 없음"
                 dt = f"{v.index[-1]:%m-%d}" if len(v) else ""
-            elif no == "MI19":
-                a, b = last("MI19 방어"), last("MI19 성장")
+            elif no == "MI20":
+                a, b = last("MI20 방어"), last("MI20 성장")
                 val = f"방어 {a.iloc[-1]:+,.1f}억 · 기술·소비·통신 {b.iloc[-1]:+,.1f}억 달러" if len(a) and len(b) else "자료 없음"
                 dt = f"{a.index[-1]:%m-%d}" if len(a) else ""
-            elif no == "MI20":
-                k = last("MI20 백분위")
+            elif no == "MI10":
+                k = last("MI10 백분위")
                 val = f"{v.iloc[-1]:+.1f}% · 10년 백분위 {k.iloc[-1]:.0f}" if len(v) and len(k) else "자료 없음"
                 dt = f"{v.index[-1]:%m-%d}" if len(v) else ""
-            elif no == "MI15":
-                k = last("MI15 한국")
+            elif no == "MI13":
+                k = last("MI13 한국")
                 val = f"미국 {v.iloc[-1]:+.0f} · 한국 {k.iloc[-1]:+.0f}" if len(v) and len(k) else "자료 없음"
                 dt = f"{v.index[-1]:%m-%d}" if len(v) else ""
             else:
@@ -445,7 +445,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
     cta_d = CTA.cta(pd.DataFrame({k: g(k) for k in ("SPX", "NDX", "RUT")}))
     cta_s = cta_d["CTA σ"]
     with st.container(border=True, key="card_1-2"):
-        head("MI02", "CTA 근사값", cta_s, unit="σ",
+        head("MI03", "CTA 근사값", cta_s, unit="σ",
              note="S&P500 20%·나스닥100 60%·러셀2000 20% 가격 추세로 계산. −4σ 바닥·+4σ 고점 기준(11/23 회의), −3.0σ 이하 초록불.")
         cs = cta_s if rule is None else cta_s.resample(rule).last().dropna()
         c1, c2 = st.columns([1, 1], gap="medium")
@@ -461,39 +461,38 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
                         unsafe_allow_html=True)
             st.markdown(S.table(tt, color_cols=("CTA σ", "5일 변화")), unsafe_allow_html=True)
 
-    item("MI03", "VIX", g("VIX"), title="VIX (Cboe)", lines=[(30, "30 이상 켜짐"), (25, "25 아래로 내려오면 꺼짐")])
-    item("MI04", "하이일드 스프레드", g("BAMLH0A0HYM2"), unit="%", lines=[(3.15, "3.15% 이상 초록불")],
-         note="ICE BofA 미국 하이일드 옵션조정 스프레드(FRED BAMLH0A0HYM2). FRED 공개가 최근 3년치뿐.")
-    item("MI05", "미국채 10년 금리", g("DGS10"), unit="%", title="미국채 10년 금리 (FRED DGS10)")
-    item("MI05", "10년 금리 − 연준 기준금리", VOTE.rate_gap(D), unit="%p", title="10년 금리 − 연준 기준금리 (IOER→IORB)",
-         lines=[(0.546, "+0.546%p 이상 초록불")])
+    item("MI04", "VIX", g("VIX"), title="VIX (Cboe)", lines=[(30, "30 이상 켜짐"), (25, "25 아래로 내려오면 꺼짐")])
     item("MI06", "MOVE 지수", g("MOVE"), title="MOVE 지수 (미국채 변동성)", lines=[(99.75, "99.75 이상 5거래일 초록불")])
     item("MI07", "원유 변동성 지수", g("OVX"), title="원유 변동성 지수 (Cboe OVX)",
          lines=[(VOTE.OVX_ON, f"{VOTE.OVX_ON:g} 이상 초록불")])
-    # MI16~MI22 (11/30 의장 "코딩해서 넣어", 골드만삭스 '바닥 형성 세 조건' 그래프, 미국만)
+    item("MI08", "하이일드 스프레드", g("BAMLH0A0HYM2"), unit="%", lines=[(3.15, "3.15% 이상 초록불")],
+         note="ICE BofA 미국 하이일드 옵션조정 스프레드(FRED BAMLH0A0HYM2). FRED 공개가 최근 3년치뿐.")
+    item("MI09", "미국채 10년 금리", g("DGS10"), unit="%", title="미국채 10년 금리 (FRED DGS10)")
+    item("MI09", "10년 금리 − 연준 기준금리", VOTE.rate_gap(D), unit="%p", title="10년 금리 − 연준 기준금리 (IOER→IORB)",
+         lines=[(0.546, "+0.546%p 이상 초록불")])
     _mv = lambda k: MI_VALS.get(k, pd.Series(dtype=float)) if MI_US is not None else pd.Series(dtype=float)
-    item("MI19", "섹터 자금 방어 쏠림 (4주 합)", _mv("MI19"), unit="억 달러", digits=1, title="방어 유입 − 기술·임의소비재·통신 유입",
-         note="방어 = 필수소비재·유틸리티·헬스케어. 방어 유입 + 이면서 기술·임의소비재·통신 유출 − 이면 초록불. 골드만 그래프 15·16.")
-    item("MI20", "자산운용사 S&P 500 선물 순매수", _mv("MI20"), unit="%", digits=1, title="CFTC 자산운용사 (매수 − 매도) ÷ (매수 + 매도)",
+    item("MI10", "자산운용사 S&P 500 선물 순매수", _mv("MI10"), unit="%", digits=1, title="CFTC 자산운용사 (매수 − 매도) ÷ (매수 + 매도)",
          note="주 1번(화요일 기준). 골드만 그래프 12. 초록불 = 10년 백분위 10 이하(포지션 지표 90/10 관행).")
+    _note = "52주(252거래일) 신고가·신저가 규칙(check_sector_ratio.py에서 켜진 날 중 바닥 구간 안 10% 넘은 것)."
+    item("MI14", "섹터 폭 (200일선 아래 섹터 수)", _mv("MI14"), unit="개", digits=0, title="SPDR 섹터 11개 중 200일 이동평균 아래 수",
+         note="52주 최고보다 1개 적은 수 이상이면 초록불. " + _note)
+    item("MI15", "RSP ÷ S&P 500(SPYM) 비율", _mv("MI15"), digits=4, title="동일 가중 ÷ 시가총액 가중",
+         note="낮을수록 대형주 몇 개만 오르는 시장(쏠림). 일반 기준값을 찾지 못해 값만 보여 줍니다(켜진 수에 안 들어감).")
+    item("MI16", "나스닥100 ÷ RSP", _mv("MI16"), digits=3, title="나스닥100 지수 ÷ S&P 500 동일 가중(RSP)",
+         note="52주 최저에서 1% 안이면 초록불(대형 기술주가 나머지보다 약함). " + _note)
+    _lo = _mv("MI18 최저").dropna()
+    item("MI18", "성장주 ÷ 현금 (SPYG ÷ BIL)", _mv("MI18"), digits=2, title="S&P 500 성장주(SPYG) ÷ 단기 국채(BIL)",
+         lines=[(float(_lo.iloc[-1]), f"{VOTE.MI24_W // 5}주 최저(여기 닿으면 초록불)")] if len(_lo) else (),
+         note=f"성장주가 현금보다 {VOTE.MI24_W // 5}주 중 가장 약해진 날 초록불. 10년 시험: 26주 최저 = 바닥 구간 33개 중 14개, 켜진 날 45%가 구간 안 / "
+              "52주 최저 = 8개, 62%(analysis/market_index/check_sector_ratio.py). 골드만 그래프 SPYG:BIL.")
+    item("MI19", "성장 ÷ 가치 (IWF ÷ IWD)", _mv("MI19"), digits=3, title="러셀1000 성장(IWF) ÷ 러셀1000 가치(IWD)",
+         note="52주 최저에서 1% 안이면 초록불. " + _note)
+    item("MI20", "섹터 자금 방어 쏠림 (4주 합)", _mv("MI20"), unit="억 달러", digits=1, title="방어 유입 − 기술·임의소비재·통신 유입",
+         note="방어 = 필수소비재·유틸리티·헬스케어. 방어 유입 + 이면서 기술·임의소비재·통신 유출 − 이면 초록불. 골드만 그래프 15·16.")
     item("MI22", "S&P 500 향후 12개월 PER", _mv("MI22"), unit="배", digits=1, title="팩트셋 주간 보고서(Earnings Insight)의 S&P 500 향후 12개월 PER",
          lines=[(VOTE.MI22_ON, f"{VOTE.MI22_ON:g}배 이하 초록불")],
          note="S&P 다우존스 지수 공식 전망 엑셀. 과거 전망 이력이 없어 11/30부터 쌓음. 골드만 그래프 5.")
-    item("MI23", "RSP ÷ S&P 500(SPYM) 비율", _mv("MI23"), digits=4, title="동일 가중 ÷ 시가총액 가중",
-         note="낮을수록 대형주 몇 개만 오르는 시장(쏠림). 일반 기준값을 찾지 못해 값만 보여 줍니다(켜진 수에 안 들어감).")
-    _lo = _mv("MI24 최저").dropna()
-    item("MI24", "성장주 ÷ 현금 (SPYG ÷ BIL)", _mv("MI24"), digits=2, title="S&P 500 성장주(SPYG) ÷ 단기 국채(BIL)",
-         lines=[(float(_lo.iloc[-1]), f"{VOTE.MI24_W // 5}주 최저(여기 닿으면 초록불)")] if len(_lo) else (),
-         note=f"성장주가 현금보다 {VOTE.MI24_W // 5}주 중 가장 약해진 날 초록불. 10년 시험: 26주 최저 = 바닥 구간 33개 중 14개, 켜진 날 45%가 구간 안 / "
-              "52주 최저 = 8개, 62%(analysis/market_index/check_sector_ratio.py). 의장 그래프 SPYG:BIL.")
-    _note = "52주(252거래일) 신고가·신저가 규칙. 의장 11/30 '켜진 날 중 바닥 구간 안 10% 넘으면 다 넣고'(check_sector_ratio.py)."
-    item("MI25", "섹터 폭 (200일선 아래 섹터 수)", _mv("MI25"), unit="개", digits=0, title="SPDR 섹터 11개 중 200일 이동평균 아래 수",
-         note="52주 최고보다 1개 적은 수 이상이면 초록불. " + _note)
-    item("MI26", "나스닥100 ÷ RSP", _mv("MI26"), digits=3, title="나스닥100 지수 ÷ S&P 500 동일 가중(RSP)",
-         note="52주 최저에서 1% 안이면 초록불(대형 기술주가 나머지보다 약함). " + _note)
-    item("MI27", "성장 ÷ 가치 (IWF ÷ IWD)", _mv("MI27"), digits=3, title="러셀1000 성장(IWF) ÷ 러셀1000 가치(IWD)",
-         note="52주 최저에서 1% 안이면 초록불. " + _note)
-    # 고객예탁금: 값만 보여 줌(의장 11/27). 신용잔고는 의장 11/27 20:06 "기준에서 빼세요"로 화면에서 뺌(수집은 계속).
+    # 고객예탁금: 값만 보여 줌. 신용잔고는 기준에서 빼서 화면에서 뺌(수집은 계속).
     item("", "고객예탁금", g("고객예탁금"), unit="억원", digits=0, title="고객예탁금 (억원)",
          note="한투 증시자금 종합(금융투자협회 자료). 기준 없이 값만 봅니다.")
 
@@ -738,8 +737,8 @@ with box(6):   # 의장 11/30: 고른 센터만 보임
     if MI_US is not None:
         with st.container(border=True, key="card_mi_rules"):
             st.markdown("<div class='hd'><span class='no'>MI 초록불 기준</span></div>", unsafe_allow_html=True)
-            st.markdown("<div class='note'>미국 24개(MI01~MI08·MI10·MI11·MI14~MI22·MI24~MI28) + MI23 값만, 한국 13개(MI01~MI08·MI10~MI13·MI15, "
-                        "MI08은 코스피, MI15는 한국 유니버스) · MI09 뺌 · 계산 analysis/market_index/vote.py</div>",
+            st.markdown("<div class='note'>미국 19개(MI01~MI11·MI13·MI14·MI16~MI20·MI22) + MI15 값만, 한국(MI01~MI09·MI11·MI12·MI13·MI21, "
+                        "MI11은 코스피, MI13은 한국 유니버스) · 계산 analysis/market_index/vote.py</div>",
                         unsafe_allow_html=True)
             criteria_table(MI_US, MI_KR, MI_VALS, MI_F)
 

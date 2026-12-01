@@ -36,7 +36,7 @@ if __name__ == "__main__":
     rule = {no: (nm, r) for no, nm, r in V.RULES}
     pd.set_option("display.width", 300)
     pd.set_option("display.max_colwidth", 70)
-    for name, T, pr, base, vk in (("미국", us, pu, bu, {"MI08": "MI08"}), ("한국", kr, pk, bk, {"MI08": "MI08 코스피", "MI15": "MI15 한국"})):
+    for name, T, pr, base, vk in (("미국", us, pu, bu, {"MI11": "MI11"}), ("한국", kr, pk, bk, {"MI11": "MI11 코스피", "MI13": "MI13 한국"})):
         T = T.dropna(subset=["켜진 수"])
         d = T.index[-1]
         rows = []

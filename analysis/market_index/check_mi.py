@@ -126,31 +126,31 @@ def build(m, P):
     pol = pol[~pol.index.duplicated(keep="last")].reindex(tn.index, method="ffill")
     gap = (tn - pol).dropna()
     US = {
-        "MI04 하이일드 ≥ 3%": hy >= 3, "MI04 하이일드 ≥ 3.5%": hy >= 3.5, "MI04 하이일드 ≥ 4%": hy >= 4,
-        "MI05 10년 − 기준금리 ≤ −0.5%p": gap <= -0.5, "MI05 10년 − 기준금리 ≤ 0": gap <= 0,
-        "MI05 10년 − 기준금리 ≥ +1%p": gap >= 1,
+        "MI08 하이일드 ≥ 3%": hy >= 3, "MI08 하이일드 ≥ 3.5%": hy >= 3.5, "MI08 하이일드 ≥ 4%": hy >= 4,
+        "MI09 10년 − 기준금리 ≤ −0.5%p": gap <= -0.5, "MI09 10년 − 기준금리 ≤ 0": gap <= 0,
+        "MI09 10년 − 기준금리 ≥ +1%p": gap >= 1,
         "MI06 MOVE ≥ 100, 2거래일 유지": hold(mv >= 100, 2),
         "MI07 WTI ≤ 80달러": wti <= 80, "MI07 WTI ≥ 80달러": wti >= 80,
-        "MI08 S&P500 낙폭 ≤ −10%": spx / spx.rolling(252, min_periods=1).max() - 1 <= -0.10,
-        "MI08 S&P500 낙폭 ≤ −15%": spx / spx.rolling(252, min_periods=1).max() - 1 <= -0.15,
-        "MI08 S&P500 낙폭 ≤ −20%": spx / spx.rolling(252, min_periods=1).max() - 1 <= -0.20,
+        "MI11 S&P500 낙폭 ≤ −10%": spx / spx.rolling(252, min_periods=1).max() - 1 <= -0.10,
+        "MI11 S&P500 낙폭 ≤ −15%": spx / spx.rolling(252, min_periods=1).max() - 1 <= -0.15,
+        "MI11 S&P500 낙폭 ≤ −20%": spx / spx.rolling(252, min_periods=1).max() - 1 <= -0.20,
     }
     b150 = breadth_below(P, us_cols, 150)
     b200 = breadth_below(P, us_cols, 200)
     for th in (70, 80, 90):
-        US[f"MI09 미국 유니버스 150일선 아래 ≥ {th}%"] = b150 >= th
-    US["MI09 미국 유니버스 200일선 아래 ≥ 80%"] = b200 >= 80
+        US[f"MIX09 미국 유니버스 150일선 아래 ≥ {th}%"] = b150 >= th
+    US["MIX09 미국 유니버스 200일선 아래 ≥ 80%"] = b200 >= 80
     for th in (1.0, 1.2):
-        US[f"MI11 풋콜(주식) ≥ {th}"] = pc >= th
-    US["MI11 풋콜(주식) 5일 평균 ≥ 1.0"] = pc.rolling(5).mean() >= 1.0
+        US[f"MI02 풋콜(주식) ≥ {th}"] = pc >= th
+    US["MI02 풋콜(주식) 5일 평균 ≥ 1.0"] = pc.rolling(5).mean() >= 1.0
     KR = {
-        "MI08 코스피 낙폭 ≤ −10%": ks / ks.rolling(252, min_periods=1).max() - 1 <= -0.10,
-        "MI08 코스피 낙폭 ≤ −15%": ks / ks.rolling(252, min_periods=1).max() - 1 <= -0.15,
-        "MI08 코스피 낙폭 ≤ −20%": ks / ks.rolling(252, min_periods=1).max() - 1 <= -0.20,
+        "MI11 코스피 낙폭 ≤ −10%": ks / ks.rolling(252, min_periods=1).max() - 1 <= -0.10,
+        "MI11 코스피 낙폭 ≤ −15%": ks / ks.rolling(252, min_periods=1).max() - 1 <= -0.15,
+        "MI11 코스피 낙폭 ≤ −20%": ks / ks.rolling(252, min_periods=1).max() - 1 <= -0.20,
     }
     k150 = breadth_below(P, kr_cols, 150)
     for th in (70, 80, 90):
-        KR[f"MI09 한국 유니버스 150일선 아래 ≥ {th}%"] = k150 >= th
+        KR[f"MIX09 한국 유니버스 150일선 아래 ≥ {th}%"] = k150 >= th
     for ma, ths in ((50, (93, 90, 80)),):  # 의장: 50일 이격도, 기준 93(11/27)
         gap = ks / ks.rolling(ma).mean() * 100
         for th in ths:
