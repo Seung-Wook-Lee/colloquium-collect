@@ -790,12 +790,31 @@ def _map():
         card(3, "차트센터", "미스 차트 · 차트 보고", "—", "자료 없음", [])
     # 4. 수급
     try:
-        f = FK["FLOW01"].dropna().sort_values()
-        rows = [("외국인 사는 쪽", names(f.tail(2).iloc[::-1])), ("외국인 파는 쪽", names(f.head(2)))]
+        # 12/2 대표: 외국인 순매수는 자주 바뀌므로 오늘(가장 최근 하루) 기준, 억 원
+        D = load_flow()
+        D["코드"] = D["코드"].str.zfill(6)
+        d0 = D["날짜"].max()
+        code2t = {t.split(".")[0]: t for t, _ in KR}
+        x = D[(D["날짜"] == d0) & D["코드"].isin(code2t)].drop_duplicates("코드", keep="last")
+        f = pd.Series(x["외국인"].values / 100, index=[code2t[c] for c in x["코드"]]).sort_values()
+        day = f"{pd.to_datetime(d0):%m/%d}"
+        rows = [(f"외국인 사는 쪽 ({day}, 억 원)", names(f.tail(2).iloc[::-1], lambda v: f"{v:+,.0f}")),
+                (f"외국인 파는 쪽 ({day}, 억 원)", names(f.head(2), lambda v: f"{v:+,.0f}"))]
+        try:   # 외국인 보유 비율(12/2부터 매일 쌓음)
+            H = load_flow("콜로키움 수집데이터/1_data/가격10년_외국인보유율.csv.gz")
+            H = H.sort_values("날짜")
+            hs = []
+            for c, g in H.groupby("코드"):
+                g = g.tail(2)
+                ch = (g["외국인보유율"].iloc[-1] - g["외국인보유율"].iloc[0]) if len(g) == 2 else float("nan")
+                hs.append(f"{g['이름'].iloc[-1]} {g['외국인보유율'].iloc[-1]:.2f}%" + (f" ({ch:+.2f})" if ch == ch else ""))
+            rows.append((f"외국인 보유 비율 ({pd.to_datetime(H['날짜'].max()):%m/%d}, 전날 대비 %포인트)", "<br>".join(hs)))
+        except Exception:  # noqa: BLE001
+            rows.append(("외국인 보유 비율", "12/2 밤 수집부터 쌓임"))
         if FU is not None and "FLOW01" in FU:
             rows.append(("미국 공매도 커버일수", names(FU["FLOW01"].dropna().sort_values().tail(2).iloc[::-1], lambda v: f"{v:.1f}일")))
         card(4, "수급분석센터", "누가 사고 파는가 · 한국·미국 따로",
-             f"{int((f > 0).sum())}<small>/{len(f)}</small>", "한국 외국인 20일 순매수 종목 수", rows)
+             f"{int((f > 0).sum())}<small>/{len(f)}</small>", f"한국 외국인 순매수 종목 수 ({day})", rows)
     except Exception:
         card(4, "수급분석센터", "누가 사고 파는가", "—", "자료 없음", [])
     # 5. 퀀트
