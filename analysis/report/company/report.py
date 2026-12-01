@@ -254,6 +254,7 @@ def load(q):
     D["edates"] = opt(lambda: SRC.earnings_dates(t)) if not kr and not D["etf"] else None
     D["wiki"] = None if D["notes"].get("어떤 회사인가") else opt(lambda: SRC.wiki(name_en, row["정식 종목명"] if kr else None))
     D["earn"] = None if D["notes"].get("최근 실적 발표 요점") or kr or D["etf"] else opt(lambda: SRC.earnings(t))
+    D["kpi"] = opt(lambda: SRC.kpi(t, 12)) if not kr and not D["etf"] else None
     return D
 
 
@@ -379,6 +380,102 @@ def s_about(doc, D):
     elif p.get("longBusinessSummary"):
         doc.para(p["longBusinessSummary"][:1500])
         doc.src("출처: 야후 파이낸스 회사 소개(원문)")
+
+
+# ---------- 핵심 숫자 (회사가 실적 발표 때 내는 숫자) ----------
+def _lab(k):
+    return [f"{d:%y.%m}" for d in k.index]
+
+
+def s_kpi(doc, D):
+    k = D.get("kpi")
+    if k is None or not len(k):
+        return False
+    doc.section(f"핵심 숫자 (지난 {len(k)}번 실적 발표, 회사 발표 자료)")
+    x = np.arange(len(k))
+    lab = _lab(k)
+    axs = doc.grid(5.5, 3, 2)
+    a1, a2, a3, a4_, a5, a6 = axs
+
+    def lastv(c, f="{:,.0f}"):
+        v = k[c].dropna() if c in k else pd.Series(dtype=float)
+        return f.format(v.iloc[-1]) if len(v) else "–"
+
+    if "제품 매출" in k:
+        v = k["제품 매출"] / 1e8
+        title(a1, f"분기 제품 매출 (억 달러)  최근 {v.dropna().iloc[-1]:,.1f}, 막대 위 = 1년 전 대비 증가율")
+        a1.bar(x, v, color=GREY2, width=0.65)
+        a1.bar(x[-1:], v.iloc[-1:], color=a4.INK, width=0.65)
+        for i, (vv, g) in enumerate(zip(v, k.get("제품 매출 증가율", pd.Series(index=k.index, dtype=float)))):
+            if g == g:
+                a1.text(i, vv, f"{g:.0f}", ha="center", va="bottom", fontsize=6.3, color=UP)
+    if "순매출 유지율" in k:
+        v = k["순매출 유지율"]
+        title(a2, f"순매출 유지율 (%)  최근 {lastv('순매출 유지율')}  · 100 넘으면 기존 고객이 더 씀")
+        a2.plot(x, v, color=a4.INK, lw=1.4, marker="o", ms=3)
+        for i, vv in enumerate(v):
+            if vv == vv:
+                a2.text(i, vv + 0.3, f"{vv:.0f}", ha="center", va="bottom", fontsize=6.3)
+        a2.set_ylim(v.min() - 3, v.max() + 3)
+    if "100만 달러 고객" in k:
+        v = k["100만 달러 고객"]
+        title(a3, f"한 해 100만 달러 넘게 쓰는 고객 (곳)  최근 {lastv('100만 달러 고객')}")
+        a3.bar(x, v, color=GREY2, width=0.65)
+        a3.bar(x[-1:], v.iloc[-1:], color=a4.INK, width=0.65)
+        for i, vv in enumerate(v):
+            if vv == vv:
+                a3.text(i, vv, f"{vv:.0f}", ha="center", va="bottom", fontsize=6.3)
+    if "남은 계약 금액 증가율" in k:
+        title(a4_, "증가율 비교 (1년 전 대비 %)  남은 계약 금액 vs 제품 매출")
+        a4_.plot(x, k["남은 계약 금액 증가율"], color=UP, lw=1.4, marker="o", ms=3, label="남은 계약 금액 (미래 매출 약정)")
+        a4_.plot(x, k["제품 매출 증가율"], color=a4.INK, lw=1.4, marker="s", ms=3, label="제품 매출")
+        a4_.legend(fontsize=FS, frameon=False, loc="upper right")
+    if "제품 총이익률" in k:
+        v = k["제품 총이익률"]
+        title(a5, f"제품 총이익률 (%, 주식 보상 뺀 회사 기준)  최근 {lastv('제품 총이익률')}")
+        a5.plot(x, v, color=a4.INK, lw=1.4, marker="o", ms=3)
+        a5.axhline(80, color=GREY2, lw=0.8, ls="--")
+        a5.text(x[0], 80.15, "일반 소프트웨어 회사 80%", fontsize=6.3, color=a4.GREY)
+        a5.set_ylim(min(v.min(), 80) - 2, max(v.max(), 80) + 1.5)
+    if "주식 보상 비율" in k:
+        v = k["주식 보상 비율"]
+        title(a6, f"직원 주식 보상 ÷ 매출 (%)  최근 {lastv('주식 보상 비율', '{:.1f}')}")
+        a6.bar(x, v, color=[a4.INK if i == len(v) - 1 else GREY2 for i in range(len(v))], width=0.65)
+        for i, vv in enumerate(v):
+            if vv == vv:
+                a6.text(i, vv, f"{vv:.0f}", ha="center", va="bottom", fontsize=6.3)
+    for ax in axs:
+        ax.set_xticks(x[::2], lab[::2])
+    doc.src("가로축 = 실적 발표 달. 출처: 회사 실적 발표문(SEC 8-K 항목 2.02의 첨부 99.1)에서 코드가 숫자를 뽑음. "
+            "주식 보상 ÷ 매출은 현금흐름표의 그 분기 주식 보상 ÷ 그 분기 전체 매출.")
+    return True
+
+
+def _guide(doc, D):
+    """회사 전망(앞 분기 발표) 대비 실제 제품 매출"""
+    k = D.get("kpi")
+    if k is None or "다음 분기 전망 위" not in k or "제품 매출" not in k:
+        return
+    hi, lo = k["다음 분기 전망 위"].shift(1), k["다음 분기 전망 아래"].shift(1)
+    act = k["제품 매출"]
+    r = ((act / hi - 1) * 100).dropna()
+    if not len(r):
+        return
+    doc.subhead(f"회사 전망 위쪽 끝보다 실제 제품 매출이 얼마나 많았나 (%, 지난 {len(r)}번)")
+    ax = doc.axes(1.5)
+    x = np.arange(len(r))
+    ax.bar(x, r, color=[UP if v > 0 else DOWN for v in r], width=0.6)
+    for i, v in zip(x, r):
+        ax.text(i, v + (0.05 if v > 0 else -0.05), f"{v:+.1f}", fontsize=6.5, ha="center", va="bottom" if v > 0 else "top")
+    ax.axhline(0, color=a4.INK, lw=0.6)
+    ax.set_xticks(x, _lab(r), fontsize=6.5)
+    nxt = k[["다음 분기 전망 아래", "다음 분기 전망 위"]].dropna()
+    tail = ""
+    if len(nxt):
+        a, b = nxt.iloc[-1] / 1e8
+        need = b * (1 + r.mean() / 100)
+        tail = f" 이번 분기 회사 전망은 {a:,.2f}~{b:,.2f}억 달러이고, 지난 평균만큼 넘으면 {need:,.2f}억 달러."
+    doc.src(f"평균 {r.mean():+.1f}%, 가장 작게 넘은 때 {r.min():+.1f}%. 실제 = 다음 실적 발표의 제품 매출(억 단위 반올림)." + tail)
 
 
 # ---------- 3. 실적 ----------
@@ -750,6 +847,7 @@ def s_ahead(doc, D):
             ax.set_xticks(x, [f"{d:%y.%m}" for d in r.index], fontsize=6.5)
             doc.src(f"평균 {r.mean():+.1f}%, 크기(절대값) 평균 {r.abs().mean():.1f}%, 오른 날 {int((r > 0).sum())}번 / 내린 날 {int((r < 0).sum())}번. "
                     "실적 발표일 = SEC 8-K(항목 2.02) 제출일.")
+    _guide(doc, D)
     note(doc, D, "앞으로 볼 것")
     return True
 
@@ -802,7 +900,7 @@ def s_etf_div(doc, D):
 
 SECTIONS = {
     "한눈에 보기": ("한눈에 보기", s_glance), "어떤 회사인가": ("어떤 회사인가", s_about), "어떤 ETF인가": ("어떤 ETF인가", s_about),
-    "최근 1년 주가": (None, s_price), "실적": (None, s_fin), "최근 실적 발표 요점": (None, s_call),
+    "최근 1년 주가": (None, s_price), "핵심 숫자": (None, s_kpi), "실적": (None, s_fin), "최근 실적 발표 요점": (None, s_call),
     "밸류": (None, s_value), "차트": (None, s_chart), "수급": (None, s_flow),
     "월가 목표 주가": (None, s_targets), "한국어 기사": (None, s_news), "앞으로 볼 것": (None, s_ahead),
     "비교 지수 대비 수익률": (None, s_etf_rel), "좌수 변화(자금 흐름)": (None, s_etf_flow), "배당": (None, s_etf_div),
