@@ -10,6 +10,7 @@
 """
 import argparse
 import os
+import re
 import sys
 import textwrap
 
@@ -410,7 +411,11 @@ def s_news(doc, D):
     if n is None or n.empty:
         doc.para("최근 2달 기사가 없습니다.")
         return True
-    for _, r in n.head(25).iterrows():
+    # 이름만 같은 다른 뜻 기사(예: 눈송이 장식) 거르기: 티커나 주식·실적 낱말이 제목에 있는 것만
+    key = re.compile(rf"(\b{re.escape(D['t'].split('.')[0])}\b|stock|shares|earnings|price target|analyst|revenue|outlook|"
+                     r"quarter|investor|rating|upgrade|downgrade|valuation|guidance|results|AI\b)", re.I)
+    n = n[n["제목"].astype(str).str.contains(key)]
+    for _, r in n.head(DAYS.get("기사_줄", 15)).iterrows():
         doc.para(f"{r['날짜']:%m-%d} · {r['언론사']} · {r['제목']}")
     return True
 
