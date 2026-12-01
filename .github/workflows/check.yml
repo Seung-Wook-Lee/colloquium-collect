@@ -28,6 +28,7 @@ on:
           - check_mi_lead
           - check_pe_drive
           - check_universe
+          - check_files
 
 jobs:
   run:
