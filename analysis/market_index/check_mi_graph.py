@@ -55,7 +55,7 @@ def specs(v, S):
         if no in v:
             x = v[no]
             add(no, name, (x / ext(x, w, False) - 1) * 100, th, "<=", "%")
-    add("MI17", "QQQM ÷ RSP: 주황선(앵커드 VWAP) 대비", v.get("MI17"), 5, "<=", "%")
+    add("MI17", "QQQM ÷ RSP: 주황선(앵커드 VWAP) 대비", v.get("MI17"), -1.5, "<=", "%")
     add("MI20", "섹터 자금: 방어 유입 − 성장 유입 (방어 + 이고 성장 − 이면 켜짐)", v.get("MI20"), 0, ">=", "")
     add("MI22", "S&P 500 향후 12개월 PER", v.get("MI22"), V.MI22_ON, "<=", "배")
     return sorted(out, key=lambda r: r[0])
