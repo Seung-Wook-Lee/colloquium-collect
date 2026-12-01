@@ -4,7 +4,7 @@ name: 회의 자료 수집
 
 on:
   schedule:
-    - cron: "5 23 * * 1-5"   # UTC 월~금 23:05 = 한국 화~토 08:05
+    - cron: "49 22 * * 1-5"   # UTC 월~금 22:49 = 한국 화~토 07:49 (정각은 깃허브가 붐벼 늦거나 빠짐, 의장 12/1 허락)
   workflow_dispatch:
     inputs:
       dry:

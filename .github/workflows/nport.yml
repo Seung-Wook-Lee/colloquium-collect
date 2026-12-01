@@ -4,7 +4,7 @@ name: ETF 자금 월별 (SEC N-PORT)
 
 on:
   schedule:
-    - cron: "0 1 5 * *"   # 매달 5일 10시(한국) — SEC가 새 분기 묶음을 올렸으면 받음
+    - cron: "37 0 5 * *"   # 매달 5일 9:37(한국) — SEC가 새 분기 묶음을 올렸으면 받음
   workflow_dispatch:
     inputs:
       dry:
