@@ -45,15 +45,14 @@ ROWS = [
     ("MI11", "MI11", "MI11", "MI11", None, 2), ("MI12", "MI12", None, "MI12", None, 1),
     ("MI13", None, None, "MI13", None, 0), ("MI14", "MI14", "MI14", None, "QQQM÷RSP 주황선 대비 (%)", 1),
     ("MI15", "MI15", "MI15", None, "맥클렐런 오실레이터 (미국)", 1), ("MI15", "MI15 한국", None, "MI15", "맥클렐런 오실레이터 (한국)", 1),
-    ("MI17", "MI17", "MI17", None, "2년 금리 − 기준금리 (%p)", 2),
-    ("MI18", "MI18", "MI18", None, "주식 ETF 자금 4주 (억 달러)", 1), ("MI19", "MI19", "MI19", None, "방어−성장 섹터 자금 4주 (억 달러)", 1),
+    ("MI19", "MI19", "MI19", None, "방어−성장 섹터 자금 4주 (억 달러)", 1),
     ("MI20", "MI20", "MI20", None, "자산운용사 S&P 선물 순매수 (%)", 1),
     ("MI22", "MI22", "MI22", None, "S&P 500 향후 12개월 PER", 1), ("MI23", "MI23", "MI23", None, None, 3),
     ("MI24", "MI24", "MI24", None, None, 2), ("MI25", "MI25", "MI25", None, "섹터 폭 (200일선 아래 섹터 수)", 0),
-    ("MI26", "MI26", "MI26", None, None, 2), ("MI27", "MI27", "MI27", None, None, 3), ("MI28", "MI28", "MI28", None, None, 3),
+    ("MI26", "MI26", "MI26", None, None, 2), ("MI27", "MI27", "MI27", None, None, 3),
 ]
 RULE = {no: (nm, txt) for no, nm, txt in VOTE.RULES}
-RULE_SHORT = {"MI19": "방어 섹터 유입·성장 섹터 유출", "MI14": "주황선 위 10% 안", "MI13": "이번 주 순매도가 전주보다 줄면"}
+RULE_SHORT = {"MI19": "방어 섹터 유입·성장 섹터 유출", "MI14": "주황선 위 5% 안", "MI13": "이번 주 순매도가 전주보다 줄면"}
 
 
 def short(s):

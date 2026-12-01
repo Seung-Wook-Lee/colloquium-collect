@@ -35,15 +35,14 @@ def specs(v, S):
             return
         out.append((new, name, x, th, side, unit, lit if lit is not None else S.get(old)))
 
-    add("MI01", "MI01", "공포와 탐욕 지수", v.get("MI01"), 10, "<=", "")
+    add("MI01", "MI01", "공포와 탐욕 지수", v.get("MI01"), 15, "<=", "")
     add("MI02", "MI11", "주식 풋콜 비율", v.get("MI11"), 1.0, ">=", "")
-    add("MI03", "MI03", "VIX (25 이상 켜짐 → 10년 평균 아래로 내려오면 꺼짐)", v.get("MI03"), 25, ">=", "")
+    add("MI03", "MI03", "VIX (30 이상 켜짐 → 25 아래로 내려오면 꺼짐)", v.get("MI03"), 30, ">=", "")
     add("MI04", "MI10", "VIX ÷ VIX3M", v.get("MI10"), 1.0, ">=", "")
-    add("MI05", "MI06", "MOVE (5거래일 유지)", v.get("MI06"), 105, ">=", "")
+    add("MI05", "MI06", "MOVE (5거래일 유지)", v.get("MI06"), 99.75, ">=", "")
     add("MI06", "MI07", "원유 변동성 지수", v.get("MI07"), V.OVX_ON, ">=", "")
-    add("MI07", "MI04", "하이일드 스프레드", v.get("MI04"), 3, ">=", "%")
-    add("MI08", "MI05", "10년 금리 − 연준 기준금리", v.get("MI05"), 0.52, ">=", "%p")
-    add("MI09", "MI17", "2년 금리 − 연준 기준금리", v.get("MI17"), V.MI17_ON, "<=", "%p")
+    add("MI07", "MI04", "하이일드 스프레드", v.get("MI04"), 3.15, ">=", "%")
+    add("MI08", "MI05", "10년 금리 − 연준 기준금리", v.get("MI05"), 0.546, ">=", "%p")
     add("MI10", "MI02", "CTA 근사값", v.get("MI02"), -3.0, "<=", "σ")
     add("MI11", "MI20", "자산운용사 S&P 선물 순매수 10년 백분위", v.get("MI20 백분위"), V.MI20_ON, "<=", "")
     add("MI12", "MI08", "S&P 500 1년 최고 대비 낙폭", v.get("MI08"), -10, "<=", "%")
@@ -51,19 +50,18 @@ def specs(v, S):
     add("MI15", "MI15", "맥클렐런 오실레이터 (미국 유니버스)", v.get("MI15"), -50, "<=", "")
     if "MI25" in v:
         x = v["MI25"]
-        add("MI16", "MI25", "섹터 폭: 200일선 아래 섹터 수 − 52주 최고", x - ext(x, 252, True), 0, ">=", "개")
+        add("MI16", "MI25", "섹터 폭: 200일선 아래 섹터 수 − 52주 최고", x - ext(x, 252, True), -1, ">=", "개")
     if "MI23" in v:
         x = v["MI23"]
         add("MI17", "MI23", "RSP ÷ SPYM: 52주 최저 대비 % (기준 없음, 참고)", (x / ext(x, 252, False) - 1) * 100, 0, "<=", "%")
     for new, old, name, hi, w in (("MI18", "MI26", "나스닥100 ÷ RSP: 52주 최저 대비", False, 252),
                                   ("MI20", "MI24", "SPYG ÷ BIL: 26주 최저 대비", False, V.MI24_W),
                                   ("MI21", "MI27", "IWF ÷ IWD: 52주 최저 대비", False, 252),
-                                  ("MI22", "MI28", "방어 ÷ 경기민감: 52주 최고 대비", True, 252)):
+):
         if old in v:
             x = v[old]
-            add(new, old, name, (x / ext(x, w, hi) - 1) * 100, 0, ">=" if hi else "<=", "%")
-    add("MI19", "MI14", "QQQM ÷ RSP: 주황선(앵커드 VWAP) 대비", v.get("MI14"), 10, "<=", "%")
-    add("MI23", "MI18", "미국 주식 ETF 자금 흐름 4주 합", v.get("MI18"), 0, "<=", "")
+            add(new, old, name, (x / ext(x, w, hi) - 1) * 100, 0 if new == "MI20" else 1, "<=", "%")
+    add("MI19", "MI14", "QQQM ÷ RSP: 주황선(앵커드 VWAP) 대비", v.get("MI14"), 5, "<=", "%")
     if "MI19" in v:
         add("MI24", "MI19", "섹터 자금: 방어 유입 − 성장 유입 (방어 + 이고 성장 − 이면 켜짐)", v["MI19"], 0, ">=", "")
     add("MI26", "MI22", "S&P 500 향후 12개월 PER", v.get("MI22"), V.MI22_ON, "<=", "배")
