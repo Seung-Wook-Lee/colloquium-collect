@@ -1,4 +1,4 @@
-"""기업·ETF 보고서 글 자료를 코드로 받음 (의장 12/1 19:27~19:30 "검색하면 나오잖아", "파이썬 라이브러리", "회사 홈페이지가 다 있는데").
+"""기업·ETF 보고서 글 자료를 코드로 받음.
 
 받는 것과 출처(모두 원문 그대로, AI가 고르거나 고쳐 쓰지 않음):
 - profile: yfinance 회사 정보(소개·업종·홈페이지·직원 수·본사)            → 야후
@@ -18,7 +18,7 @@ from urllib.parse import urljoin, urlparse
 import pandas as pd
 import requests
 
-UA = {"User-Agent": "colloquium-research research-bot"}   # 브라우저인 척하지 않음(의장 규칙)
+UA = {"User-Agent": "colloquium-research research-bot"}   # 브라우저인 척하지 않음
 WIKI_UA = {"User-Agent": "colloquium-research research-bot"}
 YEAR = re.compile(r"\b(18[5-9]\d|19\d\d|20[0-2]\d)\b")
 
@@ -103,6 +103,41 @@ def news(t, name, days):
     d = d[d["제목"].str.contains(rf"\b(?:{key}|{re.escape(t.split('.')[0])})\b", case=False, regex=True)]   # 이 회사 이름이 제목에 있는 기사만
     d["k"] = d["제목"].str.lower().str.replace(r"[^a-z0-9가-힣]", "", regex=True)
     return d.sort_values("날짜", ascending=False).drop_duplicates("k").drop(columns="k").reset_index(drop=True)
+
+
+def news_ko(name_ko, days, t=None):
+    """한국어 기사 (구글 뉴스 한국판 검색) → 날짜·언론사·제목·링크, 최근 days일, 회사 이름이 제목에 있는 것만"""
+    rows = []
+    for q in [x for x in (name_ko, t) if x]:
+        r = get("https://news.google.com/rss/search", {"q": f"{q} when:{days}d", "hl": "ko", "gl": "KR", "ceid": "KR:ko"})
+        if not r:
+            continue
+        for it in ET.fromstring(r.content).findall(".//item"):
+            title = it.findtext("title") or ""
+            rows.append({"날짜": pd.Timestamp(parsedate_to_datetime(it.findtext("pubDate"))).tz_convert(None),
+                         "언론사": it.findtext("source") or "", "제목": title.rsplit(" - ", 1)[0] if " - " in title else title,
+                         "링크": it.findtext("link") or ""})
+    d = pd.DataFrame(rows, columns=["날짜", "언론사", "제목", "링크"])
+    if d.empty:
+        return d
+    d = d[d["날짜"] >= pd.Timestamp.now() - pd.Timedelta(days=days)]
+    d = d[d["제목"].str.contains("[가-힣]", regex=True)]                       # 한국어 제목만
+    if name_ko:
+        d = d[d["제목"].str.contains(re.escape(name_ko), regex=True)]
+    d["k"] = d["제목"].str.replace(r"[^0-9가-힣a-zA-Z]", "", regex=True)
+    return d.sort_values("날짜", ascending=False).drop_duplicates("k").drop(columns="k").reset_index(drop=True)
+
+
+def earnings_dates(t, n=12):
+    """실적 발표일(SEC 8-K item 2.02 제출일) 최근 n개 → 날짜 목록"""
+    try:
+        from edgar import Company, set_identity
+        set_identity("colloquium-research research-bot")
+        fs = Company(t).get_filings(form="8-K").head(80)
+        return sorted({pd.Timestamp(str(f.filing_date)) for f in fs if "2.02" in str(getattr(f, "items", ""))})[-n:]
+    except Exception as e:  # noqa: BLE001
+        print(f"[실적 발표일 실패] {e}")
+        return []
 
 
 # ---------- 기사 제목의 목표 주가 ----------
