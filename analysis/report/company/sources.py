@@ -308,6 +308,57 @@ def earnings(t):
             "부제": lines[1] if len(lines) > 1 else "", "요점": bul[:14], "말": quotes[:3]}
 
 
+def _num(m, unit=None):
+    v = float(m.replace(",", ""))
+    return v * {"billion": 1e9, "million": 1e6}.get((unit or "").lower(), 1)
+
+
+def kpi(t, n=10):
+    """지난 n번 실적 발표(8-K 2.02 EX-99.1)에서 회사가 직접 내는 핵심 숫자 → 표(발표일마다 한 줄).
+    제품 매출·증가율, 순매출 유지율, 100만 달러 넘는 고객 수, 남은 계약 금액·증가율, 제품 총이익률(비회계 기준),
+    주식 보상 ÷ 매출(현금흐름표 3개월), 다음 분기 제품 매출 회사 전망(아래·위). 회사가 그 숫자를 안 내면 빈칸."""
+    try:
+        from edgar import Company, set_identity
+        set_identity("colloquium-research research-bot")
+        fs = [f for f in Company(t).get_filings(form="8-K").head(120) if "2.02" in str(getattr(f, "items", ""))][:n]
+    except Exception as e:  # noqa: BLE001
+        print(f"[핵심 숫자 실패] {e}")
+        return pd.DataFrame()
+    B = r"\$([\d.,]+)\s*(billion|million)"
+    rows = []
+    for f in fs:
+        try:
+            ex = next(a for a in f.attachments if str(a.document_type).upper().startswith("EX-99"))
+            x = " ".join((ex.text() or "").split())
+        except Exception as e:  # noqa: BLE001
+            print(f"[핵심 숫자 {f.filing_date}] {e}")
+            continue
+        r = {"날짜": pd.Timestamp(str(f.filing_date))}
+        m = re.search(r"Product revenue of " + B + r"[^.%]{0,60}?(\d+)% year-over-year", x)
+        if m:
+            r["제품 매출"], r["제품 매출 증가율"] = _num(m[1], m[2]), float(m[3])
+        m = re.search(r"[Nn]et revenue retention rate of (\d+)%", x)
+        r["순매출 유지율"] = float(m[1]) if m else None
+        m = re.search(r"([\d,]+) (?:total )?customers with trailing 12-month product revenue greater than \$1 million", x)
+        r["100만 달러 고객"] = _num(m[1]) if m else None
+        m = re.search(r"[Rr]emaining performance obligations (?:of|were) " + B + r"(?:, representing (\d+)% year-over-year)?", x)
+        if m:
+            r["남은 계약 금액"] = _num(m[1], m[2])
+            r["남은 계약 금액 증가율"] = float(m[3]) if m[3] else None
+        m = re.search(r"Non-GAAP product gross margin (\d+)%", x)
+        r["제품 총이익률"] = float(m[1]) if m else None
+        rev = re.search(r"Revenue \$ ([\d,]{7,})", x)
+        sbc = re.search(r"Stock-based compensation, net of (?:any )?amounts capitalized ([\d,]{5,})", x)
+        if rev and sbc:
+            r["주식 보상 비율"] = _num(sbc[1]) / _num(rev[1]) * 100
+        m = (re.search(r"Product revenue of \$([\d,]+) million to \$([\d,]+) million", x)
+             or re.search(r"Guidance.{0,200}?Product revenue \$([\d,]+) [-–] \$([\d,]+)", x))
+        if m:
+            r["다음 분기 전망 아래"], r["다음 분기 전망 위"] = _num(m[1], "million"), _num(m[2], "million")
+        rows.append(r)
+    return pd.DataFrame(rows).set_index("날짜").sort_index() if rows else pd.DataFrame()
+
+
 # ---------- 위키백과 ----------
 def _wiki_get(lang, params):
     r = get(f"https://{lang}.wikipedia.org/w/api.php", dict(params, format="json"), headers=WIKI_UA)
