@@ -104,7 +104,18 @@ def quant(P):
     return ["**5. 퀀트센터 (뚜지): Q01 S&P 500 주봉 이동평균 묶음**",
             f"- 이번 주({T.index[-1]:%m-%d}): {int(z['단계'])}. {z['단계 이름']} · S&P 500 {z['S&P 500']:,.1f} · "
             f"가장 위 선 대비 {sg(z['가장 위 선 대비%'])}% · 오르는 선 {int(z['오르는 선'])}/6",
-            f"- 지난주({T.index[-2]:%m-%d}): {int(p['단계'])}. {p['단계 이름']}"]
+            f"- 지난주({T.index[-2]:%m-%d}): {int(p['단계'])}. {p['단계 이름']}"] + q02_lines(P)
+
+
+def q02_lines(P):
+    try:
+        Q = QUANT.q02(P, DR.wide("가격10년_저가"))
+    except Exception:  # noqa: BLE001
+        return ["- Q02 RSI 강세 다이버전스: 자료 없음"]
+    if Q.empty:
+        return ["- Q02 RSI 강세 다이버전스 (최근 5거래일): 없음"]
+    return ["- Q02 RSI 강세 다이버전스 (최근 5거래일): " +
+            " · ".join(f"{NAME.get(r['종목'], r['종목'])}({r['켜진 날']:%m-%d})" for _, r in Q.iterrows())]
 
 
 def stale(m, P, F):
