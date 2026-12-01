@@ -33,6 +33,7 @@ on:
           - check_pe_drive
           - check_universe
           - check_files
+          - check_reports
 
 jobs:
   run:
@@ -57,5 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: 그림
-          path: "*.png"
+          path: |
+            *.png
+            *.pdf
           if-no-files-found: ignore
