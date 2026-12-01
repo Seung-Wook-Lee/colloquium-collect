@@ -459,12 +459,19 @@ def backtest(SIG, C, O, us, mk_keys):
     grp = pd.Series(fcluster(Z, t=0.5, criterion="distance"), index=use)
     size = grp.map(grp.value_counts())
     T["무리"] = grp.where(size > 1)
-    # 교란 ② 다중 회귀
+    # 교란 ② 다중 회귀 — 사실상 같은 신호(파이 ≥ 0.95)는 앞의 것 하나만 넣음(예: 윌리엄스 %R −80 복귀 = 패스트 스토캐스틱 20 복귀, 같은 식)
     import statsmodels.api as sm
-    Xr = sm.add_constant(Xu.astype("float64"))
+    keep = []
+    for k in use:
+        twin = [x for x in keep if PHI.loc[k, x] >= 0.95]
+        if twin:
+            T.loc[k, "같은 신호"] = twin[0]
+        else:
+            keep.append(k)
+    Xr = sm.add_constant(Xu[:, [use.index(k) for k in keep]].astype("float64"))
     fit = sm.OLS(yw, Xr).fit(cov_type="cluster", cov_kwds={"groups": dcode})
-    T.loc[use, "함께 넣어도 남는 효과 %"] = fit.params[1:]
-    T.loc[use, "회귀 t"] = fit.tvalues[1:]
+    T.loc[keep, "함께 넣어도 남는 효과 %"] = fit.params[1:]
+    T.loc[keep, "회귀 t"] = fit.tvalues[1:]
     info = {"시작": start, "끝": end, "종목": len(Xs), "관측": len(y), "모든 날 20일 평균(원 수익)": np.nanmean(fwd.loc[start:].values) * 100}
     return T, PHI, info
 
@@ -580,6 +587,13 @@ class LPage:
         return path
 
 
+def reg_s(r):
+    tw = r.get("같은 신호")
+    if isinstance(tw, str) and tw:
+        return "=" + NAME[tw][:8]
+    return f1(r.get("회귀 t"), 1, True)
+
+
 def grp_s(r):
     g = r.get("무리")
     return "—" if g is None or g != g else str(int(g))
@@ -620,7 +634,7 @@ def build_pdf(out, cases, CASE, T, PHI, info, VAL, FLOW, PX, SHARE, mk_keys):
         r = T.loc[k] if k in T.index else pd.Series(dtype=float)
         rows.append([meta[k]["이름"][:22], meta[k]["출처"][:24], meta[k]["센터"], f"{cnt[k]}/{len(names)}",
                      f1(r.get("켜진 비율 %"), 1), f1(r.get("20일 초과 %"), 2, True), f1(r.get("단순 t"), 1, True),
-                     f1(r.get("회귀 t"), 1, True), grp_s(r)])
+                     reg_s(r), grp_s(r)])
         sty.append([None] * 5 + [{"color": "#b91c1c" if (r.get("20일 초과 %") or 0) > 0 else "#1d4ed8"}, None, None, None])
     pg.table(["기법", "출처", "센터", "켜진 사례", "10년 켜진 비율 %", "20일 초과 %", "t값", "함께 넣은 t값", "무리"], rows,
              [2.4, 2.2, 0.6, 0.8, 1.1, 1.0, 0.7, 1.0, 0.6], styles=sty)
@@ -678,7 +692,7 @@ def build_pdf(out, cases, CASE, T, PHI, info, VAL, FLOW, PX, SHARE, mk_keys):
             cs = [cell(t, k) for t in names]
             rows.append([m["이름"][:20], m["출처"][:26], m["센터"]] + [c_[0] for c_ in cs] +
                         [f1(r.get("켜진 비율 %"), 1), f1(r.get("20일 초과 %"), 2, True), f1(r.get("단순 t"), 1, True),
-                         f1(r.get("회귀 t"), 1, True), grp_s(r)])
+                         reg_s(r), grp_s(r)])
             sty.append([None, {"color": GREY}, None] + [c_[1] for c_ in cs] + [None] * 5)
         pg.table(["기법", "출처", "센터"] + names + ["켜진 %", "초과 %", "t", "함께 t", "무리"], rows,
                  [2.0, 2.1, 0.5] + [1.05] * len(names) + [0.6, 0.6, 0.45, 0.55, 0.45], styles=sty, gap=0.16)
