@@ -213,7 +213,8 @@ def make(t, out):
         rows = [[no, nm, R.fmt(fr.get(no), 2), rule[:44]] for no, nm, rule, src in FLOW_US.RULES]
         pg.table(["번호", "이름", "값", "계산"], rows, [0.7, 2.3, 0.9, 3.37], gap=0.2)
         if I13 is not None:
-            x = I13[I13["ticker"] == t].sort_values("분기말").tail(5)
+            x = I13[I13["ticker"] == t].sort_values("분기말")
+            x = x[x["분기말"].astype(str).str[5:].isin(["03-31", "06-30", "09-30", "12-31"])].tail(5)
             if len(x):
                 pg.para("13F 기관 보유 (분기말: 기관 수 / 보유 주식 억 주): " + " · ".join(
                     f"{r['분기말']}: {int(r['기관수']):,} / {r['보유주식'] / 1e8:.2f}" for _, r in x.iterrows()), width=100)

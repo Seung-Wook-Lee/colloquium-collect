@@ -24,6 +24,7 @@ def inst(I13, t):
     if I13 is None:
         return np.nan, np.nan, np.nan, None
     x = I13[I13["ticker"] == t].sort_values("분기말")
+    x = x[x["분기말"].astype(str).str[5:].isin(["03-31", "06-30", "09-30", "12-31"])]   # 분기말이 아닌 날짜로 낸 신고는 안 씀
     if len(x) < 2:
         return np.nan, np.nan, np.nan, None
     a, b = x.iloc[-2], x.iloc[-1]

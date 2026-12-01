@@ -117,6 +117,7 @@ def main():
             rows.append({"분기말": r["분기말"], "ticker": t, "cusip": c, "발행사": r["이름"], "기관수": int(r["기관수"]),
                          "보유주식": int(r["보유주식"])})
     new = pd.DataFrame(rows)
+    new = new[new["분기말"].str[5:].isin(["03-31", "06-30", "09-30", "12-31"])]   # 분기말이 아닌 날짜로 낸 신고는 뺌
     new = new[new["분기말"] > new["분기말"].min()]   # 가장 오래된 분기는 앞 묶음이 없어 덜 모임 → 뺌
     # 분기 안 늦게 낸 신고가 다음 묶음에 들어가므로 같은 분기는 새로 계산한 값으로 바꿈
     A = pd.concat([old[~old["분기말"].isin(new["분기말"].unique())], new]).sort_values(["ticker", "분기말"])
