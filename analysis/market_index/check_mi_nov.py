@@ -41,6 +41,13 @@ def stats(T, label):
                      "구간 비율%": round((inn == 1).sum() / max(inn.notna().sum(), 1) * 100),
                      "구간 밖 켜진 날": f"{int((out == 1).sum())}/{int(out.notna().sum())}"})
     R = pd.DataFrame(rows).sort_values("새 번호")
+    # 줄 = 지표, 칸 = 날짜, O = 켜짐, X = 꺼짐, · = 자료 없음
+    G = T[[c for c in T.columns if c.startswith("MI") and " " not in c and T[c].notna().any()]].loc["2026-11-14":].T
+    G = G.map(lambda x: "·" if pd.isna(x) else ("O" if x == 1 else "X"))
+    G.columns = [f"{d:%m/%d}" + ("*" if d in BOTTOMS else "") for d in G.columns]
+    G.index = [f"{NEW.get(o, '?')} {NAME.get(o, '')[:14]}" for o in G.index]
+    print(f"\n[{label}] 날짜별 O/X (* = 바닥)")
+    print(G.sort_index().to_string())
     print(f"\n[{label}] 목표 구간 {target[0]:%m-%d}~{target[-1]:%m-%d} ({len(target)}영업일)")
     print(R.to_string(index=False))
 
