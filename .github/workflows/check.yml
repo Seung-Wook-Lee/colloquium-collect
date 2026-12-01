@@ -27,6 +27,7 @@ on:
           - check_mi_pick
           - check_mi_nov
           - check_mi_graph
+          - check_c13
           - check_factset
           - check_mi_lead
           - check_pe_drive
