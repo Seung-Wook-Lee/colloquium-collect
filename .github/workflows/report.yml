@@ -1,0 +1,40 @@
+# 센터별 A4 보고서 (의장 12/1 10:55 "각 센터별로 A4 용지 한 장으로 말끔하게, 코딩으로", 12:54 "보고서 진행해")
+# 지금은 1. 마켓센터만. 의장 확인 뒤 나머지 네 센터를 같은 틀로 붙인다.
+# 결과 PDF는 실행 기록의 '보고서' 파일(artifact)과 드라이브 '콜로키움 수집데이터/2_report'에 저장.
+name: 센터 보고서
+
+on:
+  workflow_dispatch:
+    inputs:
+      when:
+        description: "아침 또는 저녁"
+        required: true
+        default: 아침
+
+concurrency:
+  group: report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get install -y -q fonts-nanum > /dev/null
+      - run: pip install pandas requests numpy matplotlib
+      - name: 보고서
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: |
+          D=$(TZ=Asia/Seoul date +%Y-%m-%d)
+          python analysis/report/market.py --when "${{ inputs.when }}" --out "out/${D}_${{ inputs.when }}_1_마켓센터.pdf"
+          python analysis/report/save.py out/*.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 보고서
+          path: out/
