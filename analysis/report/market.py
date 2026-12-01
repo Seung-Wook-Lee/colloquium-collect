@@ -8,7 +8,6 @@
 
 실행: DRIVE_URL=… DRIVE_TOKEN=… python analysis/report/market.py --out out/1_마켓센터.pdf
 """
-import argparse
 import math
 import os
 import sys
@@ -19,7 +18,6 @@ A = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for d in ("", "report", "market_index"):
     sys.path.insert(0, os.path.join(A, d))
 import a4  # noqa: E402
-import drive as DR  # noqa: E402
 import vote as VOTE  # noqa: E402
 
 EXT, MOVE_K, MAX_LINES = 5, 2.0, 5     # 규칙 2 백분위(하위·상위 %), 규칙 3 표준편차 배수, ① 최대 줄 수
@@ -48,13 +46,14 @@ ROWS = [
     ("MI13", None, None, "MI13", None, 0), ("MI14", "MI14", "MI14", None, "QQQM÷RSP 주황선 대비 (%)", 1),
     ("MI15", "MI15", "MI15", None, "맥클렐런 오실레이터 (미국)", 1), ("MI15", "MI15 한국", None, "MI15", "맥클렐런 오실레이터 (한국)", 1),
     ("MI16", "MI16", "MI16", None, "RSP 낙폭 (1년 최고 대비 %)", 1), ("MI17", "MI17", "MI17", None, "2년 금리 − 기준금리 (%p)", 2),
-    ("MI18", "MI18", "MI18", None, "미국 주식 ETF 자금 4주 합 (억 달러)", 1), ("MI19", "MI19", "MI19", None, "방어 − 성장 섹터 자금 4주 (억 달러)", 1),
+    ("MI18", "MI18", "MI18", None, "주식 ETF 자금 4주 (억 달러)", 1), ("MI19", "MI19", "MI19", None, "방어−성장 섹터 자금 4주 (억 달러)", 1),
     ("MI20", "MI20", "MI20", None, "자산운용사 S&P 선물 순매수 (%)", 1), ("MI21", "MI21", "MI21", None, "AAII 강세 − 약세 (%p)", 1),
     ("MI22", "MI22", "MI22", None, "S&P 500 향후 12개월 PER", 1), ("MI23", "MI23", "MI23", None, None, 3),
     ("MI24", "MI24", "MI24", None, None, 2), ("MI25", "MI25", "MI25", None, "섹터 폭 (200일선 아래 섹터 수)", 0),
     ("MI26", "MI26", "MI26", None, None, 2), ("MI27", "MI27", "MI27", None, None, 3), ("MI28", "MI28", "MI28", None, None, 3),
 ]
 RULE = {no: (nm, txt) for no, nm, txt in VOTE.RULES}
+RULE_SHORT = {"MI19": "방어 섹터 유입·성장 섹터 유출", "MI14": "주황선 위 10% 안", "MI13": "이번 주 순매도가 전주보다 줄면"}
 
 
 def short(s):
@@ -99,6 +98,9 @@ def build(m, P, V, F, E):
         rule = short(RULE.get(no, ("", ""))[1])
         if no == "MI08":
             rule = "S&P −10% 또는 나스닥 −15% 이하" if uc else "코스피 −20% 이하"
+        if no == "MI15":
+            rule = "−50 이하" if uc else "−80 이하"
+        rule = RULE_SHORT.get(no, rule)
         s = val.get(vk) if vk else None
         day = du if uc else dk
         if s is not None and len(s.dropna()):
@@ -168,65 +170,29 @@ def build(m, P, V, F, E):
 def draw(r, when, path):
     now = pd.Timestamp.now(tz="Asia/Seoul")
     pg = a4.Page(1, "1. 마켓센터 (미스터 마켓) · 바닥 가능성",
-                 f"{when} 회의 · 자료 날짜 미국 {r['du']:%Y-%m-%d} · 한국 {r['dk']:%Y-%m-%d} · 만든 시각 {now:%m-%d %H:%M}")
+                 f"{when} 보고서 · 자료 날짜 미국 {r['du']:%Y-%m-%d} · 한국 {r['dk']:%Y-%m-%d} · 만든 시각 {now:%m-%d %H:%M}")
     pg.section("① 오늘 달라진 것")
     for s in r["count"]:
-        pg.para(s, size=10.5, width=70, gap=0.25)
+        pg.para(s, weight="bold")
     pg.y += 0.03
     ls = r["lines"] or [TEMPLATE["none"]]
     for s in ls[:MAX_LINES]:
-        pg.para("· " + s, size=8.8, width=84, gap=0.22)
+        pg.para("· " + s)
     if len(ls) > MAX_LINES:
-        pg.para(f"· 이 밖에 {len(ls) - MAX_LINES}건은 아래 표에 있습니다.", size=8.8, color=a4.GREY, gap=0.22)
+        pg.para(f"· 이 밖에 {len(ls) - MAX_LINES}건은 아래 표에 있습니다.", color=a4.GREY)
     pg.section("② 바닥권 기준 전체")
-    pg.table(["번호", "기준", "켜지는 조건", "오늘 값", "전 거래일", "10년 백분위", "미국", "한국"], r["rows"],
-             [0.42, 2.0, 1.95, 0.62, 0.66, 0.66, 0.43, 0.43], size=7.2, gap=0.172, styles=r["styles"])
-    pg.section("③ 켜진 기준 수, 최근 1년")
-    ax = pg.axes(1.35)
+    pg.table(["번호", "기준", "켜지는 조건", "오늘", "전 거래일", "백분위", "미", "한"], r["rows"],
+             [0.45, 2.4, 2.2, 0.6, 0.65, 0.45, 0.27, 0.27], styles=r["styles"])
+    pg.section("③ 켜진 기준 수, 최근 1년 (빨강 = 미국, 검정 = 한국)")
+    ax = pg.axes(1.2)
     start = r["du"] - pd.Timedelta(days=365)
     for t, c, lab in ((r["us"], "#dc2626", "미국"), (r["kr"], "#111827", "한국")):
         x = t["켜진 수"][start:]
-        ax.step(x.index, x.values, where="post", color=c, lw=1.3, label=lab)
-    ax.legend(loc="upper left", fontsize=8, frameon=False)
-    ax.tick_params(labelsize=7.5)
-    ax.grid(axis="y", color=a4.LINE, lw=0.5)
-    for k in ("top", "right"):
-        ax.spines[k].set_visible(False)
+        ax.step(x.index, x.values, where="post", color=c, lw=1.3)
     pg.foot("계산: analysis/report/market.py (깃허브). 고르는 규칙 세 가지와 문장 틀은 코드에 고정, AI 해석 없음. "
-            "백분위 = 지난 10년 중 오늘 값 이하인 날의 비율(* = 자료가 10년이 안 되어 있는 기간만). 붉은 백분위 = 5 이하 또는 95 이상.")
+            "백분위 = 지난 10년 중 오늘 값 이하인 날의 비율(* = 자료가 10년이 안 되어 있는 기간만), 붉은 글씨 = 5 이하 또는 95 이상. 미 = 미국, 한 = 한국, ● = 켜짐.")
     return pg.save(path)
 
 
-def load():
-    m, P = DR.wide("가격10년_시장지표"), DR.wide("가격10년_종가")
-    V = DR.wide("가격10년_거래량")
-    F = DR.long("가격10년_국내수급", dtype={"코드": str, "날짜": str})
-    try:
-        E = DR.long("가격10년_ETF좌수일별", dtype={"코드": str})
-    except Exception as e:  # noqa: BLE001
-        print(f"[ETF 좌수 없음] {e}", file=sys.stderr)
-        E = None
-    return m, P, V, F, E
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--when", default="아침")
-    ap.add_argument("--out", default="out/1_마켓센터.pdf")
-    a = ap.parse_args()
-    data = load()
-    import meeting as MEET   # 새 자료 확인은 회의 원고와 같은 코드(analysis/meeting.py fresh)
-    ok, want, miss = MEET.fresh(a.when, data[0], data[1], data[3])
-    if not ok:
-        pg = a4.Page(1, "1. 마켓센터 (미스터 마켓) · 바닥 가능성", f"{a.when} 회의 · 새 자료 없음")
-        pg.empty(["새 자료가 들어오지 않아 보고서를 만들지 않았습니다.", f"기다리는 자료 날짜: {want:%Y-%m-%d}"] + miss)
-        print("새 자료 없음: " + ", ".join(miss))
-        print(pg.save(a.out))
-        return
-    r = build(*data)
-    print("\n".join(r["count"] + r["lines"]))
-    print(draw(r, a.when, a.out))
-
-
-if __name__ == "__main__":
-    main()
+def make(D, when, path):
+    return draw(build(D["m"], D["P"], D["V"], D["F"], D["E"]), when, path)

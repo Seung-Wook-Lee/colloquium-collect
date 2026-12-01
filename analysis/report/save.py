@@ -13,6 +13,7 @@ for f in sys.argv[1:]:
             "data": base64.b64encode(open(f, "rb").read()).decode(), "mime": "application/pdf"}
     try:
         out = requests.post(os.environ["DRIVE_URL"], data=json.dumps(body), timeout=300).json()
-        print(f"[드라이브] {os.path.basename(f)} → {({k: v for k, v in out.items() if k != 'data'})}")
+        link = f"https://drive.google.com/file/d/{out['id']}/view" if out.get("id") else out
+        print(f"[드라이브] {os.path.basename(f)} {link}")
     except Exception as e:  # noqa: BLE001
         print(f"[드라이브 저장 실패] {f}: {e}")
