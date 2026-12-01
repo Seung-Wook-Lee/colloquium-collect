@@ -701,6 +701,20 @@ with box(5):   # 의장 11/30: 고른 센터만 보임
     st.subheader("5. 퀀트센터 (뚜지)")
     st.markdown("<div class='role'>역할: 투자전략 — 의장 그래프를 숫자 신호로, 하루에 하나씩(미국만)</div>", unsafe_allow_html=True)
     Q1 = opt(lambda: QUANT.q01(P["^GSPC"]))
+    Q2 = opt(lambda: QUANT.q02(P, L_)) if L_ is not None else None
+    with st.container(border=True, key="card_5-2"):
+        st.markdown("<div class='hd'><span class='no'>Q02. RSI 강세 다이버전스 (최근 5거래일, 유니버스)</span></div>", unsafe_allow_html=True)
+        st.markdown("<div class='note'>오늘 저가가 3~20거래일 전 저점보다 낮은데 RSI(14)는 그 저점 날보다 높음, 그 저점 날 RSI ≤ 35 "
+                    "(Murphy, 1999). 저가(장중) 기준</div>", unsafe_allow_html=True)
+        if Q2 is None or Q2.empty:
+            st.markdown("<div class='note'>최근 5거래일 켜진 종목 없음</div>", unsafe_allow_html=True)
+        else:
+            q = Q2.copy()
+            q["종목"] = q["종목"].map(lambda t: dict(US + KR).get(t, t))
+            q["켜진 날"] = pd.to_datetime(q["켜진 날"]).dt.strftime("%m-%d")
+            q["저가"] = q["저가"].map(lambda x: f"{x:,.2f}")
+            q["RSI"] = q["RSI"].map(lambda x: f"{x:.1f}")
+            st.markdown(S.table(q[["종목", "켜진 날", "저가", "RSI"]]), unsafe_allow_html=True)
     with st.container(border=True, key="card_5-1"):
         st.markdown("<div class='hd'><span class='no'>Q01. S&P 500 주봉 이동평균 묶음 상태</span></div>", unsafe_allow_html=True)
         if Q1 is None or Q1.empty:
@@ -832,7 +846,10 @@ def _map():
         card(5, "퀀트센터", "뚜지 · 투자전략 (미국)", f"{int(z['단계'])}<small>단계</small>",
              f"Q01 S&P 500 주봉 이동평균 묶음 ({Q1.index[-1]:%m-%d})",
              [("이번 주", f"<b>{z['단계 이름']}</b>"), ("가장 위 선 대비", f"{sg(z['가장 위 선 대비%'])}%"),
-              ("오르는 선", f"{int(z['오르는 선'])}/6"), ("지난주", Q1['단계 이름'].iloc[-2])])
+              ("오르는 선", f"{int(z['오르는 선'])}/6"), ("지난주", Q1['단계 이름'].iloc[-2]),
+              ("Q02 RSI 강세 다이버전스 (최근 5거래일)",
+               "<br>".join(f"<b>{nm.get(r['종목'], r['종목'])}</b> {pd.Timestamp(r['켜진 날']):%m/%d}" for _, r in Q2.head(6).iterrows())
+               if Q2 is not None and not Q2.empty else "없음")])
     except Exception:
         card(5, "퀀트센터", "뚜지 · 투자전략", "—", "자료 없음", [])
     with MAP.container():

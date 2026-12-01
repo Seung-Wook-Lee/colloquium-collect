@@ -11,13 +11,21 @@ Q01 S&P 500 주봉 이동평균 묶음 상태 (의장 11/30 허락)
   5 FULL BORE BEARISH            : 묶음 아래, 6개 모두 하락
   그 밖(묶음 위인데 일부 선 하락, 묶음 아래인데 6개 모두 상승)은 '해당 단계 없음'.
 드라이브 가격10년_종가의 ^GSPC만 읽는다.
+
+Q02 RSI 강세 다이버전스 (12/2 대표 "RSI는 퀀트 센터에 넣어", Murphy, Technical Analysis of the Financial Markets, 1999)
+- 오늘 저가가 3~20거래일 전 저점보다 낮은데, 오늘 RSI(14)는 그 저점 날 RSI보다 높음. 그 저점 날 RSI ≤ 35일 때만.
+- 저가(장중)로 봄. 유니버스 종목 전부(지수 '^' 칸 빼고). 같은 규칙을 analysis/market_index/check_divergence.py가 10년 검사.
+- 12/2 확인: 블룸에너지 11/24·11/25(저가 136.88), 팔란티어 11/20 켜짐.
 """
 import pandas as pd
 
 RULES = [  # (번호, 이름, 기준, 출처)
     ("Q01", "S&P 500 주봉 이동평균 묶음 상태",
      "50·55·60·65·70·75주선 묶음 위·안·아래와 4주 기울기 → 그래프에 적힌 다섯 단계",
-     "의장 제공 그래프(S&P 500 PEAKING PROCESS 1999-2000, SAME CHART TODAY)"),
+     "제공 그래프(S&P 500 PEAKING PROCESS 1999-2000, SAME CHART TODAY)"),
+    ("Q02", "RSI 강세 다이버전스",
+     "오늘 저가 < 3~20거래일 전 저점, 오늘 RSI(14) > 그 저점 날 RSI, 그 저점 날 RSI ≤ 35",
+     "Murphy, Technical Analysis of the Financial Markets, 1999"),
 ]
 CLUSTER = (50, 55, 60, 65, 70, 75)
 SLOPE_WEEKS = 4
@@ -55,6 +63,47 @@ def q01(close):
     T["가장 위 선 대비%"] = (w / hi - 1) * 100
     T["가장 아래 선 대비%"] = (w / lo - 1) * 100
     return T.dropna(subset=["단계"])
+
+
+def rsi(c, n=14):
+    d = c.diff()
+    up = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
+    dn = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
+    return 100 - 100 / (1 + up / dn)
+
+
+def q02_one(c, l):
+    """한 종목 → 날마다 켜짐(True/False)"""
+    import numpy as np
+    c = c.dropna()
+    l = l.reindex(c.index)
+    r = rsi(c).values
+    lv = l.values
+    out = np.zeros(len(c), dtype=bool)
+    for i in range(21, len(c)):
+        w = lv[i - 20:i - 2]                 # 3~20거래일 전
+        if np.isnan(w).all() or np.isnan(lv[i]):
+            continue
+        j = i - 20 + int(np.nanargmin(w))
+        out[i] = lv[i] < lv[j] and r[j] <= 35 and r[i] > r[j]
+    return pd.Series(out, index=c.index)
+
+
+def q02(C, L, days=5):
+    """유니버스 → 최근 days 거래일 안에 켜진 종목 표 (종목, 켜진 날, 그날 저가, RSI)"""
+    rows = []
+    for t in C.columns:
+        if t.startswith("^") or t not in L:
+            continue
+        c = C[t].dropna()
+        if len(c) < 60:
+            continue
+        on = q02_one(c.iloc[-80:], L[t])
+        hit = on[on].index[on[on].index >= c.index[-days]] if on.any() else []
+        if len(hit):
+            d = hit[-1]
+            rows.append({"종목": t, "켜진 날": d, "저가": L[t].get(d), "RSI": rsi(c).get(d)})
+    return pd.DataFrame(rows).sort_values("켜진 날", ascending=False) if rows else pd.DataFrame(columns=["종목", "켜진 날", "저가", "RSI"])
 
 
 if __name__ == "__main__":
