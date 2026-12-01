@@ -157,9 +157,9 @@ def _fs_get(u):
 
 
 def _fs_week(fri):
-    """그 주 보고서(금요일, 없으면 목요일·월요일 날짜, 뒤에 A 붙은 판) → (날짜, PER) 또는 None"""
+    """그 주 보고서(금요일, 없으면 목요일·수요일·월요일 날짜, 뒤에 A 붙은 판) → (날짜, PER) 또는 None"""
     from pypdf import PdfReader
-    for d in (fri, fri - pd.Timedelta(days=1), fri + pd.Timedelta(days=3)):
+    for d in (fri, fri - pd.Timedelta(days=1), fri - pd.Timedelta(days=2), fri + pd.Timedelta(days=3)):   # 추수감사절 주는 수요일 판
         for suf in ("", "A"):
             c = _fs_get(FS_URL.format(f"{d:%m%d%y}{suf}"))
             if c and c[:4] == b"%PDF":
