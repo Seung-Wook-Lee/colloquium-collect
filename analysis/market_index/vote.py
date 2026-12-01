@@ -4,7 +4,7 @@
 19:27 "과반수가 아니라 %로", 19:44·19:54 기준 확정.
   MI01 공포와 탐욕 ≤ 10 (11/30 의장 15→10)
   MI02 CTA 근사값 ≤ −3.5σ (11/30 의장 −3.3→−3.5)
-  MI03 VIX ≥ 30, 켜진 날부터 5거래일 유지
+  MI03 VIX ≥ 25면 켜지고, VIX가 평균(10년 평균) 아래로 내려올 때까지 계속 켜짐
   MI04 하이일드 스프레드 ≥ 3%
   MI05 10년 금리 − 연준 기준금리(IOER, 2021-07-29부터 IORB) ≥ +0.52%p
   MI06 MOVE ≥ 105(20:24), 켜진 날부터 5거래일 유지
@@ -40,7 +40,7 @@ OVX_ON = 50             # MI07 원유 변동성 지수 기준(의장 11/28 0:17 
 RULES = [  # (번호, 이름, 기준 글)
     ("MI01", "공포와 탐욕 지수", "10 이하"),
     ("MI02", "CTA 근사값", "−3.5σ 이하"),
-    ("MI03", "VIX", "30 이상, 5거래일 유지"),
+    ("MI03", "VIX", "25 이상이면 켜지고, 10년 평균 아래로 내려올 때까지 유지"),
     ("MI04", "하이일드 스프레드", "3% 이상"),
     ("MI05", "10년 금리 − 연준 기준금리", "+0.52%p 이상"),
     ("MI06", "MOVE", "105 이상, 5거래일 유지"),
@@ -58,7 +58,6 @@ RULES = [  # (번호, 이름, 기준 글)
     ("MI18", "미국 주식 ETF 자금 흐름 (SPYM + SPDR 섹터 11개, 4주 합)", "순유출 (0 미만)"),
     ("MI19", "섹터 자금 방어 쏠림 (4주 합)", "방어(필수소비재·유틸리티·헬스케어) 유입 + 이면서 기술·임의소비재·통신 유출 −"),
     ("MI20", "자산운용사 S&P 500 선물 순매수 (CFTC, 총포지션 대비 %)", "10년 백분위 10 이하 (포지션 극단 하위 10%, 업계 관행 90/10)"),
-    ("MI21", "개인투자자 강세 − 약세 (AAII 조사)", "10년 평균 − 2 표준편차 이하 (LPL Research 극단 비관 기준)"),
     ("MI22", "S&P 500 향후 12개월 PER (팩트셋 주간 보고서, 11/30 의장)", "15배 이하 (골드만 그래프의 과거 저점 14~15배)"),
     ("MI23", "RSP ÷ S&P 500(SPYM) 비율", "일반 기준값 없음 — 값만 (의장 11/30 '일단 코딩')"),
     # 11/30 16:39 의장 "1번은 바로 MI에" — check_sector_ratio.py 시험 1위(10년 바닥 구간 8/33, 켜진 날 62%가 구간 안)
@@ -72,7 +71,8 @@ RULES = [  # (번호, 이름, 기준 글)
 # 의장이 기준값을 정하기 전에는 값만 보여 주고 켜진 수·자료 수에 넣지 않는다(None)
 MI17_ON = -1.0    # 2년 금리 − 기준금리 %p 이하 (Seeking Alpha, J. Tillberg "Watch The 2-Year Treasury Yield For Fed Cut Insights")
 MI20_ON = 10      # CFTC 자산운용사 순매수 10년 백분위 이하 (포지션 지표 90/10 백분위 관행)
-MI21_SD = 2       # AAII 강세 − 약세가 10년 이동 평균 − 2 표준편차 이하 (LPL Research)
+VIX_ON = 25       # MI03: 25 이상이면 켜짐
+VIX_AVG = 2520    # MI03: 평균 = 10년(2,520거래일) 평균, 이 아래로 내려오면 꺼짐
 MI23_ON = None    # RSP ÷ SPYM: 일반 기준값을 못 찾음 → 값만
 MI22_ON = 15      # 향후 12개월 PER 이하
 MI24_W = 126      # SPYG ÷ BIL 신저가 기간(거래일). 26주 = 바닥 구간 14/33·켜진 날 45% 구간 안, 52주 = 8/33·62%
@@ -108,6 +108,18 @@ KR_COLS = lambda P: [c for c in P.columns if c.endswith((".KS", ".KQ"))]
 def hold(s, n):
     """켜진 날부터 n거래일 유지 (켜진 날 포함)"""
     return s.astype(int).rolling(n, min_periods=1).max() > 0
+
+
+def latch(x, on, avg):
+    """x ≥ on 이면 켜지고, x가 avg(평균) 아래로 내려올 때까지 계속 켜짐"""
+    out, lit = [], False
+    for a, b in zip(x.values, avg.reindex(x.index).values):
+        if a >= on:
+            lit = True
+        elif lit and b == b and a < b:
+            lit = False
+        out.append(lit)
+    return pd.Series(out, index=x.index)
 
 
 def rate_gap(m):
@@ -153,7 +165,7 @@ def values(m, P=None, Vol=None, E=None):
     """기준에 쓰는 값(그날 숫자)"""
     spx = m["SPX"].dropna()
     v = {"MI01": m["공포탐욕"].dropna(), "MI02": C.cta(m[["SPX", "NDX", "RUT"]])["CTA σ"],
-         "MI03": m["VIX"].dropna(), "MI04": m["BAMLH0A0HYM2"].dropna(), "MI05": rate_gap(m),
+         "MI03": m["VIX"].dropna(), "MI03 평균": m["VIX"].dropna().rolling(VIX_AVG, min_periods=250).mean(), "MI04": m["BAMLH0A0HYM2"].dropna(), "MI05": rate_gap(m),
          "MI06": m["MOVE"].dropna(), "MI07": m["OVX"].dropna() if "OVX" in m else pd.Series(dtype=float),
          "MI08": (spx / spx.rolling(252, min_periods=1).max() - 1) * 100,
          "MI08 나스닥100": (lambda n: (n / n.rolling(252, min_periods=1).max() - 1) * 100)(m["NDX"].dropna()),
@@ -204,10 +216,6 @@ def values(m, P=None, Vol=None, E=None):
         net = ((L - S_) / (L + S_) * 100).dropna()
         v["MI20"] = weekly_daily(net)
         v["MI20 백분위"] = weekly_daily(net.rolling(520, min_periods=104).rank(pct=True) * 100)   # 10년(520주)
-    if {"AAII_BULL", "AAII_BEAR"} <= set(m.columns):
-        sp = (m["AAII_BULL"] - m["AAII_BEAR"]).dropna()
-        v["MI21"] = weekly_daily(sp)
-        v["MI21 문턱"] = weekly_daily(sp.rolling(520, min_periods=104).mean() - MI21_SD * sp.rolling(520, min_periods=104).std())
     if "SP_FWD_PE" in m and m["SP_FWD_PE"].notna().any():   # 11/30 의장: 팩트셋 주간 보고서 S&P500 향후 12개월 PER(금요일) → 다음 보고서까지 그대로
         pe = m["SP_FWD_PE"].dropna()
         v["MI22"] = pe.reindex(pe.index.union(spx.index)).ffill(limit=10).reindex(spx.index).dropna()
@@ -231,7 +239,7 @@ def signals(m, P=None, Vol=None, E=None):
     f = lambda b: b.astype(float)
     ndx = v["MI08 나스닥100"]
     us08 = pd.concat([v["MI08"] <= -10, ndx <= -15], axis=1).ffill(limit=3).fillna(False).any(axis=1)
-    S = {"MI01": f(v["MI01"] <= 10), "MI02": f(v["MI02"] <= -3.5), "MI03": f(hold(v["MI03"] >= 30, 5)),
+    S = {"MI01": f(v["MI01"] <= 10), "MI02": f(v["MI02"] <= -3.5), "MI03": f(latch(v["MI03"], VIX_ON, v["MI03 평균"])),
          "MI04": f(v["MI04"] >= 3), "MI05": f(v["MI05"] >= 0.52), "MI06": f(hold(v["MI06"] >= 105, 5)),
          "MI07": f(v["MI07"] >= OVX_ON), "MI08": f(us08), "MI10": f(v["MI10"] >= 1), "MI11": f(v["MI11"] >= 1)}
     if "MI12" in v:
@@ -253,8 +261,6 @@ def signals(m, P=None, Vol=None, E=None):
         S["MI19"] = f((v["MI19 방어"] > 0) & (v["MI19 성장"] < 0))
     if "MI20" in v:
         S["MI20"] = f(v["MI20 백분위"] <= MI20_ON) if MI20_ON is not None else nan(v["MI20"])
-    if "MI21" in v:
-        S["MI21"] = f(v["MI21"] <= v["MI21 문턱"].reindex(v["MI21"].index))
     if "MI22" in v:
         S["MI22"] = f(v["MI22"] <= MI22_ON)
     if "MI23" in v:
@@ -280,7 +286,7 @@ def table(m, P=None, Vol=None, E=None):
     """미국: 날마다 MI 켜짐(1)·꺼짐(0), 켜진 수, 켜진 비율(%). 날짜 = S&P500 거래일."""
     S = signals(m, P, Vol, E)
     cols = ["MI01", "MI02", "MI03", "MI04", "MI05", "MI06", "MI07", "MI08", "MI10", "MI11"]
-    cols += [c for c in ("MI14", "MI15", "MI16", "MI17", "MI18", "MI19", "MI20", "MI21", "MI22", "MI23", "MI24", "MI25", "MI26", "MI27", "MI28") if c in S]
+    cols += [c for c in ("MI14", "MI15", "MI16", "MI17", "MI18", "MI19", "MI20", "MI22", "MI23", "MI24", "MI25", "MI26", "MI27", "MI28") if c in S]
     return _table(S, m["SPX"].dropna().index, cols)
 
 
