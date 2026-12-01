@@ -771,9 +771,9 @@ def _map():
     # 2. 밸류
     try:
         r = RT["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
-        card(2, "밸류센터", "미스 밸류 · 기업 보고", f"{nm.get(r.index[-1], r.index[-1])} {sg(r.iloc[-1])}",
-             "상대 강도 1위 (나스닥100 대비 3달, %포인트)",
-             [("강함", names(r.tail(3).iloc[::-1])), ("약함", names(r.head(3)))])
+        card(2, "밸류센터", "미스 밸류 · 기업 보고", f"{nm.get(r.index[0], r.index[0])} {sg(r.iloc[0])}",
+             "상대 강도 가장 약함 (나스닥100 대비 3달, %포인트)",
+             [("약함", names(r.head(3))), ("강함", names(r.tail(3).iloc[::-1]))])
     except Exception:
         card(2, "밸류센터", "미스 밸류 · 기업 보고", "—", "자료 없음", [])
     # 3. 차트
