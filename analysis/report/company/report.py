@@ -3,7 +3,7 @@
 - 쪽 순서·기간: format.yml (이 파일은 그 순서대로 칸을 그리기만 함). 역사는 맨 끝(의장 12/1 18:55).
 - 숫자·그래프: 드라이브 자료(가격10년_*)로 계산. 센터 값은 각 센터 코드 그대로.
 - 글: sources.py가 야후·회사 홈페이지·SEC 10-K·위키백과·기사에서 원문 그대로 받음(기사·목표 주가는 최근 2달).
-- notes/{티커}.md가 있으면 '사람 조사 글' 칸에 넣음(줄마다 출처).
+- notes/{티커}.md에 같은 이름의 칸(## 칸 이름)이 있으면 그 한국어 글을 먼저 씀(줄마다 출처). 없으면 자동 원문.
 - AI 해석 없음. 매수·매도 권고 같은 덧말 없음.
 
 실행: DRIVE_URL=… DRIVE_TOKEN=… python analysis/report/company/report.py 스노우플레이크 --out out
@@ -178,8 +178,36 @@ def load(q):
     D["home"] = opt(lambda: SRC.homepage(D["prof"].get("website"))) or ([], None)
     D["tenk"] = opt(lambda: SRC.tenk(t)) if not kr and not D["etf"] else None
     D["wiki"] = opt(lambda: SRC.wiki(name_en, row["정식 종목명"] if kr else None))
+    D["cust"] = opt(lambda: SRC.customers(t)) if not kr and not D["etf"] else None
+    D["earn"] = opt(lambda: SRC.earnings(t)) if not kr and not D["etf"] else None
     D["notes"] = notes(t)
     return D
+
+
+def note(doc, D, *keys):
+    """notes 파일의 칸을 그대로 씀. '|'로 시작하는 줄은 표(첫 줄이 머리글), '출처:'는 회색. 썼으면 True"""
+    N = D["notes"]
+    k = next((k for k in keys if N.get(k)), None)
+    if k is None:
+        return False
+    rows = []
+
+    def flush():
+        if rows:
+            cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
+            n = max(len(c) for c in cells)
+            cells = [c + [""] * (n - len(c)) for c in cells]
+            w = [max(len(c[i]) for c in cells) + 3 for i in range(n)]
+            doc.table(cells[0], cells[1:], [7.27 * x / sum(w) for x in w])
+            rows.clear()
+    for line in N[k]:
+        if line.startswith("|"):
+            rows.append(line)
+            continue
+        flush()
+        doc.para(line, color=a4.GREY if line.startswith("출처:") else a4.INK)
+    flush()
+    return True
 
 
 # ---------- 칸 ----------
@@ -213,6 +241,8 @@ def s_about(doc, D):
     if p.get("sector") or p.get("industry") or p.get("category"):
         doc.para(" · ".join(x for x in (p.get("sector"), p.get("industry"), p.get("category"), p.get("fundFamily")) if x)
                  + (f" · 홈페이지 {p['website']}" if p.get("website") else ""), color=a4.GREY)
+    if note(doc, D, "어떤 회사인가", "어떤 ETF인가"):
+        return
     if w and w["언어"] == "ko" and w["소개"]:
         for s in w["소개"].split("\n")[:4]:
             doc.para(s)
@@ -341,7 +371,9 @@ def s_flow(doc, D):
 
 
 def s_targets(doc, D):
-    doc.section(f"최근 2달 목표 주가 (야후 증권사 의견 기록 + 기사 제목, {DAYS['기사_일']}일)")
+    doc.section(f"최근 2달 목표 주가 (증권사 보고서·기사, {DAYS['기사_일']}일)")
+    if note(doc, D, "월가 보고서"):
+        doc.para("아래는 기사 제목에서 코드로 뽑은 목표 주가입니다(야후 증권사 의견 기록 + 기사 제목).", color=a4.GREY)
     rows = []
     u = D["tgt"]
     for _, r in (u if u is not None else pd.DataFrame()).iterrows():
@@ -373,7 +405,7 @@ def s_targets(doc, D):
 
 
 def s_news(doc, D):
-    doc.section(f"최근 2달 기사 (야후·구글 뉴스, {DAYS['기사_일']}일, 새것부터, 날짜 · 언론사 · 제목)")
+    doc.section(f"최근 2달 기사 (야후·구글 뉴스, {DAYS['기사_일']}일, 새것부터, 날짜 · 언론사 · 원문 제목)")
     n = D["news"]
     if n is None or n.empty:
         doc.para("최근 2달 기사가 없습니다.")
@@ -383,23 +415,51 @@ def s_news(doc, D):
     return True
 
 
-def s_notes(doc, D):
-    N = D["notes"]
-    if not N:
-        return False
-    doc.section("사람 조사 글 (notes 파일, 줄마다 출처)")
-    for k in ("최근 실적 (회사 발표)", "앞으로 볼 것"):
-        if k not in N:
-            continue
-        doc.para(k, color=a4.GREY)
-        for s in N[k]:
-            if not s.startswith("|"):
-                doc.para(s, color=a4.GREY if s.startswith("출처:") else a4.INK)
+def s_customers(doc, D):
+    doc.section("주요 고객")
+    if note(doc, D, "주요 고객"):
+        return True
+    c = D["cust"]
+    if not c or not c[0]:
+        doc.para("10-K에서 고객 숫자가 든 문장을 찾지 못했습니다.")
+        return True
+    for x in c[0]:
+        doc.para("· " + x)
+    doc.para(f"출처: SEC 10-K 원문 {c[1] or ''}", color=a4.GREY)
     return True
 
 
+def s_call(doc, D):
+    e = D["earn"]
+    doc.section("최근 실적 발표 요점" + (f" ({e['날짜']} 발표)" if e else ""))
+    if note(doc, D, "최근 실적 발표 요점"):
+        return True
+    if not e:
+        doc.para("SEC에서 최근 실적 발표(8-K item 2.02)를 찾지 못했습니다.")
+        return True
+    doc.para(e["제목"])
+    if e["부제"]:
+        doc.para(e["부제"])
+    for x in e["요점"]:
+        doc.para("· " + x)
+    for x in e["말"]:
+        doc.para(x[:600])
+    doc.para(f"출처: SEC 8-K 실적 발표 첨부(EX-99.1) 원문 {e['주소'] or ''}", color=a4.GREY)
+    return True
+
+
+def s_ahead(doc, D):
+    if not D["notes"].get("앞으로 볼 것"):
+        return False
+    doc.section("앞으로 볼 것")
+    return note(doc, D, "앞으로 볼 것")
+
+
 def s_history(doc, D):
-    doc.section("회사 역사 (회사 홈페이지 → SEC 10-K → 위키백과 순, 원문)")
+    doc.section("회사 역사")
+    if note(doc, D, "회사 역사"):
+        return True
+    doc.para("회사 홈페이지 → SEC 10-K → 위키백과 순, 원문", color=a4.GREY)
     hl, hurl = D["home"]
     got = False
     if hl:
@@ -473,11 +533,12 @@ def s_etf_div(doc, D):
 
 
 SECTIONS = {
-    "한눈에 보기": ("한눈에 보기 (드라이브 자료·야후, 코드 계산)", s_glance), "어떤 회사인가": ("어떤 회사인가 (원문)", s_about),
-    "어떤 ETF인가": ("어떤 ETF인가 (원문)", s_about), "최근 1년 주가": (None, s_price),
+    "한눈에 보기": ("한눈에 보기 (드라이브 자료·야후, 코드 계산)", s_glance), "어떤 회사인가": ("어떤 회사인가", s_about),
+    "어떤 ETF인가": ("어떤 ETF인가", s_about), "주요 고객": (None, s_customers), "최근 실적 발표 요점": (None, s_call),
+    "앞으로 볼 것": (None, s_ahead), "최근 1년 주가": (None, s_price),
     "최근 5년 매출과 영업이익률": (None, s_fin), "영업이익률 변화": (None, s_opm), "최근 분기표": (None, s_qtable),
     "밸류센터 값": (None, s_value), "차트센터 값": (None, s_chart), "수급분석센터 값": (None, s_flow),
-    "최근 2달 목표 주가": (None, s_targets), "최근 2달 기사": (None, s_news), "사람 조사 글": (None, s_notes),
+    "최근 2달 목표 주가": (None, s_targets), "최근 2달 기사": (None, s_news), 
     "회사 역사": (None, s_history), "비교 지수 대비 수익률": (None, s_etf_rel), "좌수 변화(자금 흐름)": (None, s_etf_flow),
     "배당": (None, s_etf_div),
 }
@@ -493,7 +554,7 @@ def make(q, out):
     title = f"{row['정식 종목명']} ({t}) {kind} 보고서"
     sub = f"종가 {c.index[-1]:%Y-%m-%d} 기준 · 만든 날 {pd.Timestamp.now(tz='Asia/Seoul'):%Y-%m-%d %H:%M} · {row.get('층 이름', '')}"
     foot = ("형식: analysis/report/company/format.yml. 숫자·그래프: report.py가 드라이브 자료로 계산. "
-            "글: sources.py가 야후·홈페이지·SEC·위키백과·기사에서 원문 그대로 받음. AI 해석 없음.")
+            "글: notes/{티커}.md(사람 조사, 줄마다 출처)가 있으면 그것, 없으면 sources.py가 야후·SEC·위키백과·기사에서 받은 원문. AI 해석 없음.")
     doc = Doc(path, title, sub, foot)
     no = 0
     for pi, page in enumerate(FMT[kind]):
