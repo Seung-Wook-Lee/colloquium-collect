@@ -37,6 +37,7 @@ on:
           - check_reports2
           - check_trash_samples
           - check_trash_old
+          - check_trash_samples2
           - check_naver_frgn
           - check_naver_frgn
 
