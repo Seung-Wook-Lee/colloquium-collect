@@ -1,14 +1,18 @@
-# 기업 보고서 (analysis/report/company.py) — 의장 12/1 18:55 "최근 1년간 주가 그래프, 최근 5년간 매출 및 OPM, OPM 증가율 그래프, 역사는 제일 마지막"
+# 기업·ETF 보고서 (analysis/report/company/, 형식 = format.yml) — 의장 12/1 18:55 "최근 1년간 주가 그래프, 최근 5년간 매출 및 OPM, OPM 증가율 그래프, 역사는 제일 마지막"
 # 결과 PDF는 드라이브 '콜로키움 수집데이터/2_report'에 저장
-name: 기업 보고서
+name: 기업·ETF 보고서
 
 on:
   workflow_dispatch:
     inputs:
       ticker:
-        description: "티커 (analysis/report/company_text/{티커}.md 가 있어야 함)"
+        description: "기업·ETF 이름이나 티커 (유니버스 안)"
         required: true
         default: SNOW
+      only_sources:
+        description: "true면 글 자료 받기만 시험(보고서 안 만듦)"
+        required: true
+        default: "false"
 
 jobs:
   report:
@@ -26,11 +30,12 @@ jobs:
             curl -sSfL -o fonts/Pretendard-$f.otf "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-$f.otf" || true
           done
           sudo apt-get install -y -q fonts-noto-cjk > /dev/null || true
-      - run: pip install pandas requests numpy matplotlib
+      - run: pip install pandas requests numpy matplotlib pyyaml yfinance edgartools beautifulsoup4
       - name: 보고서
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
         run: |
-          python analysis/report/company.py "${{ inputs.ticker }}" --out out
+          if [ "${{ inputs.only_sources }}" = "true" ]; then python analysis/report/company/sources.py "${{ inputs.ticker }}"; exit 0; fi
+          python analysis/report/company/report.py "${{ inputs.ticker }}" --out out
           python analysis/report/save.py out/*.pdf
