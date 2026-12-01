@@ -1,0 +1,41 @@
+# 급등 신호 검증 (대표 12/2 "블룸에너지·팔란티어 급등을 찾아낼 수 있었던 모든 방법", "내가 다른 급등 종목을 던질 건데 그게 맞아야 함")
+# 종목:기준일 을 쉼표로 넣으면(기준일 auto = 최근 30거래일 종가 최저일) 표준 기법 전부를 돌려 PDF를 드라이브 2_report 에 저장.
+name: 급등 신호 검증
+
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: "종목:기준일 (예 BE:2026-11-25,PLTR:auto)"
+        required: true
+        default: "BE:2026-11-25,PLTR:auto,MU:auto,MRVL:auto"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 글꼴
+        run: |
+          mkdir -p fonts
+          for f in Regular SemiBold; do
+            curl -sSfL -o fonts/Pretendard-$f.otf "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-$f.otf" || true
+          done
+      - run: pip install pandas requests numpy matplotlib scipy statsmodels pypdf TA-Lib
+      - name: 검증
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          CASES: ${{ inputs.cases }}
+        run: |
+          python analysis/verify/surge_signals.py --cases "$CASES" --out out | tee out.txt
+          { echo "## 급등 신호: ${CASES}"; echo '```'; head -c 60000 out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          python analysis/report/save.py out/*.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 결과
+          path: out/
