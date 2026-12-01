@@ -6,6 +6,8 @@
 - news: yfinance 기사 + 구글 뉴스(언론사 기사), 최근 days일                 → 야후·언론사
 - history: ① 회사 홈페이지의 About·History·연혁 쪽 ② 미국 = SEC 10-K '사업' 칸(edgartools)
            ③ 위키백과(한국어 문서 먼저). 앞에서 찾으면 뒤도 함께 붙임(출처 표시).
+- customers: SEC 10-K에서 고객 숫자가 든 문장(고객 수·대형 고객·매출 비중)                → SEC
+- earnings: 가장 최근 실적 발표(8-K item 2.02 첨부 EX-99.1)의 요점 줄·경영진 말              → SEC
 """
 import re
 import time
@@ -233,6 +235,44 @@ def tenk(t):
     return paras[:4], list(dict.fromkeys(hist))[:10], getattr(f, "filing_url", None) or getattr(f, "url", None)
 
 
+# ---------- 주요 고객·최근 실적 발표 (SEC, edgartools) ----------
+def customers(t):
+    """10-K '사업'·'경영진 분석'에서 고객 숫자가 든 문장(원문) → (문장들, 10-K 주소)"""
+    try:
+        from edgar import Company, set_identity
+        set_identity("colloquium-research research-bot")
+        f = Company(t).get_filings(form="10-K").latest()
+        d = f.obj()
+        txt = " ".join(" ".join(str(d[k] or "") for k in ("Item 1", "Item 7")).split())
+    except Exception as e:  # noqa: BLE001
+        print(f"[10-K 고객 실패] {e}")
+        return [], None
+    sents = re.split(r"(?<=[.])\s+(?=[A-Z])", txt)
+    who = re.compile(r"\b(customers?|clients?)\b", re.I)
+    num = re.compile(r"\d")
+    key = re.compile(r"(customers|Forbes|Global 2000|Fortune|10% of|largest customer|accounted for|retention|greater than \$)", re.I)
+    out = [x for x in sents if who.search(x) and num.search(x) and key.search(x) and len(x) < 500]
+    return list(dict.fromkeys(out))[:10], getattr(f, "filing_url", None) or getattr(f, "url", None)
+
+
+def earnings(t):
+    """가장 최근 실적 발표(8-K item 2.02의 EX-99.1) → dict(날짜, 주소, 제목, 요점 줄들, 경영진 말)"""
+    try:
+        from edgar import Company, set_identity
+        set_identity("colloquium-research research-bot")
+        f = next(x for x in Company(t).get_filings(form="8-K").head(20) if "2.02" in str(getattr(x, "items", "")))
+        ex = next(a for a in f.attachments if str(a.document_type).upper().startswith("EX-99"))
+        txt = ex.text() or ""
+    except Exception as e:  # noqa: BLE001
+        print(f"[실적 발표 실패] {e}")
+        return None
+    lines = [" ".join(x.split()) for x in txt.splitlines() if x.strip()]
+    bul = [x.lstrip("•·-* ").strip() for x in lines if x[:1] in "•·" and re.search(r"\d", x)]
+    quotes = [x for x in lines if ("“" in x or '"' in x) and re.search(r"said|says", x) and len(x) < 900]
+    return {"날짜": str(f.filing_date), "주소": getattr(ex, "url", None), "제목": lines[0] if lines else "",
+            "부제": lines[1] if len(lines) > 1 else "", "요점": bul[:14], "말": quotes[:3]}
+
+
 # ---------- 위키백과 ----------
 def _wiki_get(lang, params):
     r = get(f"https://{lang}.wikipedia.org/w/api.php", dict(params, format="json"), headers=WIKI_UA)
@@ -292,5 +332,9 @@ if __name__ == "__main__":
     print("홈페이지", url, len(h)), print("\n".join(h[:6]))
     a, b, u = tenk(t)
     print("10-K", u, len(a), len(b)), print("\n".join(b[:5]))
+    c, cu = customers(t)
+    print("고객", cu), print("\n".join(c))
+    e = earnings(t)
+    print(e and (e["날짜"], e["주소"], e["제목"])), print("\n".join((e or {}).get("요점", [])[:8]))
     w = wiki(p.get("longName"))
     print(w and (w["언어"], w["링크"], len(w["소개"]), len(w["역사"])))
