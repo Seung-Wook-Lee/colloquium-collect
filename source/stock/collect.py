@@ -95,8 +95,13 @@ class Kis:
     def get(self, path, tr_id, params):
         h = {"authorization": f"Bearer {self.token}", "appkey": self.key,
              "appsecret": self.secret, "tr_id": tr_id, "custtype": "P"}
-        for i in range(3):
-            r = requests.get(f"{KIS}{path}", headers=h, params=params, timeout=30)
+        for i in range(4):
+            try:
+                r = requests.get(f"{KIS}{path}", headers=h, params=params, timeout=30)
+            except requests.exceptions.RequestException as e:   # 12/1 한투가 연결을 끊어 수집 전체가 멈춤 → 쉬었다 다시
+                print(f"[한투] 연결 끊김, 다시 시도 {i + 1}/4 ({type(e).__name__})")
+                time.sleep(3 * (i + 1))
+                continue
             time.sleep(0.07)  # 초당 20건 제한
             if r.status_code == 200:
                 j = r.json()
