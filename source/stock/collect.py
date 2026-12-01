@@ -352,6 +352,34 @@ def foreign_flow(kis, sub, dry, day=None):
     print("[국내수급] 드라이브에 씀")
 
 
+HOLD = {"005930": "삼성전자", "000660": "SK하이닉스", "278470": "에이피알", "316140": "우리금융지주"}
+
+
+def foreign_hold(kis, dry, day=None):
+    """외국인 보유 비율(%) 매일 적기(12/2 대표): 한투 주식현재가 시세 FHKST01010100의 hts_frgn_ehrt(외국인 소진율 = 보유 비율).
+    과거치는 한투에서 받지 못해 오늘부터 쌓는다 → 드라이브 가격10년_외국인보유율.csv.gz(날짜·코드·이름·외국인보유율)."""
+    path = f"{DB_DIR}/가격10년_외국인보유율.csv.gz"
+    try:
+        old = pd.read_csv(io.BytesIO(drive_get(path)), compression="gzip", dtype={"코드": str, "날짜": str})
+    except Exception:  # noqa: BLE001  (첫 실행: 파일 없음)
+        old = pd.DataFrame(columns=["날짜", "코드", "이름", "외국인보유율"])
+    today = pd.Timestamp(day).strftime("%Y%m%d") if day else pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y%m%d")
+    rows = []
+    for code, nm in HOLD.items():
+        j = kis.get("/uapi/domestic-stock/v1/quotations/inquire-price", "FHKST01010100",
+                    {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code})
+        x = (j.get("output") or {}).get("hts_frgn_ehrt")
+        if x not in (None, ""):
+            rows.append({"날짜": today, "코드": code, "이름": nm, "외국인보유율": V.num(x)})
+    new = pd.DataFrame(rows)
+    print(f"[외국인보유율] {today} {len(new)}종목 " + " ".join(f"{r['이름']} {r['외국인보유율']}%" for _, r in new.iterrows()))
+    if dry or new.empty:
+        return
+    A = pd.concat([old, new]).drop_duplicates(["날짜", "코드"], keep="last").sort_values(["코드", "날짜"])
+    drive_put(path, gzip.compress(A.to_csv(index=False).encode("utf-8"), mtime=0), "application/x-gzip")
+    print("[외국인보유율] 드라이브에 씀")
+
+
 def last_day(market):
     df = pd.read_csv(io.BytesIO(drive_get(f"{DB_DIR}/가격10년_종가.csv.gz")), compression="gzip", index_col=0)
     df = df[[c for c in df.columns if not c.startswith("^") and is_kr(c) == (market == "kr")]]
@@ -396,6 +424,7 @@ def main():
             print(f"[증시자금] 못 받음 ({e})")
         try:
             foreign_flow(kis, sub, a.dry, day)
+            foreign_hold(kis, a.dry, day)
         except Exception as e:
             print(f"[국내수급] 못 받음 ({e})")
     val = values(a.market, kis, sub)
