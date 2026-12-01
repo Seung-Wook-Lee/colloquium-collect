@@ -1,0 +1,100 @@
+"""3. 차트센터 (미스 차트) A4 보고서. 회의 종목 목록(analysis/watchlist.py)만.
+규칙 1: 차트 기준 상태(강함·약함)가 전 거래일과 달라짐 (C06 5개월선을 먼저).
+규칙 2: RSI(14일)가 자기 10년 기록의 하위·상위 5% 안.
+규칙 3: 하루 등락률이 자기 1년 하루 등락률 표준편차의 2배를 넘음.
+"""
+import pandas as pd
+
+import a4
+import chart as CHART
+import rules as R
+from watchlist import KR, US
+
+NAME = dict(US + KR)
+TICK = [t for t, _ in US + KR]
+ORDER = ["C06", "C10", "C05", "C02", "C01", "C03", "C04", "C09"]   # 규칙 1 문장 순서 (의장 기준 먼저)
+RULE = {no: nm for no, nm, _, _ in CHART.RULES}
+STATE = {1: "강함", -1: "약함", 0: "보통"}
+TEMPLATE = {
+    "state": "{nm}: {rule} 상태가 바뀌었습니다 ({a} → {b}, 오늘 값 {v}).",
+    "rsi": "{nm}: RSI {v}, 지난 {per} 중 {side} {p}% 안입니다.",
+    "move": "{nm}: 하루 {d}% 움직였습니다. 지난 1년 하루 등락률 표준편차의 {k}배입니다.",
+    "none": "오늘 새로 달라진 것 없음 (세 규칙 모두 해당 없음).",
+    "count": "5개월선 위: 미국 {u}개 / {un}개, 한국 {k}개 / {kn}개 (전 거래일 미국 {u0}개, 한국 {k0}개).",
+}
+MAX_LINES = 5
+
+
+def above5(c):
+    """날마다 5개월선 위 여부(C06과 같은 계산: 이번 달은 그날 종가가 월말 자리)"""
+    c = c.dropna()
+    mo = c.resample("ME").last()
+    prev4 = mo.rolling(4).sum().shift(1)
+    p4 = prev4.reindex(c.index.to_period("M").to_timestamp("M"), method=None)
+    p4.index = c.index
+    return (c > (p4 + c) / 5).where(p4.notna())
+
+
+def make(D, when, path):
+    P, H, L, V, lay = D["P"], D["H"], D["L"], D["V"], D["layers"]
+    T = CHART.table(P, H, L, V, TICK, lay)
+    T0 = CHART.table(R.drop_last(P), R.drop_last(H), R.drop_last(L), R.drop_last(V), TICK, lay)
+    lines = []
+    for t in T.index:
+        nm = NAME.get(t, t)
+        for no in ORDER:
+            a, b = CHART.state(no, T0.at[t, no]) if t in T0.index else float("nan"), CHART.state(no, T.at[t, no])
+            if a == a and b == b and a != b:
+                lines.append((0, ORDER.index(no), TEMPLATE["state"].format(nm=nm, rule=RULE[no], a=STATE[a], b=STATE[b],
+                                                                          v=R.fmt(T.at[t, no], 1))))
+        c = P[t].dropna()
+        pct, _, _, yrs = R.pctile(CHART.rsi(c))
+        side, p = R.extreme(pct)
+        if side:
+            lines.append((1, 0, TEMPLATE["rsi"].format(nm=nm, v=R.fmt(T.at[t, "C01"], 1), per=R.period(yrs),
+                                                      side="낮은 쪽" if side == "low" else "높은 쪽", p=p)))
+        r = c.pct_change() * 100
+        k = R.big_move(r)
+        if k:
+            lines.append((2, 0, TEMPLATE["move"].format(nm=nm, d=R.fmt(r.iloc[-1], 1, True), k=R.fmt(k, 1))))
+    lines = [s for _, _, s in sorted(lines, key=lambda x: (x[0], x[1]))]
+
+    us, kr = [t for t, _ in US if t in T.index], [t for t, _ in KR if t in T.index]
+    cnt = lambda X, ts: int((X.reindex(ts)["C06"] > 0).sum())  # noqa: E731
+    head = TEMPLATE["count"].format(u=cnt(T, us), un=int(T.reindex(us)["C06"].notna().sum()), k=cnt(T, kr),
+                                    kn=int(T.reindex(kr)["C06"].notna().sum()), u0=cnt(T0, us), k0=cnt(T0, kr))
+    du = max(P[t].last_valid_index() for t in us)
+    dk = max(P[t].last_valid_index() for t in kr)
+    pg = a4.Page(3, "3. 차트센터 (미스 차트)",
+                 f"{when} 보고서 · 자료 날짜 미국 {du:%Y-%m-%d} · 한국 {dk:%Y-%m-%d} · 회의 종목 {len(T)}개")
+    pg.section("① 오늘 달라진 것")
+    pg.para(head, weight="bold")
+    for s in (lines or [TEMPLATE["none"]])[:MAX_LINES]:
+        pg.para("· " + s)
+    if len(lines) > MAX_LINES:
+        pg.para(f"· 이 밖에 {len(lines) - MAX_LINES}건은 아래 표에 있습니다.", color=a4.GREY)
+
+    pg.section("② 회의 종목 차트 기준")
+    rows, sty = [], []
+    for t in us + kr:
+        x = T.loc[t]
+        c = P[t].dropna()
+        d1 = (c.iloc[-1] / c.iloc[-2] - 1) * 100 if len(c) > 1 else None
+        st = lambda no: STATE.get(CHART.state(no, x[no]), "–")  # noqa: E731
+        rows.append([NAME.get(t, t), R.fmt(x["종가"], 0 if t.endswith(".KS") else 2), R.fmt(d1, 1, True),
+                     R.fmt(x["C01"], 0), st("C02"), R.fmt(x["C05"], 1, True), R.fmt(x["C06"], 1, True),
+                     R.fmt(x["C07"], 1), R.fmt(x["C08"], 0, True), R.fmt(x["C10"], 1, True),
+                     f"{R.fmt(x.get('C12'), 0)}/{R.fmt(x.get('C12 수'), 0)}"])
+        sty.append([None, None, R.updown(d1), None, None, None, R.updown(x["C06"]), None, None, R.updown(x["C10"]), None])
+    pg.table(["종목", "종가", "하루 %", "RSI", "MACD", "50−200일", "5개월선 %", "52주 고가 %", "12개월 %", "109주선 %", "업종 순위"],
+             rows, [1.05, 0.75, 0.55, 0.4, 0.5, 0.65, 0.7, 0.75, 0.65, 0.7, 0.6], styles=sty, gap=0.178)
+
+    pg.section(f"③ 5개월선 위 종목 수, 최근 1년 (빨강 = 미국 {len(us)}개 중, 검정 = 한국 {len(kr)}개 중)")
+    ax = pg.axes(1.0)
+    start = max(du, dk) - pd.Timedelta(days=365)
+    for ts, col, lab in ((us, "#dc2626", "미국"), (kr, "#111827", "한국")):
+        n = pd.concat({t: above5(P[t]) for t in ts}, axis=1)[start:].dropna(how="all")
+        ax.step(n.index, n.sum(axis=1), where="post", color=col, lw=1.3)
+    pg.foot("계산: analysis/report/chart_report.py (깃허브), 기준은 analysis/chart/chart.py. 고르는 규칙 세 가지와 문장 틀은 코드에 고정, "
+            "AI 해석 없음. 하루 %·5개월선·109주선: 오름 빨강, 내림 파랑. 업종 순위 = 같은 층 안 3달 수익률 순위 / 층 종목 수.")
+    return pg.save(path)
