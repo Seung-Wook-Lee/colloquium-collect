@@ -805,7 +805,11 @@ def _map():
             H["날짜"] = pd.to_datetime(H["날짜"].astype(str))
             H = H[H["외국인보유율"] > 0].sort_values("날짜")   # 장 전 0 줄 빼기
             rows.append((f"외국인 보유 비율 ({H['날짜'].max():%m/%d})", ""))
-            for c, g in H.groupby("코드", sort=False):
+            H["코드"] = H["코드"].astype(str).str.zfill(6)
+            for c in ["005930", "000660", "278470"]:   # 12/2 대표: 삼성전자 · SK하이닉스 · 에이피알 순서, 3개만
+                g = H[H["코드"] == c]
+                if g.empty:
+                    continue
                 s_ = g.set_index("날짜")["외국인보유율"]
                 v, t = s_.iloc[-1], s_.index[-1]
                 def ago(off):
