@@ -51,7 +51,7 @@ def specs(v, S):
     for no, name, w, th in (("참고1", "RSP ÷ SPYM: 52주 최저 대비 % (기준 없음, 참고)", 252, 0),
                             ("MI15", "나스닥100 ÷ RSP: 52주 최저 대비", 252, 0.5),
                             ("MI17", "SPYG ÷ BIL: 26주 최저 대비", V.MI24_W, 0),
-                            ("MI18", "IWF ÷ IWD: 52주 최저 대비", 252, 1)):
+                            ("MI18", "IWF ÷ IWD: 52주 최저 대비", 252, 2.2)):
         if no in v:
             x = v[no]
             add(no, name, (x / ext(x, w, False) - 1) * 100, th, "<=", "%")
