@@ -54,6 +54,14 @@ def one(url, raw=None):
     it["금액"] = pd.to_numeric(it["VALUE"], errors="coerce")
     it["분기말"] = pd.to_datetime(it["PERIODOFREPORT"], format="%d-%b-%Y").dt.strftime("%Y-%m-%d")
     it["CUSIP"] = it["CUSIP"].str.upper().str.strip()
+    # 단위 착오 행 빼기(12/1): 금액 ÷ 주식 수 = 신고에 담긴 주가. 같은 분기·종목 중앙값과 견줘
+    # 1배 근처(금액을 달러로 씀) 또는 1/1000 근처(옛 규칙대로 천 달러로 씀)는 정상.
+    # 그보다 훨씬 작으면(1/5000 미만) 주식 칸에 금액을 넣은 것(예: 2026-06-30 한 연기금이 애플 64억 주로 신고), 5배 넘게 크면 주식 칸 오류.
+    px = it["금액"] / it["주"]
+    r = px / px.groupby([it["PERIODOFREPORT"], it["CUSIP"]]).transform("median")
+    bad = (r < 0.0002) | (r > 5)
+    print(f"[13F] 단위 착오로 뺀 줄 {int(bad.sum())}개 / {len(it)}개")
+    it = it[~bad]
     it["NAMEOFISSUER"] = it["NAMEOFISSUER"].fillna("")
     nm = it.groupby(["CUSIP", "NAMEOFISSUER"]).size().reset_index(name="n").sort_values("n").drop_duplicates("CUSIP", keep="last")
     g = it.groupby(["분기말", "CUSIP"])
