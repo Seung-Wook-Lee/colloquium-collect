@@ -25,13 +25,16 @@ jobs:
         with:
           python-version: "3.11"
       - name: 글꼴 (프리텐다드, 의장 12/1 "글자체가 마음에 안 든다")
+        # 12/2: 이 단계가 10분 넘게 멈춘 일이 있어 받기마다 시간 한도를 둠(못 받아도 다음 글꼴로 넘어감)
+        timeout-minutes: 4
+        continue-on-error: true
         run: |
           mkdir -p fonts
           for f in Regular SemiBold; do
-            curl -sSfL -o fonts/Pretendard-$f.otf "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-$f.otf" || true
+            curl -sSfL --max-time 60 --retry 2 -o fonts/Pretendard-$f.otf "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-$f.otf" || true
           done
           ls -la fonts
-          sudo apt-get install -y -q fonts-noto-cjk > /dev/null || true
+          if [ ! -s fonts/Pretendard-Regular.otf ]; then timeout 150 sudo apt-get install -y -q fonts-noto-cjk > /dev/null || true; fi
       - run: pip install pandas requests numpy matplotlib
       - name: 보고서
         env:
