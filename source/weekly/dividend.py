@@ -15,7 +15,10 @@ import time
 import pandas as pd
 import requests
 
-from collect import DB_DIR, drive_get, drive_put
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stock"))
+from collect import DB_DIR, drive_get, drive_put  # noqa: E402
 
 PATH = f"{DB_DIR}/가격10년_배당.csv.gz"
 

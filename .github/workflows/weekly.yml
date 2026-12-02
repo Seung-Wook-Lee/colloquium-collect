@@ -1,0 +1,41 @@
+# 주 1번 자료 (source/weekly) — 매일 판정(gate.yml)이 T일 때 실행. 손으로도 실행.
+name: 주 1번 수집
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "cftc, factset, dividend"
+        required: true
+        default: cftc
+      dry:
+        description: "true면 드라이브에 쓰지 않음"
+        required: false
+        default: "false"
+      fill_pe:
+        description: "factset: true면 빈 주만 다시"
+        required: false
+        default: "false"
+
+concurrency:
+  group: ${{ inputs.job == 'dividend' && 'dividend' || 'market-db' }}
+  cancel-in-progress: false
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests pypdf
+      - name: 수집
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: |
+          D=""; [ "${{ inputs.dry }}" = "true" ] && D="--dry"
+          [ "${{ inputs.fill_pe }}" = "true" ] && D="$D --fill-pe"
+          cd source/weekly && python weekly.py --job "${{ inputs.job }}" $D

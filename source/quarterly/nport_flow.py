@@ -9,7 +9,7 @@
   QQQ·SPY·DIA처럼 단위형 투자신탁(UIT)은 N-PORT를 내지 않아 없다.
 - 이미 받은 분기 묶음은 다시 받지 않는다(파일의 '묶음' 칸).
 
-실행: python source/stock/nport_flow.py [--dry] [--only 2026q2,2026q3]
+실행: python source/quarterly/nport_flow.py [--dry] [--only 2026q2,2026q3]
 필요한 시크릿: DRIVE_URL, DRIVE_TOKEN
 """
 import argparse
@@ -23,7 +23,10 @@ import zipfile
 import pandas as pd
 import requests
 
-from collect import DB_DIR, drive_get, drive_put
+import os  # noqa: E402
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stock"))
+from collect import DB_DIR, drive_get, drive_put  # noqa: E402
 
 SEC_UA = {"User-Agent": "colloquium-collect data collector research@colloquium-collect.invalid"}
 PAGE = "https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets"
