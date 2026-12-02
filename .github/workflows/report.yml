@@ -40,7 +40,7 @@ jobs:
           done
           ls -la fonts
           if [ ! -s fonts/Pretendard-Regular.otf ]; then timeout 150 sudo apt-get install -y -q fonts-noto-cjk > /dev/null || true; fi
-      - run: pip install pandas requests numpy matplotlib
+      - run: pip install pandas requests numpy matplotlib cryptography
       - name: 보고서
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
@@ -52,12 +52,13 @@ jobs:
         with:
           name: 보고서
           path: out/
-      - name: 홈페이지 파일 (site/index.html = 비밀번호로 잠근 첫 화면, links.json = 오늘 보고서 링크)
+      - name: 홈페이지 파일 (site/index.html = 비밀번호로 잠근 화면, content.enc.json = 잠근 보고서 그림)
         id: site
         run: |
           mkdir -p _site
-          if [ -f site/index.html ] && [ -f out/links.json ]; then
-            cp site/index.html out/links.json _site/
+          if [ -f site/index.html ] && ls out/*_p1.png > /dev/null 2>&1; then
+            python analysis/report/site_pack.py out _site/content.enc.json
+            cp site/index.html _site/
             echo "ok=1" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-pages-artifact@v3
