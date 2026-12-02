@@ -39,7 +39,7 @@ import importlib  # noqa: E402
 for _m in (CTA, VOTE, S, CHART, VALUE, FLOW_KR, FLOW_US, QUANT):
     importlib.reload(_m)
 
-st.set_page_config(page_title="스튜디오 톰앤수 회의", layout="wide")
+st.set_page_config(page_title="Studio Tom & Soo Daily Meeting", layout="wide")
 st.markdown(S.CSS, unsafe_allow_html=True)
 
 DB = "콜로키움 수집데이터/1_data/가격10년_시장지표.csv.gz"
@@ -236,7 +236,7 @@ def item(no, name, s, unit="", digits=2, note="", **kw):
 
 
 # ---------------- 화면 ----------------
-st.title("스튜디오 톰앤수 회의")
+st.title("Studio Tom & Soo Daily Meeting")
 # 의장 11/30 15:12 "처음 열면 5개 센터가 보이고, 하나를 누르면 그 센터가 보이고, 닫고 다른 걸 누르면 다른 센터"
 SEL = st.session_state.get("center", 0)
 CENTERS = {1: "1. 마켓센터 (미스터 마켓)", 2: "2. 밸류센터 (미스 밸류)", 3: "3. 차트센터 (미스 차트)",
