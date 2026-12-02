@@ -11,6 +11,11 @@ on:
         required: true
         default: 아침
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 concurrency:
   group: report
   cancel-in-progress: false
@@ -47,3 +52,24 @@ jobs:
         with:
           name: 보고서
           path: out/
+      - name: 홈페이지 파일 (site/index.html = 비밀번호로 잠근 첫 화면, links.json = 오늘 보고서 링크)
+        id: site
+        run: |
+          mkdir -p _site
+          if [ -f site/index.html ] && [ -f out/links.json ]; then
+            cp site/index.html out/links.json _site/
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.site.outputs.ok == '1'
+        with:
+          path: _site
+
+  pages:
+    needs: report
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
+        continue-on-error: true
