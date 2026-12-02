@@ -38,12 +38,16 @@ def peg(per, g):
     return per / g
 
 
+SHARES = {}   # 코드 → (상장주식수, 현재가): 같은 한투 응답에서 같이 받음(따로 접속 없음)
+
+
 # ---------------- 한국 (한투) ----------------
 def kr_value(kis, code):
-    """→ (PER, EPS, EPS 증가율 %)"""
+    """→ (PER, EPS, EPS 증가율 %). 상장주식수(lstn_stcn)는 SHARES에 남김(ETF 좌수, 12/2)."""
     j = kis.get("/uapi/domestic-stock/v1/quotations/inquire-price", "FHKST01010100", {
         "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code})
     o = j.get("output") or {}
+    SHARES[code] = (num(o.get("lstn_stcn")), num(o.get("stck_prpr")))
     per, eps = num(o.get("per")), num(o.get("eps"))
     j = kis.get("/uapi/domestic-stock/v1/finance/financial-ratio", "FHKST66430300", {
         "FID_DIV_CLS_CODE": "0", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": code})
@@ -61,6 +65,7 @@ def us_value(kis, symb, excd):
             "AUTH": "", "EXCD": ex, "SYMB": symb})
         o = j.get("output") or {}
         if o.get("last") not in (None, "", "0", "0.0000"):
+            SHARES[symb] = (num(o.get("shar")), num(o.get("last")))
             return num(o.get("perx")), num(o.get("epsx"))
     return float("nan"), float("nan")
 

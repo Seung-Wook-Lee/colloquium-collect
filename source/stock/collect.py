@@ -281,6 +281,62 @@ def values(market, kis, sub):
     return out
 
 
+SPDR = {"XLK", "XLC", "XLY", "XLP", "XLE", "XLF", "XLV", "XLI", "XLB", "XLRE", "XLU", "SPY", "SPYM"}
+
+
+def spdr_hist(t):
+    """State Street 공식 NAV·좌수 일별 이력 엑셀(최근 1년) → 날짜·NAV·상장좌수 (11/27 전 b09_flow와 같은 출처)"""
+    r = requests.get(f"https://www.ssga.com/us/en/intermediary/library-content/products/fund-data/etfs/us/navhist-us-en-{t.lower()}.xlsx",
+                     headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
+    r.raise_for_status()
+    raw = pd.read_excel(io.BytesIO(r.content), header=None)
+    hdr = raw.index[raw.iloc[:, 0].astype(str).str.strip().str.lower() == "date"][0]
+    df = raw.iloc[hdr + 1:].copy()
+    df.columns = [str(c).strip().lower() for c in raw.iloc[hdr]]
+    sh = next(c for c in df.columns if "shares" in c)
+    out = pd.DataFrame({"날짜": pd.to_datetime(df["date"], errors="coerce", format="mixed"),
+                        "NAV": pd.to_numeric(df["nav"], errors="coerce"),
+                        "상장좌수": pd.to_numeric(df[sh].astype(str).str.replace(",", ""), errors="coerce")}).dropna()
+    return out.sort_values("날짜")
+
+
+def etf_units(market, day, dry):
+    """ETF 상장좌수 일별(가격10년_ETF좌수일별, 수급분석센터 FLOW04·FLOW06). 12/2 점검: 11/27 초기화 뒤 받는 코드가 없어 11/26에 멈춰 있었음.
+    - 파일에 있는 ETF만(시장이 같은 것). SPDR(XL*·SPY·SPYM)은 State Street 공식 이력, 나머지는 같은 실행의 한투 현재가 응답의 상장주식수.
+    - 수집일 = 이번에 받은 가격의 거래일(YYYYMMDD). 같은 날·같은 코드 줄은 새 값으로."""
+    path = f"{DB_DIR}/가격10년_ETF좌수일별.csv.gz"
+    old = pd.read_csv(io.BytesIO(drive_get(path)), compression="gzip", dtype={"수집일": str, "코드": str})
+    meta = old.sort_values("수집일").drop_duplicates("코드", keep="last").set_index("코드")
+    meta = meta[(meta["시장"] == "한국") == (market == "kr")]
+    d8 = pd.Timestamp(day).strftime("%Y%m%d")
+    rows, miss = [], []
+    for code, m in meta.iterrows():
+        base = {k: m[k] for k in ("번호", "이름", "시장", "섹터/테마") if k in meta.columns}
+        if code in SPDR:
+            try:
+                h = spdr_hist(code)
+                h = h[h["날짜"].dt.strftime("%Y%m%d") > old.loc[old["코드"] == code, "수집일"].max()]
+                for _, x in h.iterrows():
+                    rows.append({"수집일": x["날짜"].strftime("%Y%m%d"), **base, "코드": code, "상장좌수": x["상장좌수"],
+                                 "NAV": x["NAV"], "순자산": x["상장좌수"] * x["NAV"], "좌수출처": "SPDR 이력", "순자산출처": "SPDR 이력"})
+                continue
+            except Exception as e:  # noqa: BLE001  (못 받으면 한투 값)
+                print(f"[ETF좌수] {code} State Street 못 받음 ({e}) → 한투")
+        sh, px = V.SHARES.get(code.replace("-", "/"), (float("nan"), float("nan")))
+        if sh == sh and sh > 0:
+            rows.append({"수집일": d8, **base, "코드": code, "상장좌수": sh, "종가": px, "좌수출처": "한투", "순자산출처": ""})
+        else:
+            miss.append(code)
+    new = pd.DataFrame(rows)
+    print(f"[ETF좌수] {market} {len(meta)}개 중 {new['코드'].nunique() if len(new) else 0}개, 새 {len(new)}줄"
+          + (f", 못 받음 {miss}" if miss else ""))
+    if dry or new.empty:
+        return
+    A = pd.concat([old, new]).drop_duplicates(["수집일", "코드"], keep="last").sort_values(["코드", "수집일"])
+    drive_put(path, gzip.compress(A.to_csv(index=False).encode("utf-8"), mtime=0), "application/x-gzip")
+    print("[ETF좌수] 드라이브에 씀")
+
+
 def market_funds(kis, dry):
     """MI14 신용잔고·고객예탁금(억원, 금융투자협회 자료를 한투가 제공, 증시자금 종합 FHKST649100C0)
     → 가격10년_시장지표 '신용잔고'·'고객예탁금' 칸. 마지막 값 다음 날짜부터만 덧붙인다. 값만 보여 주는 자료(의장 11/27)."""
@@ -431,6 +487,11 @@ def main():
     val = values(a.market, kis, sub)
     for i, field in enumerate(VALUES):
         write_day(field, day, {t: v[i] for t, v in val.items()}, a.dry)
+    if not a.value_only:
+        try:
+            etf_units(a.market, day, a.dry)
+        except Exception as e:  # noqa: BLE001
+            print(f"[ETF좌수] 못 받음 ({e})")
     if not a.dry and not a.value_only:
         drive_put(MARK.format(a.market), pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d").encode(), "text/plain")
     print("[끝] 시험 실행: 드라이브에 쓰지 않음" if a.dry else "[끝]")
