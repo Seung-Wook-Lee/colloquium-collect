@@ -45,8 +45,14 @@ def yahoo(sym):
 def treasury():
     u = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all"
          "?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv")
-    d = pd.read_csv(io.StringIO(requests.get(u, headers=UA, timeout=60).text))
-    return d[["Date", "2 Yr", "10 Yr"]].head(3).values.tolist()
+    r = requests.get(u, headers=UA, timeout=60)
+    print("  재무부 응답", r.status_code, r.headers.get("content-type"), repr(r.text[:300]))
+    u2 = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&_format=csv"
+    r2 = requests.get(u2, headers=UA, timeout=60)
+    print("  재무부 응답2", r2.status_code, repr(r2.text[:300]))
+    u3 = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month=202612"
+    r3 = requests.get(u3, headers=UA, timeout=60)
+    return f"xml {r3.status_code} {r3.text[-600:]!r}"
 
 
 show("Cboe VIX 파일 마지막 줄", lambda: cboe("VIX"))
