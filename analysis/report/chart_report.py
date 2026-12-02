@@ -75,7 +75,7 @@ def make(D, when, path):
              ("RSI 30 이하 · 70 이상", f"{int((rsi_all <= 30).sum())} · {int((rsi_all >= 70).sum())}", "과매도 · 과매수 종목 수")])
     for title, ts in (("② RSI(14일) 낮은 순 · 미국 종목 (30 이하 과매도 파랑, 70 이상 과매수 빨강)", us), ("   한국 종목", kr)):
         pg.section(title)
-        ax = pg.axes(1.6)
+        ax = pg.axes(1.3)
         x = T.reindex(ts)["C01"].astype(float).dropna().sort_values()
         ax.bar([NAME.get(t, t) for t in x.index], x.values,
                color=["#1f5fd6" if v <= 30 else ("#e0313b" if v >= 70 else "#9ca3af") for v in x.values])

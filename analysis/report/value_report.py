@@ -77,7 +77,7 @@ def make(D, when, path):
              ("최근 3일 새 실적 공시", f"{n_filing}건", "SEC·DART 공시일")])
     for title, grp in (("② 지수 대비 3달 상대 강도 (%포인트) · 미국 = 나스닥100 대비", us), ("   한국 = 코스피 대비", kr)):
         pg.section(title)
-        ax = pg.axes(1.6)
+        ax = pg.axes(1.3)
         x = v12.reindex([t for t in grp if t in v12.index]).dropna()
         ax.bar([NAME.get(t, t) for t in x.index], x.values, color=["#e0313b" if v > 0 else "#1f5fd6" for v in x.values])
         ax.axhline(0, color=a4.INK, lw=0.6)
