@@ -50,7 +50,7 @@ def market(m, P, V, F):
     E = opt(lambda: DR.long("가격10년_ETF좌수일별", dtype={"코드": str}))
     us, kr = VOTE.table(m, P, V, E), VOTE.table_kr(m, P, F, V)
     rn = {no: nm for no, nm, _ in VOTE.RULES}
-    out = ["**1. 마켓센터 (미스터 마켓): 바닥 가능성**", "", "| 시장 | 날짜 | 바닥권 기준 | 전 거래일 | 켜진 기준 |", "|---|---|---|---|---|"]
+    out = ["**1. 마켓센터: 바닥 가능성**", "", "| 시장 | 날짜 | 바닥권 기준 | 전 거래일 | 켜진 기준 |", "|---|---|---|---|---|"]
     for nm, t in (("미국", us), ("한국", kr)):
         t = t.dropna(subset=["켜진 수"])
         z, p = t.iloc[-1], t.iloc[-2]
@@ -66,7 +66,7 @@ def market(m, P, V, F):
 def valuation(P):
     r = VALUE.rel(P, [t for t, _ in US])["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
     k = VALUE.rel_kr(P, [t for t, _ in KR])["V12 3달"].dropna().sort_values()
-    return ["**2. 밸류센터 (미스 밸류): 상대 강도 V12(3달, %포인트, 미국 = 나스닥100 지수 · 한국 = 코스피 대비)**",
+    return ["**2. 밸류센터: 상대 강도 V12(3달, %포인트, 미국 = 나스닥100 지수 · 한국 = 코스피 대비)**",
             f"- 미국 약함: {names(r.head(3))}", f"- 한국 약함: {names(k.head(3))}",
             f"- 미국 강함: {names(r.tail(3).iloc[::-1])}", f"- 한국 강함: {names(k.tail(3).iloc[::-1])}"]
 
@@ -75,7 +75,7 @@ def charts(P, H, L, V):
     C = CHART.table(P, H, L, V, [c for c in P.columns if not c.startswith("^")], DR.layers())
     u, k = C.reindex([t for t, _ in US]), C.reindex([t for t, _ in KR])
     both = C.reindex([t for t, _ in US + KR])
-    return ["**3. 차트센터 (미스 차트)**",
+    return ["**3. 차트센터**",
             f"- 5개월선 위: 미국 {int((u['C06'] > 0).sum())}개 / {int(u['C06'].notna().sum())}개, "
             f"한국 {int((k['C06'] > 0).sum())}개 / {int(k['C06'].notna().sum())}개",
             f"- 52주 고가에 가장 가까움(%): {names(both['C07'].dropna().sort_values().tail(3).iloc[::-1])}",
@@ -101,7 +101,7 @@ def flows(P, V):
 def quant(P):
     T = QUANT.q01(P["^GSPC"])
     z, p = T.iloc[-1], T.iloc[-2]
-    return ["**5. 퀀트센터 (뚜지): Q01 S&P 500 주봉 이동평균 묶음**",
+    return ["**5. 퀀트센터: Q01 S&P 500 주봉 이동평균 묶음**",
             f"- 이번 주({T.index[-1]:%m-%d}): {int(z['단계'])}. {z['단계 이름']} · S&P 500 {z['S&P 500']:,.1f} · "
             f"가장 위 선 대비 {sg(z['가장 위 선 대비%'])}% · 오르는 선 {int(z['오르는 선'])}/6",
             f"- 지난주({T.index[-2]:%m-%d}): {int(p['단계'])}. {p['단계 이름']}"] + q02_lines(P)
@@ -169,7 +169,7 @@ def main():
             f"**{when} 회의: 새 자료가 들어오지 않아 원고를 만들지 않았습니다 ({now:%m월 %d일})**\n"
             f"- 기다리는 자료 날짜: {want:%m-%d}\n- " + "\n- ".join(miss)]
             + [f"**{t}**\n(비어 있음: 새 자료 없음)" for t in
-               ("1. 마켓센터 (미스터 마켓)", "2. 밸류센터 (미스 밸류)", "3. 차트센터 (미스 차트)", "4. 수급분석센터", "5. 퀀트센터 (뚜지)")]))
+               ("1. 마켓센터", "2. 밸류센터", "3. 차트센터", "4. 수급분석센터", "5. 퀀트센터")]))
         return
     parts = [[f"**{when} 회의가 준비되었습니다 ({now:%m월 %d일})**", f"스트림릿: {LINK}"]]
     for f in (lambda: market(m, P, V, F), lambda: valuation(P), lambda: charts(P, H, L, V),

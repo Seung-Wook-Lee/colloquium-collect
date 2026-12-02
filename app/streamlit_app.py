@@ -239,8 +239,8 @@ def item(no, name, s, unit="", digits=2, note="", **kw):
 st.title("Studio Tom & Soo Daily Meeting")
 # 의장 11/30 15:12 "처음 열면 5개 센터가 보이고, 하나를 누르면 그 센터가 보이고, 닫고 다른 걸 누르면 다른 센터"
 SEL = st.session_state.get("center", 0)
-CENTERS = {1: "1. 마켓센터 (미스터 마켓)", 2: "2. 밸류센터 (미스 밸류)", 3: "3. 차트센터 (미스 차트)",
-           4: "4. 수급분석센터", 5: "5. 퀀트센터 (뚜지)", 6: "6. 기타 (기준표)"}
+CENTERS = {1: "1. 마켓센터", 2: "2. 밸류센터", 3: "3. 차트센터",
+           4: "4. 수급분석센터", 5: "5. 퀀트센터", 6: "6. 기타 (기준표)"}
 
 
 def _open(n):
@@ -276,7 +276,7 @@ g = lambda k: D[k] if k in D.columns else pd.Series(dtype=float)
 with box(1):   # 의장 11/30: 고른 센터만 보임
     st.markdown("<div id='sec-1' class='anchor'></div>", unsafe_allow_html=True)
     MKT_HEAD = st.empty()   # 제목 + 코스피 이격도 130 경고(계산 뒤 채움)
-    MKT_HEAD.subheader("1. 마켓센터 (미스터 마켓)")
+    MKT_HEAD.subheader("1. 마켓센터")
     st.markdown("<div class='role'>역할: 바닥 가능성 — 우리가 기다리는 바닥권 기준(MI)이 몇 개 켜졌는지</div>", unsafe_allow_html=True)
 
 
@@ -412,7 +412,7 @@ with box(1):   # 의장 11/30: 고른 센터만 보임
         # 코스피 50일 이격도 130 이상(의장 19:20 '130 고점', 20:41 "발생하면 마켓 옆에 큰 글씨로")
         _g = MI_VALS.get("MI12", pd.Series(dtype=float)).dropna()
         if len(_g) and _g.iloc[-1] >= 130:
-            MKT_HEAD.markdown(f"<h3 class='mkt-h'>1. 마켓센터 (미스터 마켓)<span class='top-alert'>코스피 50일 이격도 "
+            MKT_HEAD.markdown(f"<h3 class='mkt-h'>1. 마켓센터<span class='top-alert'>코스피 50일 이격도 "
                               f"{_g.iloc[-1]:.1f} · 130 도착 ({_g.index[-1]:%Y-%m-%d})</span></h3>",
                               unsafe_allow_html=True)
     except Exception as e:
@@ -532,7 +532,7 @@ def stock_table(P, VAL, names, money):
 
 with box(2):   # 의장 11/30: 고른 센터만 보임
     st.markdown("<div id='sec-2' class='anchor'></div>", unsafe_allow_html=True)
-    st.subheader("2. 밸류센터 (미스 밸류)")
+    st.subheader("2. 밸류센터")
     st.markdown("<div class='role'>역할: 기업 보고 — 가격·이익·재무 건전성, 미국 종목은 지수 대비 상대 강도</div>", unsafe_allow_html=True)
     try:
         P = load(PX)
@@ -642,7 +642,7 @@ with box(2):   # 의장 11/30: 고른 센터만 보임
 with box(3):   # 의장 11/30: 고른 센터만 보임
     # 3. 차트 C01~C13 (업종 안 순위는 유니버스 개별주 전체로)
     st.markdown("<div id='sec-3' class='anchor'></div>", unsafe_allow_html=True)
-    st.subheader("3. 차트센터 (미스 차트)")
+    st.subheader("3. 차트센터")
     st.markdown("<div class='role'>역할: 차트 보고 — 표준 기술적 지표로 강한 종목·약한 종목</div>", unsafe_allow_html=True)
     CT = None
     if H_ is not None and L_ is not None and V_ is not None:
@@ -698,7 +698,7 @@ with box(4):   # 의장 11/30: 고른 센터만 보임
 with box(5):   # 의장 11/30: 고른 센터만 보임
     # 5. 퀀트센터 — 하루에 하나씩(의장 11/29), 미국만
     st.markdown("<div id='sec-5' class='anchor'></div>", unsafe_allow_html=True)
-    st.subheader("5. 퀀트센터 (뚜지)")
+    st.subheader("5. 퀀트센터")
     st.markdown("<div class='role'>역할: 투자전략 — 의장 그래프를 숫자 신호로, 하루에 하나씩(미국만)</div>", unsafe_allow_html=True)
     Q1 = opt(lambda: QUANT.q01(P["^GSPC"]))
     Q2 = opt(lambda: QUANT.q02(P, L_)) if L_ is not None else None
@@ -775,36 +775,36 @@ def _map():
     try:
         tu, tk = MI_US.dropna(subset=["켜진 수"]), MI_KR.dropna(subset=["켜진 수"])
         a, b = tu.iloc[-1], tk.iloc[-1]
-        card(1, "마켓센터", "미스터 마켓 · 바닥 가능성",
+        card(1, "마켓센터", "바닥 가능성",
              f"{int(a['켜진 수'])}<small>/{int(a['자료 수'])}</small> <span class='sep'>·</span> {int(b['켜진 수'])}<small>/{int(b['자료 수'])}</small>",
              "바닥권 기준 중 켜진 수 (미국 · 한국)",
              [("미국", f"{int(a['켜진 수'])}개 켜짐 <span class='dim'>({tu.index[-1]:%m-%d}, 전 거래일 {int(tu['켜진 수'].iloc[-2])}개)</span>"),
               ("한국", f"{int(b['켜진 수'])}개 켜짐 <span class='dim'>({tk.index[-1]:%m-%d}, 전 거래일 {int(tk['켜진 수'].iloc[-2])}개)</span>")])
     except Exception:
-        card(1, "마켓센터", "미스터 마켓 · 바닥 가능성", "—", "자료 없음", [])
+        card(1, "마켓센터", "바닥 가능성", "—", "자료 없음", [])
     # 2. 밸류
     try:
         r = RT["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
         k = VALUE.rel_kr(P, [t for t, _ in KR])["V12 3달"].dropna().sort_values()   # 12/2 대표: 한국 종목 넣기(코스피 대비)
-        card(2, "밸류센터", "미스 밸류 · 기업 보고",
+        card(2, "밸류센터", "기업 보고",
              f"{int((r < 0).sum())}<small>/{len(r)}</small> <span class='sep'>·</span> {int((k < 0).sum())}<small>/{len(k)}</small>",
              "기준 지수보다 약한 종목 수 (3달, 미국 나스닥100 · 한국 코스피)",
              [("미국 약함", names(r.head(3))), ("한국 약함", names(k.head(3))),
               ("미국 강함", names(r.tail(3).iloc[::-1])), ("한국 강함", names(k.tail(3).iloc[::-1]))])
     except Exception:
-        card(2, "밸류센터", "미스 밸류 · 기업 보고", "—", "자료 없음", [])
+        card(2, "밸류센터", "기업 보고", "—", "자료 없음", [])
     # 3. 차트
     try:
         u, k = CT.reindex([t for t, _ in US]), CT.reindex([t for t, _ in KR])
         both = CT.reindex([t for t, _ in US + KR])
-        card(3, "차트센터", "미스 차트 · 차트 보고",
+        card(3, "차트센터", "차트 보고",
              f"{int((u['C06'] > 0).sum())}<small>/{int(u['C06'].notna().sum())}</small> <span class='sep'>·</span> "
              f"{int((k['C06'] > 0).sum())}<small>/{int(k['C06'].notna().sum())}</small>",
              "5개월선 위 종목 수 (미국 · 한국)",
              [("52주 고가 근접", names(both["C07"].dropna().sort_values().tail(3).iloc[::-1])),
               ("5개월선 아래 깊음", names(both["C06"].dropna().sort_values().head(3)))])
     except Exception:
-        card(3, "차트센터", "미스 차트 · 차트 보고", "—", "자료 없음", [])
+        card(3, "차트센터", "차트 보고", "—", "자료 없음", [])
     # 4. 수급
     try:
         # 12/2 대표: 외국인 순매수는 자주 바뀌므로 오늘(가장 최근 하루) 기준, 억 원
@@ -843,7 +843,7 @@ def _map():
     # 5. 퀀트
     try:
         z = Q1.iloc[-1]
-        card(5, "퀀트센터", "뚜지 · 투자전략 (미국)", f"{int(z['단계'])}<small>단계</small>",
+        card(5, "퀀트센터", "투자전략 (미국)", f"{int(z['단계'])}<small>단계</small>",
              f"Q01 S&P 500 주봉 이동평균 묶음 ({Q1.index[-1]:%m-%d})",
              [("이번 주", f"<b>{z['단계 이름']}</b>"), ("가장 위 선 대비", f"{sg(z['가장 위 선 대비%'])}%"),
               ("오르는 선", f"{int(z['오르는 선'])}/6"), ("지난주", Q1['단계 이름'].iloc[-2]),
@@ -851,7 +851,7 @@ def _map():
                "<br>".join(f"<b>{nm.get(r['종목'], r['종목'])}</b> {pd.Timestamp(r['켜진 날']):%m/%d}" for _, r in Q2.head(6).iterrows())
                if Q2 is not None and not Q2.empty else "없음")])
     except Exception:
-        card(5, "퀀트센터", "뚜지 · 투자전략", "—", "자료 없음", [])
+        card(5, "퀀트센터", "투자전략", "—", "자료 없음", [])
     with MAP.container():
         if SEL:
             c1, _ = st.columns([1, 5])

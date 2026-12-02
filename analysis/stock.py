@@ -74,7 +74,7 @@ def main(q):
         V = VALUE.table(DR.long("가격10년_SEC재무"), DR.long("가격10년_DART재무"), P, [t], DIV)
         row = V.loc[t].to_dict() if t in V.index else None
         rules = [x for x in VALUE.RULES if x[0] not in ("V12", "V13")]
-        out += block("2. 밸류센터 (미스 밸류)", rules, row, "계산") + [""]
+        out += block("2. 밸류센터", rules, row, "계산") + [""]
         if not kr:
             R = VALUE.rel(P, [t])
             out += ["| 상대 강도 | 3달 | 6달 | 12달 |", "|---|---|---|---|"]
@@ -88,7 +88,7 @@ def main(q):
         H, L, Vol = DR.wide("가격10년_고가"), DR.wide("가격10년_저가"), DR.wide("가격10년_거래량")
         C = CHART.table(P, H, L, Vol, [x for x in P.columns if not x.startswith("^")], DR.layers())
         row = C.loc[t].to_dict()
-        out += block("3. 차트센터 (미스 차트)", CHART.RULES, row)
+        out += block("3. 차트센터", CHART.RULES, row)
         out += [f"(C12: 같은 층 {int(row.get('C12 수', 0))}종목 중 순위)", ""]
     except Exception as e:
         out += [f"(차트 계산 실패: {e})", ""]
