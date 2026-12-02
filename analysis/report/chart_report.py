@@ -12,7 +12,7 @@ from watchlist import KR, US
 
 NAME = dict(US + KR)
 TICK = [t for t, _ in US + KR]
-ORDER = ["C06", "C10", "C05", "C02", "C01", "C03", "C04", "C09"]   # 규칙 1 문장 순서 (의장 기준 먼저)
+ORDER = ["C06", "C10", "C13", "C05", "C02", "C01", "C03", "C04", "C09"]   # 규칙 1 문장 순서
 RULE = {no: nm for no, nm, _, _ in CHART.RULES}
 STATE = {1: "강함", -1: "약함", 0: "보통"}
 TEMPLATE = {
@@ -65,16 +65,33 @@ def make(D, when, path):
                                     kn=int(T.reindex(kr)["C06"].notna().sum()), u0=cnt(T0, us), k0=cnt(T0, kr))
     du = max(P[t].last_valid_index() for t in us)
     dk = max(P[t].last_valid_index() for t in kr)
-    pg = a4.Page(3, "3. 차트센터 (미스 차트)",
-                 f"{when} 보고서 · 자료 날짜 미국 {du:%Y-%m-%d} · 한국 {dk:%Y-%m-%d} · 회의 종목 {len(T)}개")
-    pg.section("① 오늘 달라진 것")
-    pg.para(head, weight="bold")
-    for s in (lines or [TEMPLATE["none"]])[:MAX_LINES]:
-        pg.para("· " + s)
+    sub = f"{when} 보고서 · 자료 날짜 미국 {du:%Y-%m-%d} · 한국 {dk:%Y-%m-%d} · 회의 종목 {len(T)}개"
+    # 1장: 맨 위 RSI(14일) 낮은 순 그래프(미국·한국), 30·70 기준선, 그다음 오늘 달라진 것
+    pg = a4.Page(3, "3. 차트센터 (미스 차트) · 1/2", sub)
+    for title, ts in (("① RSI(14일), 미국 종목 (낮은 순, 30 이하 과매도 · 70 이상 과매수)", us),
+                      ("② RSI(14일), 한국 종목 (낮은 순, 30 이하 과매도 · 70 이상 과매수)", kr)):
+        pg.section(title)
+        ax = pg.axes(2.0)
+        x = T.reindex(ts)["C01"].astype(float).dropna().sort_values()
+        ax.bar([NAME.get(t, t) for t in x.index], x.values,
+               color=["#1f5fd6" if v <= 30 else ("#e0313b" if v >= 70 else "#9ca3af") for v in x.values])
+        for y_ in (30, 70):
+            ax.axhline(y_, color=a4.INK, lw=0.6, ls="--")
+        ax.set_ylim(0, 100)
+        ax.tick_params(axis="x", labelrotation=60)
+        pg.y += 0.45
+    pg.section("③ 오늘 달라진 것")
+    pg.para(head, weight="bold", gap=0.3)
+    for s_ in (lines or [TEMPLATE["none"]])[:MAX_LINES]:
+        pg.para("· " + s_, gap=0.3)
     if len(lines) > MAX_LINES:
-        pg.para(f"· 이 밖에 {len(lines) - MAX_LINES}건은 아래 표에 있습니다.", color=a4.GREY)
+        pg.para(f"· 이 밖에 {len(lines) - MAX_LINES}건은 2장 표에 있습니다.", color=a4.GREY, gap=0.3)
+    pg.foot("계산: analysis/report/chart_report.py (깃허브), 기준은 analysis/chart/chart.py. 고르는 규칙 세 가지와 문장 틀은 코드에 고정, "
+            "AI 해석 없음. 그래프 색: 30 이하 파랑, 70 이상 빨강.")
 
-    pg.section("② 회의 종목 차트 기준")
+    # 2장: 표(내용 그대로, 줄 간격 넓힘)와 5개월선 위 종목 수
+    pg2 = a4.Page(3, "3. 차트센터 (미스 차트) · 2/2", sub)
+    pg2.section("④ 회의 종목 차트 기준")
     rows, sty = [], []
     for t in us + kr:
         x = T.loc[t]
@@ -83,18 +100,18 @@ def make(D, when, path):
         st = lambda no: STATE.get(CHART.state(no, x[no]), "–")  # noqa: E731
         rows.append([NAME.get(t, t), R.fmt(x["종가"], 0 if t.endswith(".KS") else 2), R.fmt(d1, 1, True),
                      R.fmt(x["C01"], 0), st("C02"), R.fmt(x["C05"], 1, True), R.fmt(x["C06"], 1, True),
-                     R.fmt(x["C07"], 1), R.fmt(x["C08"], 0, True), R.fmt(x["C10"], 1, True),
+                     R.fmt(x["C07"], 1), R.fmt(x["C08"], 0, True), R.fmt(x["C10"], 1, True), R.fmt(x.get("C13"), 1, True),
                      f"{R.fmt(x.get('C12'), 0)}/{R.fmt(x.get('C12 수'), 0)}"])
-        sty.append([None, None, R.updown(d1), None, None, None, R.updown(x["C06"]), None, None, R.updown(x["C10"]), None])
-    pg.table(["종목", "종가", "하루 %", "RSI", "MACD", "50−200일", "5개월선 %", "52주 고가 %", "12개월 %", "109주선 %", "업종 순위"],
-             rows, [1.05, 0.75, 0.55, 0.4, 0.5, 0.65, 0.7, 0.75, 0.65, 0.7, 0.6], styles=sty, gap=0.178)
-
-    pg.section(f"③ 5개월선 위 종목 수, 최근 1년 (빨강 = 미국 {len(us)}개 중, 검정 = 한국 {len(kr)}개 중)")
-    ax = pg.axes(1.0)
+        sty.append([None, None, R.updown(d1), None, None, None, R.updown(x["C06"]), None, None, R.updown(x["C10"]),
+                    R.updown(x.get("C13")), None])
+    pg2.table(["종목", "종가", "하루 %", "RSI", "MACD", "50−200일", "5개월선 %", "52주 고가 %", "12개월 %", "장기선 %", "200일선 %", "업종 순위"],
+              rows, [1.0, 0.72, 0.52, 0.36, 0.45, 0.62, 0.66, 0.72, 0.6, 0.6, 0.62, 0.55], styles=sty, gap=0.24)
+    pg2.section(f"⑤ 5개월선 위 종목 수, 최근 1년 (빨강 = 미국 {len(us)}개 중, 검정 = 한국 {len(kr)}개 중)")
+    ax = pg2.axes(1.0)
     start = max(du, dk) - pd.Timedelta(days=365)
     for ts, col, lab in ((us, "#dc2626", "미국"), (kr, "#111827", "한국")):
         n = pd.concat({t: above5(P[t]) for t in ts}, axis=1)[start:].dropna(how="all")
         ax.step(n.index, n.sum(axis=1), where="post", color=col, lw=1.3)
-    pg.foot("계산: analysis/report/chart_report.py (깃허브), 기준은 analysis/chart/chart.py. 고르는 규칙 세 가지와 문장 틀은 코드에 고정, "
-            "AI 해석 없음. 하루 %·5개월선·109주선: 오름 빨강, 내림 파랑. 업종 순위 = 같은 층 안 3달 수익률 순위 / 층 종목 수.")
-    return pg.save(path)
+    pg2.foot("장기선 = 미국 150일선, 한국 120일선. 하루 %·5개월선·장기선·200일선: 오름 빨강, 내림 파랑. "
+             "업종 순위 = 같은 층 안 3달 수익률 순위 / 층 종목 수.")
+    return a4.save_pages([pg, pg2], path)

@@ -119,3 +119,17 @@ class Page:
             self.fig.savefig(path[:-4] + ".png", dpi=110)
         plt.close(self.fig)
         return path
+
+
+def save_pages(pages, path):
+    """여러 장을 PDF 하나로"""
+    from matplotlib.backends.backend_pdf import PdfPages
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with PdfPages(path) as pdf:
+        for pg in pages:
+            pdf.savefig(pg.fig)
+    for i, pg in enumerate(pages):
+        if i == 0:
+            pg.fig.savefig(path[:-4] + ".png", dpi=110)
+        plt.close(pg.fig)
+    return path
