@@ -62,6 +62,8 @@ div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px
 .sheets.one { grid-template-columns:minmax(0, 520px); }
 @media (max-width: 1000px) { .sheets { grid-template-columns:minmax(0, 560px) !important; } }
 #home .cols { align-items:stretch; }
+#home .c[data-open] { cursor:pointer; transition:transform .12s ease, box-shadow .12s ease; }
+#home .c[data-open]:hover, #home .c[data-open]:focus-visible { transform:translateY(-3px); box-shadow:0 10px 26px rgba(15,23,42,.14) !important; outline:none; }
 #home div[data-testid="stColumn"] { display:flex; flex-direction:column; }
 #home div[data-testid="stColumn"] .c { flex:1; }
 #meet .hd2 { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:4px 0 18px; }
@@ -248,7 +250,16 @@ unlock().then(d => {
   const six = h.querySelector("div.st-key-open_6");
   if (six) { const bt = six.querySelector("button"); bt.textContent = "기준표"; links.append(bt); six.remove(); }
   const cols = h.querySelector(".cols"); (cols || h).after(links);
-  document.body.addEventListener("click", e => { const b = e.target.closest("button[data-open]"); if (b) openCenter(+b.dataset.open); });
+  // 센터 칸 자체를 누르면 열림('열기' 단추 없앰)
+  h.querySelectorAll('div[data-testid="stColumn"]').forEach(col => {
+    const ob = col.querySelector('div[class*="st-key-open_"]'), c = col.querySelector(".c");
+    if (!ob || !c) return;
+    const n = ob.querySelector("button").dataset.open;
+    c.dataset.open = n; c.setAttribute("role", "button"); c.tabIndex = 0; c.title = "눌러서 열기";
+    c.onkeydown = e => { if (e.key === "Enter") openCenter(+n); };
+    ob.remove();
+  });
+  document.body.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openCenter(+b.dataset.open); });
   const hs = location.hash;
   if (hs === "#meet") openMeet(0); else if (/^#c\d$/.test(hs)) openCenter(+hs[2]);
 }).catch(err => {
