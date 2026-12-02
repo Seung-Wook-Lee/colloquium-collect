@@ -20,8 +20,6 @@ body { margin:0; background:#f4f6f9; color:#111827; font-family:'Noto Sans KR','
 button { font-family:inherit; cursor:pointer; }
 div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px; border:1px solid #d1d5db; background:#fff;
   font-size:0.95rem; font-weight:700; color:#111827; margin:6px 0 0; }
-.go-meet { display:block; width:100%; min-height:64px; margin:0 0 16px; border:none; border-radius:14px; color:#fff;
-  font-size:1.35rem; font-weight:800; background:linear-gradient(135deg,#0f172a,#334155); box-shadow:0 6px 18px rgba(15,23,42,.25); }
 .bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
 .bar .close { min-height:40px; padding:0 16px; border-radius:10px; border:1px solid #d1d5db; background:#fff; font-weight:700; font-size:0.95rem; }
 .seg { display:inline-flex; border:1px solid #d1d5db; border-radius:8px; overflow:hidden; background:#fff; flex-wrap:wrap; }
@@ -32,10 +30,54 @@ div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px
 .st-key-card_mi_lights .seg button.sel { background:#e5e7eb; color:#0f172a; }
 .per { margin:4px 0 4px; }
 .pl { min-height:200px; }
-.rep h2 { font-size:1.2rem; margin:26px 0 10px; padding:8px 14px; color:#fff; border-radius:10px; }
-.rep img { display:block; width:100%; max-width:900px; height:auto; background:#fff; border:1px solid #e5e7eb; border-radius:6px; margin:0 auto 16px; }
 .msg { color:#6b7280; }
-@media (max-width: 760px) { div[data-testid="stColumn"] .c { min-height:auto !important; } }
+/* ---- 첫 화면: 작은 센터 칸 다섯 개 + 아래 단추 두 개 ---- */
+#home .root > h1 { font-size:1.35rem !important; margin:6px 0 2px; }
+#home .made { margin:0 0 22px; }
+#home div[data-testid="stColumn"] .c { min-height:0 !important; border-radius:14px !important; box-shadow:0 2px 10px rgba(15,23,42,.07) !important; }
+#home .c .head { padding:10px 14px !important; }
+#home .c .head .t { font-size:1rem !important; font-weight:700 !important; }
+#home .c .body { padding:12px 14px 14px !important; }
+#home .c .big { font-size:1.75rem !important; }
+#home .c .big small { font-size:0.85rem !important; }
+#home .c .sub { font-size:0.75rem !important; margin:4px 0 10px !important; }
+#home .c .rows { gap:6px !important; }
+#home .c .row { padding:6px 10px !important; border-radius:8px !important; }
+#home .c .row .k { font-size:0.68rem !important; margin-bottom:1px !important; }
+#home .c .row .v { font-size:0.8rem !important; line-height:1.45 !important; }
+#home div[class*="st-key-open_"] > button { min-height:34px; margin:8px 0 0; border-radius:999px; background:#fff !important;
+  font-size:0.85rem; font-weight:700; border:1px solid #e5e7eb; box-shadow:none; }
+#home div.st-key-open_1 > button { color:#059669; } #home div.st-key-open_2 > button { color:#a16207; }
+#home div.st-key-open_3 > button { color:#dc2626; } #home div.st-key-open_4 > button { color:#2563eb; }
+#home div.st-key-open_5 > button { color:#7c3aed; }
+#home div[class*="st-key-open_"] > button:hover { border-color:currentColor; filter:none; }
+.links { display:flex; justify-content:center; gap:12px; margin:30px 0 8px; flex-wrap:wrap; }
+.links button { min-width:190px; min-height:46px; padding:0 22px; border-radius:999px; font-size:0.95rem; font-weight:700;
+  border:1px solid #cbd5e1; background:#fff; color:#0f172a; }
+.links button.main { background:#0f172a; border-color:#0f172a; color:#fff; }
+.links button:hover { filter:brightness(0.96); }
+/* ---- 회의장: 여백, 센터 단추, 한 보고서씩 ---- */
+#meet .in { max-width:1120px; margin:0 auto; }
+.sheets { display:grid; grid-template-columns:repeat(2, minmax(0, 520px)); justify-content:center; gap:26px; }
+.sheets.one { grid-template-columns:minmax(0, 520px); }
+@media (max-width: 1000px) { .sheets { grid-template-columns:minmax(0, 560px) !important; } }
+#home .cols { align-items:stretch; }
+#home div[data-testid="stColumn"] { display:flex; flex-direction:column; }
+#home div[data-testid="stColumn"] .c { flex:1; }
+#meet .hd2 { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:4px 0 18px; }
+#meet .hd2 h2 { font-size:1.35rem; margin:0; }
+.pills { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 26px; }
+.pills button { display:flex; align-items:center; gap:8px; padding:8px 16px; border-radius:999px; border:1px solid #e5e7eb;
+  background:#fff; font-size:0.9rem; font-weight:600; color:#334155; }
+.pills button i { width:9px; height:9px; border-radius:50%; display:inline-block; }
+.pills button.sel { background:#0f172a; border-color:#0f172a; color:#fff; }
+.sheet { background:#fff; border-radius:14px; box-shadow:0 4px 24px rgba(15,23,42,.08); padding:16px; margin:0; }
+.sheet img { display:block; width:100%; height:auto; }
+.sheet .pg { text-align:center; font-size:0.75rem; color:#94a3b8; margin-top:10px; }
+.nav2 { display:flex; justify-content:space-between; gap:10px; margin:28px 0 30px; }
+.nav2 button { padding:10px 18px; border-radius:999px; border:1px solid #e5e7eb; background:#fff; font-weight:600; color:#334155; }
+.nav2 button:disabled { visibility:hidden; }
+@media (max-width: 760px) { .sheet { padding:10px; } .links button { min-width:0; flex:1; } }
 </style>
 </head>
 <body>
@@ -154,23 +196,41 @@ function openCenter(n) {
   charts(body);
   try { history.replaceState(null, "", "#c" + n); } catch (_) {}
 }
-function openMeet() {
-  const m = document.getElementById("meet");
-  if (!m.dataset.done) {
-    const top = document.createElement("div"); top.className = "bar";
-    const b = document.createElement("button"); b.className = "close"; b.textContent = "← 닫기 (첫 화면으로)"; b.onclick = home;
-    const r = D.reports;
-    const s = document.createElement("span"); s.className = "msg"; s.textContent = r.when ? `${r.when} 보고서 · 만든 시각 ${r.made}` : "보고서가 아직 없습니다.";
-    top.append(b, s);
-    const rep = document.createElement("div"); rep.className = "rep";
-    for (const c of r.centers) {
-      const h = document.createElement("h2"); h.style.background = COLOR[c.no] || "#334155"; h.textContent = `${c.no}. ${c.name}`;
-      rep.append(h);
-      c.pages.forEach((g, k) => { const im = document.createElement("img"); im.alt = `${c.name} ${k + 1}쪽`; im.loading = "lazy"; im.src = "data:image/png;base64," + g; rep.append(im); });
-    }
-    m.append(top, rep);
-    m.dataset.done = 1;
-  }
+let REP = 0;
+function openMeet(i) {
+  const m = document.getElementById("meet"), r = D.reports, cs = r.centers;
+  if (i !== undefined) REP = i;
+  m.innerHTML = "";
+  const top = document.createElement("div"); top.className = "bar";
+  const b = document.createElement("button"); b.className = "close"; b.textContent = "← 첫 화면"; b.onclick = home;
+  top.append(b);
+  const inn = document.createElement("div"); inn.className = "in";
+  const hd = document.createElement("div"); hd.className = "hd2";
+  const h = document.createElement("h2"); h.textContent = "회의장";
+  const s = document.createElement("span"); s.className = "msg"; s.textContent = r.when ? `${r.when} 보고서 · 만든 시각 ${r.made}` : "보고서가 아직 없습니다.";
+  hd.append(h, s);
+  const pills = document.createElement("div"); pills.className = "pills";
+  cs.forEach((c, k) => {
+    const p = document.createElement("button"); if (k === REP) p.className = "sel";
+    const dot = document.createElement("i"); dot.style.background = COLOR[c.no] || "#64748b";
+    p.append(dot, document.createTextNode(c.name)); p.onclick = () => openMeet(k); pills.append(p);
+  });
+  inn.append(hd, pills);
+  const c = cs[REP];
+  const grid = document.createElement("div"); grid.className = "sheets" + (c && c.pages.length === 1 ? " one" : "");
+  inn.append(grid);
+  if (c) c.pages.forEach((g, k) => {
+    const sh = document.createElement("div"); sh.className = "sheet";
+    const im = document.createElement("img"); im.alt = `${c.name} ${k + 1}쪽`; im.src = "data:image/png;base64," + g;
+    const pg = document.createElement("div"); pg.className = "pg"; pg.textContent = `${c.no}. ${c.name} · ${k + 1} / ${c.pages.length}쪽`;
+    sh.append(im, pg); grid.append(sh);
+  });
+  const nav = document.createElement("div"); nav.className = "nav2";
+  const prev = document.createElement("button"), next = document.createElement("button");
+  prev.textContent = cs[REP - 1] ? `← ${cs[REP - 1].name}` : ""; prev.disabled = !cs[REP - 1]; prev.onclick = () => openMeet(REP - 1);
+  next.textContent = cs[REP + 1] ? `${cs[REP + 1].name} →` : ""; next.disabled = !cs[REP + 1]; next.onclick = () => openMeet(REP + 1);
+  nav.append(prev, next); inn.append(nav);
+  m.append(top, inn);
   show("meet");
   try { history.replaceState(null, "", "#meet"); } catch (_) {}
 }
@@ -181,11 +241,16 @@ unlock().then(d => {
   h.innerHTML = d.meeting.home;
   const title = h.querySelector("h1");
   const made = document.createElement("div"); made.className = "made"; made.textContent = `만든 시각 ${d.made}` + (d.meeting.error ? ` · ${d.meeting.error}` : "");
-  const go = document.createElement("button"); go.className = "go-meet"; go.textContent = "회의장 (다섯 센터 보고서)"; go.onclick = openMeet;
-  (title || h.firstChild).after(made, go);
+  (title || h.firstChild).after(made);
+  const links = document.createElement("div"); links.className = "links";
+  const go = document.createElement("button"); go.className = "main"; go.textContent = "회의장"; go.onclick = () => openMeet();
+  links.append(go);
+  const six = h.querySelector("div.st-key-open_6");
+  if (six) { const bt = six.querySelector("button"); bt.textContent = "기준표"; links.append(bt); six.remove(); }
+  const cols = h.querySelector(".cols"); (cols || h).after(links);
   document.body.addEventListener("click", e => { const b = e.target.closest("button[data-open]"); if (b) openCenter(+b.dataset.open); });
   const hs = location.hash;
-  if (hs === "#meet") openMeet(); else if (/^#c\d$/.test(hs)) openCenter(+hs[2]);
+  if (hs === "#meet") openMeet(0); else if (/^#c\d$/.test(hs)) openCenter(+hs[2]);
 }).catch(err => {
   document.getElementById("home").innerHTML = "<p class='msg'>자료를 열지 못했습니다. 잠시 뒤 다시 열어 주십시오.</p>";
   console.error(err);
