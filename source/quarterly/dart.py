@@ -20,8 +20,8 @@ ACC = {"매출": ("IS", ["ifrs-full_Revenue"], ["매출액", "영업수익", "�
        "매출총이익": ("IS", ["ifrs-full_GrossProfit"], ["매출총이익", "매출총이익(손실)"]),
        "영업이익": ("IS", ["dart_OperatingIncomeLoss"], ["영업이익", "영업이익(손실)"]),
        "세전이익": ("IS", ["ifrs-full_ProfitLossBeforeTax"], ["법인세비용차감전순이익", "법인세비용차감전순이익(손실)"]),
-       "순이익": ("IS", ["ifrs-full_ProfitLoss", "ifrs-full_ProfitLossAttributableToOwnersOfParent"],
-                ["당기순이익", "당기순이익(손실)", "분기순이익", "반기순이익"]),
+       "순이익": ("IS", ["ifrs-full_ProfitLossAttributableToOwnersOfParent", "ifrs-full_ProfitLoss"],   # 지배기업 소유주 몫 우선(드라이브 기존 값과 같음)
+                ["지배기업의소유주에게귀속되는당기순이익", "지배기업소유주지분", "당기순이익", "당기순이익(손실)", "분기순이익", "반기순이익"]),
        "희석EPS": ("IS", ["ifrs-full_DilutedEarningsLossPerShare"], ["희석주당이익", "희석주당이익(손실)", "희석주당순이익"]),
        "영업현금흐름": ("CF", ["ifrs-full_CashFlowsFromUsedInOperatingActivities"], ["영업활동현금흐름", "영업활동으로인한현금흐름"]),
        "설비투자": ("CF", ["ifrs-full_PurchaseOfPropertyPlantAndEquipment"], ["유형자산의취득"])}
