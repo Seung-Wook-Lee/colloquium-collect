@@ -103,7 +103,7 @@ def job_dart(tickers, dry):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--job", required=True, choices=["13f", "nport", "sec", "dart"])
+    ap.add_argument("--job", required=True, choices=["13f", "nport", "sec", "dart", "dart_check"])
     ap.add_argument("--tickers", default="")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
@@ -113,6 +113,13 @@ def main():
         job_nport(a.dry)
     elif a.job == "sec":
         job_sec([t for t in a.tickers.split(",") if t], a.dry)
+    elif a.job == "dart_check":   # 시험: 이미 있는 분기를 다시 계산해 드라이브 값과 대조(쓰지 않음)
+        import dart
+        D = db.read_long("가격10년_DART재무", dtype={"ticker": str})
+        for t in [t for t in a.tickers.split(",") if t] or ["005930.KS", "000660.KS", "005380.KS"]:
+            for y, k in [(2025, "1분기"), (2025, "반기"), (2025, "3분기"), (2025, "사업"), (2026, "3분기")]:
+                dart.check(t.split(".")[0], t, y, k, D)
+        print(f"[DART] 오류 {dart.ERR[:3]}")
     else:
         job_dart([t for t in a.tickers.split(",") if t], a.dry)
 

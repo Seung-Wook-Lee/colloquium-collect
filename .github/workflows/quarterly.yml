@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       job:
-        description: "13f, nport, sec, dart"
+        description: "13f, nport, sec, dart, dart_check(시험)"
         required: true
         default: 13f
       tickers:
