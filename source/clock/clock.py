@@ -3,10 +3,8 @@
 - 깃허브 예약은 12/1 아침 뒤로 한 번도 시작되지 않음(실행 기록 0건) → 예약에만 기대지 않는다.
 - 이 시계는 깃허브 실행 하나로 약 5시간 40분 동안 깨어 있으면서 시각을 보고, 끝나기 전에 자기 자신을 다시 실행한다
   (GITHUB_TOKEN으로 workflow_dispatch 실행은 깃허브가 허용함). 사람·AI 손이 필요 없다.
-- 정해진 시각(한국 시각):
-    미국: 화~토 07:47 → stock.yml(market=us, once) + market.yml
-    한국: 월~금 19:47 → stock.yml(market=kr, once)
-- 그 시각부터 3시간 안에 이미 그 워크플로가 손 실행으로 시작됐으면 다시 실행하지 않는다.
+- 정해진 시각(한국 시각): 아래 JOBS
+- 그 시각부터 채우는 시간 안에 이미 그 워크플로가 손 실행으로 시작됐으면 다시 실행하지 않는다.
   stock.yml은 once=true로 실행: 그날 이미 받았으면 한투에 접속하지 않는다(접속 문자 한 번만).
 
 실행: GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo python source/clock/clock.py [--minutes 340]
@@ -21,13 +19,16 @@ import requests
 
 API = "https://api.github.com/repos/" + os.environ.get("GITHUB_REPOSITORY", "Seung-Wook-Lee/colloquium-collect")
 H = {"Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN', '')}", "Accept": "application/vnd.github+json"}
-WINDOW = pd.Timedelta(hours=3)   # 정해진 시각에서 이만큼 지나기 전까지는 빠진 실행을 채움
 
-# (이름, 요일(월=0), 시, 분, [(워크플로, 입력)])
+# (이름, 요일(월=0), 시, 분, 채우는 시간(분), [(워크플로, 입력)])
+# 시장지표(market.yml, 한투 접속 없음)는 하루 세 번: Cboe 풋콜은 뉴욕 장 마감 뒤 늦게 올라오고(07:49엔 없음),
+# FRED 하이일드·10년 금리는 다음 날 뉴욕 오전에 올라옴(12/2 점검) → 09:07과 22:47에 다시 받아 채움.
 JOBS = [
-    ("미국", (1, 2, 3, 4, 5), 7, 47, [("stock.yml", {"market": "us", "dry": "false", "once": "true"}),
-                                      ("market.yml", {"dry": "false"})]),
-    ("한국", (0, 1, 2, 3, 4), 19, 47, [("stock.yml", {"market": "kr", "dry": "false", "once": "true"})]),
+    ("미국", (1, 2, 3, 4, 5), 7, 47, 180, [("stock.yml", {"market": "us", "dry": "false", "once": "true"}),
+                                           ("market.yml", {"dry": "false"})]),
+    ("시장지표 다시", (1, 2, 3, 4, 5), 9, 7, 60, [("market.yml", {"dry": "false"})]),
+    ("한국", (0, 1, 2, 3, 4), 19, 47, 180, [("stock.yml", {"market": "kr", "dry": "false", "once": "true"})]),
+    ("시장지표 밤", (0, 1, 2, 3, 4), 22, 47, 60, [("market.yml", {"dry": "false"})]),
 ]
 
 
@@ -36,18 +37,18 @@ def now():
 
 
 def due(t):
-    """지금 채워야 할 (이름, 정해진 시각, 워크플로들). 정해진 시각 ≤ 지금 < 정해진 시각 + 3시간."""
+    """지금 채워야 할 (이름, 정해진 시각, 워크플로들). 정해진 시각 ≤ 지금 < 정해진 시각 + 채우는 시간."""
     out = []
-    for nm, days, h, m, wfs in JOBS:
+    for nm, days, h, m, win, wfs in JOBS:
         at = t.normalize() + pd.Timedelta(hours=h, minutes=m)
-        if t.weekday() in days and at <= t < at + WINDOW:
+        if t.weekday() in days and at <= t < at + pd.Timedelta(minutes=win):
             out.append((nm, at, wfs))
     return out
 
 
 def started_since(wf, since):
     """since 뒤에 시작된 그 워크플로 실행이 있는가(예약·손 실행 모두, 실패 포함: 실패를 되풀이해 한투에 거듭 접속하지 않게).
-    아침(07:47~10:47)과 저녁(19:47~22:47) 창이 겹치지 않으므로 시각만으로 시장이 갈림."""
+    stock.yml 아침(07:47~10:47)과 저녁(19:47~22:47) 창이 겹치지 않으므로 시각만으로 시장이 갈림."""
     r = requests.get(f"{API}/actions/workflows/{wf}/runs", headers=H,
                      params={"created": f">={since.tz_convert('UTC'):%Y-%m-%dT%H:%M:%SZ}", "per_page": 20}, timeout=30)
     r.raise_for_status()

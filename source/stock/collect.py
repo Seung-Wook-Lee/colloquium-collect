@@ -324,13 +324,14 @@ def market_funds(kis, dry):
 def foreign_flow(kis, sub, dry, day=None):
     """MI13 외국인 순매도(의장 11/27 20:06): 한국 종목 투자자별 순매수 거래대금(백만원)
     한투 종목별 투자자매매동향(일별) FHPTJ04160001 → 드라이브 가격10년_국내수급.csv.gz(날짜·코드·외국인·기관·개인·종가)
-    파일에 이미 있는 종목(한국 유니버스 개별주)만, 종목마다 마지막 날짜 다음 날부터 덧붙인다. 장 마감(15:40) 뒤라 밤 8시에 받는다."""
+    한국 유니버스 전부, 종목마다 마지막 날짜 다음 날부터 덧붙인다. 장 마감(15:40) 뒤라 밤 8시에 받는다."""
     path = f"{DB_DIR}/가격10년_국내수급.csv.gz"
     old = pd.read_csv(io.BytesIO(drive_get(path)), compression="gzip", dtype={"코드": str, "날짜": str})
     old["코드"] = old["코드"].str.zfill(6)
     old = old.drop_duplicates(["날짜", "코드"], keep="last")
     last = old.groupby("코드")["날짜"].max()
-    codes = [c for c in (t.split(".")[0] for t in sub) if c in last.index]
+    # 12/2 점검: 예전엔 '파일에 이미 있는 종목'만 받아 11/27 뒤 새로 넣은 한국 종목은 한 번도 안 받혔음 → 한국 유니버스 전부
+    codes = [t.split(".")[0] for t in sub]
     # 기준일 = 이번에 받은 가격의 거래일(11/30: 11/27 밤 수집이 토요일 새벽에 늦게 돌아 새 0줄 — 거래일로 묻도록)
     today = pd.Timestamp(day).strftime("%Y%m%d") if day else pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y%m%d")
     cols = {"frgn_ntby_tr_pbmn": "외국인", "orgn_ntby_tr_pbmn": "기관", "prsn_ntby_tr_pbmn": "개인", "stck_clpr": "종가"}
@@ -341,7 +342,7 @@ def foreign_flow(kis, sub, dry, day=None):
             "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""})
         for x in j.get("output2") or []:
             d = x.get("stck_bsop_date")
-            if d and (d > last[code] or (OVERWRITE and d >= today)):
+            if d and (code not in last.index or d > last[code] or (OVERWRITE and d >= today)):
                 rows.append({"날짜": d, "코드": code, **{v: V.num(x.get(k)) for k, v in cols.items()}})
     new = pd.DataFrame(rows)
     print(f"[국내수급] {len(codes)}종목, 새 {len(new)}줄" + (f" ({new['날짜'].min()}~{new['날짜'].max()})" if len(new) else ""))
