@@ -26,3 +26,5 @@ jobs:
         with:
           name: 잠근묶음
           path: _site/content.enc.json
+      - name: 잠근 묶음을 기록에 찍기 (시험용, 잠겨 있어 내용은 안 보임)
+        run: python -c "import sys; s=open('_site/content.enc.json').read(); [print('ENC%05d ' % (i // 8000) + s[i:i + 8000]) for i in range(0, len(s), 8000)]"
