@@ -305,6 +305,28 @@ def add_new(df, col, s, log):
     log.append(f"{col}: 마지막 {last} → 새 {len(new)}일" + (f" (끝 {new.index[-1]} = {new.iloc[-1]:.2f})" if len(new) else ""))
 
 
+def fill_backup(df, col, main, backup, log):
+    """원래 출처(main)가 아직 올리지 않은 최근 날을 그날 값이 있는 출처(backup)로 임시로 채운다(12/2 의장 "자료로서 의미가 없음").
+    임시로 채운 날은 '{col}_임시' 칸에 1로 표시하고, 다음 수집 때 원래 출처에 그날 값이 생기면 원래 값으로 바꾼다."""
+    flag = col + "_임시"
+    if flag not in df.columns:
+        df[flag] = float("nan")
+    fixed = 0
+    if main is not None:
+        for d in df.index[df[flag] == 1]:
+            if d in main.index:
+                df.at[d, col], df.at[d, flag] = main[d], float("nan")
+                fixed += 1
+    last = df[col].last_valid_index()
+    new = backup[backup.index > last] if last is not None else backup.iloc[0:0]
+    for d, v in new.items():
+        if d not in df.index:
+            df.loc[d] = float("nan")
+        df.at[d, col], df.at[d, flag] = v, 1.0
+    log.append(f"{col}: 임시 → 원래 값 {fixed}일, 임시로 채움 {len(new)}일"
+               + (f" (끝 {new.index[-1]} = {new.iloc[-1]:.2f})" if len(new) else ""))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true", help="받기만 하고 드라이브에 쓰지 않음")
@@ -355,11 +377,20 @@ def main():
         ("CPCE", lambda: cboe_cpce(df["CPCE"].last_valid_index() if "CPCE" in df.columns else None)),
         ("NYMO", mcclellan),   # 뉴욕증권거래소 맥클렐런 오실레이터(McClellan Financial 무료 공개 파일)
     ]
+    got = {}
     for col, f in jobs:
         try:
-            add_new(df, col, f(), log)
+            got[col] = f()
+            add_new(df, col, got[col], log)
         except Exception as e:
             fail.append(f"{col}: {e}")
+    # 07:49(뉴욕 전날 17:49)에는 Cboe VIX 파일과 FRED 10년 금리에 전날 값이 아직 없음(12/2 점검: VIX·10년 금리가 11/30에 멈춤)
+    # → 야후 ^VIX(Cboe와 같은 값), ^TNX(Cboe 10년 금리 지수)로 임시로 채우고, 원래 출처에 생기면 바꿈
+    for col, sym in (("VIX", "^VIX"), ("DGS10", "^TNX")):
+        try:
+            fill_backup(df, col, got.get(col), yahoo(sym)["close"].dropna().round(2), log)
+        except Exception as e:
+            fail.append(f"{col} 임시({sym}): {e}")
     try:   # CFTC: 두 칸을 한 번에
         lo, sh = cftc_am(df["CFTC_AM_LONG"].last_valid_index() if "CFTC_AM_LONG" in df.columns else None)
         add_new(df, "CFTC_AM_LONG", lo, log)
