@@ -66,12 +66,16 @@ def make(D, when, path):
     du = max(P[t].last_valid_index() for t in us)
     dk = max(P[t].last_valid_index() for t in kr)
     sub = f"{when} 보고서 · 자료 날짜 미국 {du:%Y-%m-%d} · 한국 {dk:%Y-%m-%d} · 회의 종목 {len(T)}개"
-    # 1장: 맨 위 RSI(14일) 낮은 순 그래프(미국·한국), 30·70 기준선, 그다음 오늘 달라진 것
+    # 1장: ① 판정 ② RSI 그래프 ③ 달라진 것 ④ 주목
     pg = a4.Page(3, "3. 차트센터 · 1/2", sub)
-    for title, ts in (("① RSI(14일), 미국 종목 (낮은 순, 30 이하 과매도 · 70 이상 과매수)", us),
-                      ("② RSI(14일), 한국 종목 (낮은 순, 30 이하 과매도 · 70 이상 과매수)", kr)):
+    rsi_all = T.reindex(us + kr)["C01"].astype(float).dropna()
+    pg.section("① 오늘의 판정")
+    pg.kpis([("5개월선 위 미국 종목", f"{cnt(T, us)} / {int(T.reindex(us)['C06'].notna().sum())}", f"전 거래일 {cnt(T0, us)}"),
+             ("5개월선 위 한국 종목", f"{cnt(T, kr)} / {int(T.reindex(kr)['C06'].notna().sum())}", f"전 거래일 {cnt(T0, kr)}"),
+             ("RSI 30 이하 · 70 이상", f"{int((rsi_all <= 30).sum())} · {int((rsi_all >= 70).sum())}", "과매도 · 과매수 종목 수")])
+    for title, ts in (("② RSI(14일) 낮은 순 · 미국 종목 (30 이하 과매도 파랑, 70 이상 과매수 빨강)", us), ("   한국 종목", kr)):
         pg.section(title)
-        ax = pg.axes(2.0)
+        ax = pg.axes(1.6)
         x = T.reindex(ts)["C01"].astype(float).dropna().sort_values()
         ax.bar([NAME.get(t, t) for t in x.index], x.values,
                color=["#1f5fd6" if v <= 30 else ("#e0313b" if v >= 70 else "#9ca3af") for v in x.values])
@@ -79,19 +83,21 @@ def make(D, when, path):
             ax.axhline(y_, color=a4.INK, lw=0.6, ls="--")
         ax.set_ylim(0, 100)
         ax.tick_params(axis="x", labelrotation=60)
-        pg.y += 0.45
-    pg.section("③ 오늘 달라진 것")
-    pg.para(head, weight="bold", gap=0.3)
+        pg.y += 0.4
+    pg.section("③ 달라진 것")
     for s_ in (lines or [TEMPLATE["none"]])[:MAX_LINES]:
         pg.para("· " + s_, gap=0.3)
     if len(lines) > MAX_LINES:
         pg.para(f"· 이 밖에 {len(lines) - MAX_LINES}건은 2장 표에 있습니다.", color=a4.GREY, gap=0.3)
-    pg.foot("계산: analysis/report/chart_report.py (깃허브), 기준은 analysis/chart/chart.py. 고르는 규칙 세 가지와 문장 틀은 코드에 고정, "
-            "AI 해석 없음. 그래프 색: 30 이하 파랑, 70 이상 빨강.")
+    pg.section("④ 주목 종목: RSI(14일) 양 끝")
+    srt = rsi_all.sort_values()
+    pg.two_lists("가장 낮은 3개 (과매도 쪽)", [f"{NAME.get(t, t)}  RSI {R.fmt(v, 0)}" for t, v in srt.iloc[:3].items()],
+                 "가장 높은 3개 (과매수 쪽)", [f"{NAME.get(t, t)}  RSI {R.fmt(v, 0)}" for t, v in srt.iloc[::-1][:3].items()])
+    pg.foot("계산: analysis/report/chart_report.py (깃허브), 기준은 analysis/chart/chart.py. 고르는 규칙 세 가지와 문장 틀은 코드에 고정, AI 해석 없음.")
 
     # 2장: 표(내용 그대로, 줄 간격 넓힘)와 5개월선 위 종목 수
     pg2 = a4.Page(3, "3. 차트센터 · 2/2", sub)
-    pg2.section("④ 회의 종목 차트 기준")
+    pg2.section("⑤ 회의 종목 차트 기준")
     rows, sty = [], []
     for t in us + kr:
         x = T.loc[t]
@@ -105,13 +111,16 @@ def make(D, when, path):
         sty.append([None, None, R.updown(d1), None, None, None, R.updown(x["C06"]), None, None, R.updown(x["C10"]),
                     R.updown(x.get("C13")), None])
     pg2.table(["종목", "종가", "하루 %", "RSI", "MACD", "50−200일", "5개월선 %", "52주 고가 %", "12개월 %", "장기선 %", "200일선 %", "업종 순위"],
-              rows, [1.0, 0.72, 0.52, 0.36, 0.45, 0.62, 0.66, 0.72, 0.6, 0.6, 0.62, 0.55], styles=sty, gap=0.24)
-    pg2.section(f"⑤ 5개월선 위 종목 수, 최근 1년 (빨강 = 미국 {len(us)}개 중, 검정 = 한국 {len(kr)}개 중)")
-    ax = pg2.axes(1.0)
+              rows, [1.0, 0.72, 0.52, 0.36, 0.45, 0.62, 0.66, 0.72, 0.6, 0.6, 0.62, 0.55], styles=sty, gap=0.19)
+    pg2.section(f"5개월선 위 종목 수, 최근 1년 (빨강 = 미국 {len(us)}개 중, 검정 = 한국 {len(kr)}개 중)")
+    ax = pg2.axes(0.7)
     start = max(du, dk) - pd.Timedelta(days=365)
     for ts, col, lab in ((us, "#dc2626", "미국"), (kr, "#111827", "한국")):
         n = pd.concat({t: above5(P[t]) for t in ts}, axis=1)[start:].dropna(how="all")
         ax.step(n.index, n.sum(axis=1), where="post", color=col, lw=1.3)
-    pg2.foot("장기선 = 미국 150일선, 한국 120일선. 하루 %·5개월선·장기선·200일선: 오름 빨강, 내림 파랑. "
-             "업종 순위 = 같은 층 안 3달 수익률 순위 / 층 종목 수.")
+    pg2.section("⑥ 기준과 출처")
+    for s_ in ["RSI Wilder 1978 · MACD Appel 1979 · 50−200일 Murphy 1999 · 52주 고가 George·Hwang 2004",
+               "12개월 Jegadeesh·Titman 1993 · 장기선 미국 150일(Minervini 2013)·한국 120일(경기선) · 200일 Murphy 1999",
+               "업종 순위 = 같은 층 안 3달 수익률 순위 / 층 종목 수 · 색: 오름 빨강, 내림 파랑"]:
+        pg2.para("· " + s_, gap=0.24, width=100)
     return a4.save_pages([pg, pg2], path)
