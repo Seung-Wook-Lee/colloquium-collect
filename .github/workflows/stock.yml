@@ -32,6 +32,10 @@ on:
         description: "true면 그날 줄을 새 값으로 덮어씀"
         required: false
         default: "false"
+      once:
+        description: "true면 오늘 이미 받았을 때 한투에 접속하지 않고 끝냄(수집 시계가 씀)"
+        required: false
+        default: "false"
 
 concurrency:
   group: stock-db
@@ -59,6 +63,7 @@ jobs:
             [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
             [ "${{ inputs.value_only }}" = "true" ] && D="$D --value-only"
             [ "${{ inputs.overwrite }}" = "true" ] && D="$D --overwrite"
+            [ "${{ inputs.once }}" = "true" ] && D="$D --once"
           else   # 예약: 시(UTC) 22·23 = 미국, 10~12 = 한국
             case "${{ github.event.schedule }}" in
               *" 22 "*|*" 23 "*) M=us ;;
