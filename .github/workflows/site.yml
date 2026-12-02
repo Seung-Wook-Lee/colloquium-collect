@@ -1,0 +1,28 @@
+# 홈페이지 회의 화면만 시험으로 만들어 보기 (올리지는 않음). 실제 올리기는 report.yml.
+name: 홈페이지 시험
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests numpy plotly cryptography
+      - name: 회의 화면
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: python analysis/site/build.py out _site/content.enc.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 잠근묶음
+          path: _site/content.enc.json

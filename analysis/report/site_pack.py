@@ -37,9 +37,13 @@ def pack(out_dir):
 
 
 def lock(payload, pubkey_path):
+    return lock_bytes(json.dumps(payload, ensure_ascii=False).encode(), pubkey_path)
+
+
+def lock_bytes(raw, pubkey_path):
     pub = serialization.load_pem_public_key(open(pubkey_path, "rb").read())
     key, iv = AESGCM.generate_key(bit_length=256), os.urandom(12)
-    data = AESGCM(key).encrypt(iv, json.dumps(payload, ensure_ascii=False).encode(), None)   # 끝 16바이트 = 확인값
+    data = AESGCM(key).encrypt(iv, raw, None)   # 끝 16바이트 = 확인값
     ek = pub.encrypt(key, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
     return {"key": b64(ek), "iv": b64(iv), "data": b64(data)}
 
