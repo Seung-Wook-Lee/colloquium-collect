@@ -4,85 +4,189 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Studio Tom & Soo Daily Meeting</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.1.0/plotly.min.js"></script>
 <style>
-:root { --bg:#f7f8fa; --card:#fff; --fg:#111827; --muted:#5b6474; --line:#d9dee6;
-  --font:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
-@media (prefers-color-scheme: dark) { :root { --bg:#121417; --card:#1b1e23; --fg:#eef0f3; --muted:#a3abb8; --line:#2c3139; color-scheme:dark } }
+/* 회의 화면 모양은 app/style.py(CSS)가 묶음 안에 같이 들어옴. 여기는 홈페이지 뼈대만 */
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--fg); font-family:var(--font); font-size:18px; line-height:1.6; }
-header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line);
-  padding:14px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left)); }
-.wrap { max-width:900px; margin:0 auto; }
-h1 { font-size:22px; margin:0; }
-.sub { color:var(--muted); margin:2px 0 10px; font-size:15px; }
-nav { display:flex; gap:8px; overflow-x:auto; padding-bottom:2px; }
-nav button { flex:none; display:flex; align-items:center; gap:8px; font:inherit; font-size:17px; font-weight:600;
-  padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
-nav button[aria-selected="true"] { border-color:var(--fg); box-shadow:inset 0 0 0 1px var(--fg); }
-.no { width:26px; height:26px; border-radius:50%; color:#fff; display:grid; place-items:center; font-size:14px; }
-main { padding:18px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
-.page { display:block; width:100%; height:auto; background:#fff; border:1px solid var(--line); border-radius:6px; margin:0 0 18px; }
-.pdf { font-size:16px; margin:0 0 14px; }
-.pdf a { color:#2563eb; }
-.msg { color:var(--muted); }
+body { margin:0; background:#f4f6f9; color:#111827; font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif; }
+.wrap { max-width:1500px; margin:0 auto; padding:22px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
+.view { display:none; } .view.on { display:block; }
+.made { font-size:0.8rem; color:#6b7280; margin:-6px 0 14px; }
+.cols { display:grid; gap:14px; margin:0 0 12px; align-items:start; }
+.cols.gap-large { gap:28px; } .cols.gap-medium { gap:18px; }
+@media (max-width: 760px) { .cols { grid-template-columns:1fr !important; } }
+.card { margin:0 0 14px; }
+.root > h1, #home h1 { margin:0 0 6px; }
+button { font-family:inherit; cursor:pointer; }
+div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px; border:1px solid #d1d5db; background:#fff;
+  font-size:0.95rem; font-weight:700; color:#111827; margin:6px 0 0; }
+.go-meet { display:block; width:100%; min-height:64px; margin:0 0 16px; border:none; border-radius:14px; color:#fff;
+  font-size:1.35rem; font-weight:800; background:linear-gradient(135deg,#0f172a,#334155); box-shadow:0 6px 18px rgba(15,23,42,.25); }
+.bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
+.bar .close { min-height:40px; padding:0 16px; border-radius:10px; border:1px solid #d1d5db; background:#fff; font-weight:700; font-size:0.95rem; }
+.seg { display:inline-flex; border:1px solid #d1d5db; border-radius:8px; overflow:hidden; background:#fff; flex-wrap:wrap; }
+.seg button { border:none; background:transparent; padding:4px 10px; font-size:0.75rem; color:#374151; min-height:26px; }
+.seg button.sel { background:#111827; color:#fff; }
+.st-key-card_mi_lights .seg { background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.15); }
+.st-key-card_mi_lights .seg button { color:#e5e7eb; }
+.st-key-card_mi_lights .seg button.sel { background:#e5e7eb; color:#0f172a; }
+.per { margin:4px 0 4px; }
+.pl { min-height:200px; }
+.rep h2 { font-size:1.2rem; margin:26px 0 10px; padding:8px 14px; color:#fff; border-radius:10px; }
+.rep img { display:block; width:100%; max-width:900px; height:auto; background:#fff; border:1px solid #e5e7eb; border-radius:6px; margin:0 auto 16px; }
+.msg { color:#6b7280; }
 </style>
 </head>
 <body>
-<header><div class="wrap">
-  <h1>Studio Tom &amp; Soo Daily Meeting</h1>
-  <p class="sub" id="sub">보고서를 여는 중입니다.</p>
-  <nav id="tabs" role="tablist"></nav>
-</div></header>
-<main><div class="wrap" id="view"><p class="msg">잠시만 기다려 주십시오.</p></div></main>
+<div class="wrap">
+  <div id="home" class="view on"><p class="msg">잠시만 기다려 주십시오. 자료를 여는 중입니다.</p></div>
+  <div id="center" class="view"></div>
+  <div id="meet" class="view"></div>
+</div>
 <script>
-// 보고서 그림은 content.enc.json에 잠겨 있음(센터 보고서 워크플로가 만들 때마다 바뀜).
+// 회의 화면과 보고서는 content.enc.json에 잠겨 있음(report.yml이 만들 때마다 바뀜).
 // 아래 열쇠는 이 화면 전체가 비밀번호로 잠겨 있어서 비밀번호를 넣은 사람만 볼 수 있음.
 const PRIVATE_JWK = __PRIVATE_JWK__;
 const COLOR = {1:"#059669", 2:"#ca8a04", 3:"#dc2626", 4:"#2563eb", 5:"#7c3aed"};
-const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const PERIOD = {"1개월":1, "3개월":3, "6개월":6, "1년":12, "3년":36, "5년":60, "10년":120, "전체":0};
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+let D = null, BONG = "일봉";
+const per = {};      // 그래프 번호 → 고른 기간
 
-async function open_() {
-  const r = await fetch("content.enc.json?t=" + Date.now());
-  const e = await r.json();
+async function unlock() {
+  const e = await (await fetch("content.enc.json?t=" + Date.now())).json();
   const rsa = await crypto.subtle.importKey("jwk", PRIVATE_JWK, {name:"RSA-OAEP", hash:"SHA-256"}, false, ["decrypt"]);
-  const raw = await crypto.subtle.decrypt({name:"RSA-OAEP"}, rsa, b(e.key));
+  const raw = await crypto.subtle.decrypt({name:"RSA-OAEP"}, rsa, b64(e.key));
   const aes = await crypto.subtle.importKey("raw", raw, {name:"AES-GCM"}, false, ["decrypt"]);
-  const plain = await crypto.subtle.decrypt({name:"AES-GCM", iv:b(e.iv)}, aes, b(e.data));
-  return JSON.parse(new TextDecoder().decode(plain));
+  const z = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64(e.iv)}, aes, b64(e.data));
+  const s = new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(s).text());
 }
 
-function show(d, i) {
-  const c = d.centers[i];
-  document.querySelectorAll("nav button").forEach((x, k) => x.setAttribute("aria-selected", k === i));
-  const v = document.getElementById("view");
-  v.replaceChildren();
-  if (c.url) {
-    const p = document.createElement("p"); p.className = "pdf";
-    const a = document.createElement("a"); a.href = c.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "PDF로 열기 (구글 드라이브)";
-    p.append(a); v.append(p);
+// ---------- 봉(일·주·월)과 기간 ----------
+const isDate = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v);
+const t = v => Date.parse(v.slice(0, 10) + "T00:00:00Z");
+function bongKey(v) {
+  if (BONG === "월봉") return v.slice(0, 7);
+  const d = new Date(t(v)); d.setUTCDate(d.getUTCDate() + (5 - d.getUTCDay() + 7) % 7);   // 그 주 금요일
+  return d.toISOString().slice(0, 10);
+}
+function resample(tr) {
+  if (BONG === "일봉" || !Array.isArray(tr.x) || tr.x.length < 3 || !isDate(tr.x[0])) return tr;
+  const keep = [];
+  tr.x.forEach((v, i) => { const k = bongKey(v); if (keep.length && keep[keep.length - 1].k === k) keep[keep.length - 1].i = i; else keep.push({k, i}); });
+  const n = tr.x.length, pick = a => Array.isArray(a) && a.length === n ? keep.map(o => a[o.i]) : a;
+  const o = Object.assign({}, tr, {x: pick(tr.x), y: pick(tr.y), customdata: pick(tr.customdata), text: pick(tr.text)});
+  if (tr.marker) o.marker = Object.assign({}, tr.marker, {color: pick(tr.marker.color)});
+  return o;
+}
+function pad(lo, hi) { const d = (hi - lo) * 0.06 || Math.abs(hi) * 0.05 || 1; return [lo - d, hi + d]; }
+function axisVals(data, shapes, ax, from) {   // ax = "y", "y2" …
+  const v = [];
+  for (const tr of data) if ((tr.yaxis || "y") === ax && Array.isArray(tr.y))
+    tr.y.forEach((y, i) => { if (y != null && isFinite(y) && (!from || !Array.isArray(tr.x) || !isDate(tr.x[i]) || t(tr.x[i]) >= from)) v.push(+y); });
+  for (const s of shapes || []) if (s.type === "line" && (s.yref || "y") === ax && s.y0 === s.y1 && isFinite(s.y0)) v.push(+s.y0);
+  return v;
+}
+function draw(el) {
+  const f = D.meeting.figs[+el.dataset.i];
+  const data = f.data.map(resample);
+  const L = JSON.parse(JSON.stringify(f.layout || {}));
+  (L.annotations || []).forEach(a => { if (typeof a.text === "string") a.text = a.text.replace(/\((일봉|주봉|월봉)\)/, `(${BONG})`); });
+  const p = per[el.dataset.i];
+  let last = -Infinity, first = Infinity;
+  for (const tr of data) if (Array.isArray(tr.x)) for (const v of tr.x) if (isDate(v)) { last = Math.max(last, t(v)); first = Math.min(first, t(v)); }
+  if (p !== undefined && isFinite(last)) {
+    let from = first;
+    if (PERIOD[p]) { const d = new Date(last); d.setUTCMonth(d.getUTCMonth() - PERIOD[p]); from = d.getTime(); }
+    for (const k of Object.keys(L).filter(k => /^xaxis\d*$/.test(k)).concat(L.xaxis ? [] : ["xaxis"])) {
+      L[k] = Object.assign({}, L[k], {range: [new Date(from).toISOString().slice(0, 10), new Date(last + 86400000).toISOString().slice(0, 10)], autorange: false});
+    }
+    for (const k of Object.keys(L).filter(k => /^yaxis\d*$/.test(k))) {
+      const ax = "y" + k.slice(5), r = L[k].range, all = axisVals(f.data, f.layout.shapes, ax, null);
+      if (!r || !all.length) continue;
+      const a = pad(Math.min(...all), Math.max(...all));
+      if (Math.abs(a[0] - r[0]) > 1e-6 * Math.max(1, Math.abs(r[0])) || Math.abs(a[1] - r[1]) > 1e-6 * Math.max(1, Math.abs(r[1]))) continue;  // 고정 눈금
+      const vis = axisVals(data, f.layout.shapes, ax, from);
+      if (vis.length) L[k].range = pad(Math.min(...vis), Math.max(...vis));
+    }
   }
-  c.pages.forEach((g, k) => {
-    const im = document.createElement("img"); im.className = "page"; im.alt = `${c.name} ${k + 1}쪽`;
-    im.src = "data:image/png;base64," + g; v.append(im);
+  Plotly.react(el, data, L, {displayModeBar:false, scrollZoom:false, responsive:true});
+}
+function seg(opts, sel, on) {
+  const w = document.createElement("div"); w.className = "seg";
+  for (const o of opts) {
+    const b = document.createElement("button"); b.textContent = o; if (o === sel) b.className = "sel";
+    b.onclick = () => { w.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); on(o); };
+    w.append(b);
+  }
+  return w;
+}
+function charts(root) {
+  root.querySelectorAll(".pl").forEach(el => {
+    if (el.dataset.per && !el.previousElementSibling?.classList.contains("per")) {
+      if (per[el.dataset.i] === undefined) per[el.dataset.i] = el.dataset.per;
+      const w = document.createElement("div"); w.className = "per";
+      w.append(seg(Object.keys(PERIOD), per[el.dataset.i], o => { per[el.dataset.i] = o; draw(el); }));
+      el.before(w);
+    }
+    draw(el);
   });
-  try { localStorage.setItem("tab", i); } catch (_) {}
-  scrollTo(0, 0);
 }
 
-open_().then(d => {
-  document.getElementById("sub").textContent = `${d.when} 보고서 · 만든 시각 ${d.made}`;
-  const nav = document.getElementById("tabs");
-  d.centers.forEach((c, i) => {
-    const bt = document.createElement("button"); bt.role = "tab";
-    const n = document.createElement("span"); n.className = "no"; n.style.background = COLOR[c.no] || "#6b7280"; n.textContent = c.no;
-    bt.append(n, document.createTextNode(c.name)); bt.onclick = () => show(d, i); nav.append(bt);
-  });
-  let t = 0; try { t = Math.min(+localStorage.getItem("tab") || 0, d.centers.length - 1); } catch (_) {}
-  if (d.centers.length) show(d, t);
-}).catch(() => {
-  document.getElementById("sub").textContent = "보고서를 열지 못했습니다. 다음 보고서가 만들어지면 다시 열어 주십시오.";
-  document.getElementById("view").replaceChildren();
+// ---------- 화면 셋: 첫 화면 · 센터 · 회의장 ----------
+function show(id) { document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === id)); scrollTo(0, 0); }
+function home() { show("home"); try { history.replaceState(null, "", "#"); } catch (_) {} }
+function openCenter(n) {
+  const c = document.getElementById("center");
+  c.innerHTML = "";
+  const top = document.createElement("div"); top.className = "bar";
+  const close = () => { const b = document.createElement("button"); b.className = "close"; b.textContent = "← 닫기 (첫 화면으로)"; b.onclick = home; return b; };
+  top.append(close());
+  if (n == 1) top.append(seg(D.meeting.bong, BONG, o => { BONG = o; document.querySelectorAll("#center .pl").forEach(draw); }));
+  const body = document.createElement("div");
+  body.innerHTML = D.meeting.sections[n] || "<p class='msg'>이 센터 화면을 만들지 못했습니다.</p>";
+  const bot = document.createElement("div"); bot.className = "bar"; bot.append(close());
+  c.append(top, body, bot);
+  show("center");
+  charts(body);
+  try { history.replaceState(null, "", "#c" + n); } catch (_) {}
+}
+function openMeet() {
+  const m = document.getElementById("meet");
+  if (!m.dataset.done) {
+    const top = document.createElement("div"); top.className = "bar";
+    const b = document.createElement("button"); b.className = "close"; b.textContent = "← 닫기 (첫 화면으로)"; b.onclick = home;
+    const r = D.reports;
+    const s = document.createElement("span"); s.className = "msg"; s.textContent = r.when ? `${r.when} 보고서 · 만든 시각 ${r.made}` : "보고서가 아직 없습니다.";
+    top.append(b, s);
+    const rep = document.createElement("div"); rep.className = "rep";
+    for (const c of r.centers) {
+      const h = document.createElement("h2"); h.style.background = COLOR[c.no] || "#334155"; h.textContent = `${c.no}. ${c.name}`;
+      rep.append(h);
+      c.pages.forEach((g, k) => { const im = document.createElement("img"); im.alt = `${c.name} ${k + 1}쪽`; im.loading = "lazy"; im.src = "data:image/png;base64," + g; rep.append(im); });
+    }
+    m.append(top, rep);
+    m.dataset.done = 1;
+  }
+  show("meet");
+  try { history.replaceState(null, "", "#meet"); } catch (_) {}
+}
+
+unlock().then(d => {
+  D = d;
+  const h = document.getElementById("home");
+  h.innerHTML = d.meeting.home;
+  const title = h.querySelector("h1");
+  const made = document.createElement("div"); made.className = "made"; made.textContent = `만든 시각 ${d.made}` + (d.meeting.error ? ` · ${d.meeting.error}` : "");
+  const go = document.createElement("button"); go.className = "go-meet"; go.textContent = "회의장 (다섯 센터 보고서)"; go.onclick = openMeet;
+  (title || h.firstChild).after(made, go);
+  document.body.addEventListener("click", e => { const b = e.target.closest("button[data-open]"); if (b) openCenter(+b.dataset.open); });
+  const hs = location.hash;
+  if (hs === "#meet") openMeet(); else if (/^#c\d$/.test(hs)) openCenter(+hs[2]);
+}).catch(err => {
+  document.getElementById("home").innerHTML = "<p class='msg'>자료를 열지 못했습니다. 잠시 뒤 다시 열어 주십시오.</p>";
+  console.error(err);
 });
 </script>
 </body>
