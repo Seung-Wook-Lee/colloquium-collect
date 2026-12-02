@@ -1,13 +1,12 @@
-# 미국 공매도 잔고 새 결제일 (source/stock/short_update.py, FINRA, 한투 접속 없음)
-# 수집 시계(clock.yml)가 화~토 09:07에 실행. 손으로도 실행.
-name: 공매도 수집
+# 한 달 2번: 미국 공매도 잔고 (source/semimonthly, FINRA 공식 일정표) — 매일 판정(gate.yml)이 T일 때 실행. 손으로도 실행.
+name: 한 달 2번 수집
 
 on:
   workflow_dispatch:
     inputs:
       dry:
         description: "true면 받기만 하고 드라이브에 쓰지 않음"
-        required: true
+        required: false
         default: "false"
 
 concurrency:
@@ -30,4 +29,4 @@ jobs:
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
         run: |
           D=""; [ "${{ inputs.dry }}" = "true" ] && D="--dry"
-          cd source/stock && python short_update.py $D
+          cd source/semimonthly && python short.py $D

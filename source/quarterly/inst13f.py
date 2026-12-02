@@ -6,7 +6,7 @@
   같은 이름 CUSIP이 여럿이면 보유 금액이 가장 큰 것(보통주). 이름이 달라 못 찾는 것은 CUSIP_FIX에 손으로 적는다.
 - 드라이브 가격10년_13F.csv.gz: 분기말·ticker·cusip·발행사·기관수·보유주식 (있는 분기는 다시 받지 않음).
 
-실행: python source/stock/inst13f.py [--n 9] [--dry]
+실행: python source/quarterly/inst13f.py [--n 9] [--dry]
 """
 import argparse
 import gzip
@@ -17,7 +17,10 @@ import zipfile
 import pandas as pd
 import requests
 
-from collect import DB_DIR, drive_get, drive_put
+import os  # noqa: E402
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stock"))
+from collect import DB_DIR, drive_get, drive_put  # noqa: E402
 
 UA = {"User-Agent": "colloquium-research research-bot"}
 PAGE = "https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets"

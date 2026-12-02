@@ -3,7 +3,7 @@
 - 파일에 있는 종목 전부, 파일의 가장 이른 '종목별 마지막 결제일' 다음 날부터 FINRA에 한 번에 물음.
 - 같은 결제일·종목 줄은 새 값으로 바꿈(FINRA 정정 반영).
 
-실행: python source/stock/short_update.py [--dry]
+실행: python source/semimonthly/short.py [--dry]
 """
 import argparse
 import time
@@ -11,7 +11,11 @@ import time
 import pandas as pd
 import requests
 
-from fill_one import FINRA, F, put, read
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stock"))
+from fill_one import FINRA, F, put, read  # noqa: E402
 
 
 def ask(tickers, start):

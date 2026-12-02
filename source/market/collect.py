@@ -96,23 +96,6 @@ def cboe_cpce(last):
     return pd.Series(out, dtype=float, index=pd.Index(list(out), dtype=object))   # 새 날이 없어도 글자 날짜 칸
 
 
-def cftc_am(last):
-    """CFTC 금융 선물 거래자 보고서(선물만) — E-mini S&P 500 자산운용사 매수·매도 계약 수(주별, 보고 기준일)"""
-    since = last or (pd.Timestamp.today() - pd.DateOffset(years=10)).strftime("%Y-%m-%d")
-    r = requests.get("https://publicreporting.cftc.gov/resource/gpe5-46if.json", headers=UA, timeout=120, params={
-        "$where": f"cftc_contract_market_code='13874A' AND report_date_as_yyyy_mm_dd > '{since}'",
-        "$select": "report_date_as_yyyy_mm_dd,asset_mgr_positions_long,asset_mgr_positions_short",
-        "$order": "report_date_as_yyyy_mm_dd", "$limit": 5000})
-    r.raise_for_status()
-    d = pd.DataFrame(r.json())
-    if d.empty:
-        e = pd.Series(dtype=float, index=pd.Index([], dtype=object))
-        return e, e
-    d.index = pd.to_datetime(d["report_date_as_yyyy_mm_dd"]).dt.strftime("%Y-%m-%d")
-    return (pd.to_numeric(d["asset_mgr_positions_long"], errors="coerce").dropna(),
-            pd.to_numeric(d["asset_mgr_positions_short"], errors="coerce").dropna())
-
-
 def aaii():
     """AAII 투자심리 조사 전체 이력(엑셀): 날짜, 강세 %, 약세 %"""
     r = requests.get("https://www.aaii.com/files/surveys/sentiment.xls", headers=UA, timeout=60)
@@ -131,70 +114,6 @@ def aaii():
     if bull.max() <= 1.5:          # 0.35 같은 비율이면 %로
         bull, bear = bull * 100, bear * 100
     return bull, bear
-
-
-FS_URL = "https://advantage.factset.com/hubfs/Website/Resources%20Section/Research%20Desk/Earnings%20Insight/EarningsInsight_{}.pdf"
-FS_PE = re.compile(r"forward\s+12-month\s+P/E\s+ratio\s+(?:for\s+the\s+S&P\s+500\s+)?is\s+(\d{1,2}\.\d)", re.I)
-
-
-FS_ODD = []   # 200·404가 아닌 응답(막힘 확인용)
-
-
-def _fs_get(u):
-    """404면 None, 막히거나 끊기면 쉬었다가 4번까지 다시"""
-    for i in range(4):
-        try:
-            g = requests.get(u, headers={"User-Agent": "colloquium-collect"}, timeout=60)
-            if g.status_code == 200:
-                return g.content
-            if g.status_code == 404:
-                return None
-            FS_ODD.append(g.status_code)
-        except Exception as e:
-            FS_ODD.append(type(e).__name__)
-        time.sleep(10 * (i + 1))
-    return None
-
-
-def _fs_week(fri):
-    """그 주 보고서(금요일, 없으면 목요일·수요일·월요일 날짜, 뒤에 A 붙은 판) → (날짜, PER) 또는 None"""
-    from pypdf import PdfReader
-    for d in (fri, fri - pd.Timedelta(days=1), fri - pd.Timedelta(days=2), fri + pd.Timedelta(days=3)):   # 추수감사절 주는 수요일 판
-        for suf in ("", "A"):
-            c = _fs_get(FS_URL.format(f"{d:%m%d%y}{suf}"))
-            if c and c[:4] == b"%PDF":
-                txt = " ".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(c)).pages[:3])
-                m = FS_PE.search(txt)
-                if m:
-                    return d, float(m.group(1))
-    return None
-
-
-def factset_fill(have):
-    """한 번만: 10년 안에서 SP_FWD_PE가 비어 있는 주(막힘 429 등으로 못 받은 주)를 다시 받음"""
-    from concurrent.futures import ThreadPoolExecutor
-    have = pd.to_datetime(pd.Index(have))
-    fris = [f for f in pd.date_range(pd.Timestamp.today() - pd.DateOffset(years=10), pd.Timestamp.today(), freq="W-FRI")
-            if not ((have >= f - pd.Timedelta(days=1)) & (have <= f + pd.Timedelta(days=3))).any()]
-    with ThreadPoolExecutor(2) as ex:
-        got = [x for x in ex.map(_fs_week, fris) if x]
-    if FS_ODD:
-        print(f"[팩트셋 PER 채우기] 404 아닌 실패 {len(FS_ODD)}번: {pd.Series(FS_ODD).astype(str).value_counts().to_dict()}")
-    print(f"[팩트셋 PER 채우기] 빈 주 {len(fris)}주 중 {len(got)}주 받음")
-    return pd.Series([v for _, v in got], index=pd.Index([d.strftime("%Y-%m-%d") for d, _ in got], dtype=object), dtype=float).sort_index()
-
-
-def factset_pe(last=None):
-    """팩트셋 Earnings Insight 주간 보고서의 S&P500 향후 12개월 PER. last 다음 주부터, 없으면 10년치."""
-    from concurrent.futures import ThreadPoolExecutor
-    start = pd.Timestamp(last) + pd.Timedelta(days=1) if last is not None else pd.Timestamp.today() - pd.DateOffset(years=10)
-    fris = list(pd.date_range(start, pd.Timestamp.today(), freq="W-FRI"))
-    with ThreadPoolExecutor(3) as ex:
-        got = [x for x in ex.map(_fs_week, fris) if x]
-    if FS_ODD:
-        print(f"[팩트셋 PER] 404 아닌 실패 {len(FS_ODD)}번: {pd.Series(FS_ODD).astype(str).value_counts().to_dict()}")
-    print(f"[팩트셋 PER] 금요일 {len(fris)}주 중 {len(got)}주 받음" + (f", 마지막 {got[-1][0]:%Y-%m-%d} {got[-1][1]}" if got else ""))
-    return pd.Series([v for _, v in got], index=pd.Index([d.strftime("%Y-%m-%d") for d, _ in got], dtype=object), dtype=float).sort_index()
 
 
 def sp_fwd_eps():
@@ -330,7 +249,6 @@ def fill_backup(df, col, main, backup, log):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true", help="받기만 하고 드라이브에 쓰지 않음")
-    ap.add_argument("--fill-pe", action="store_true", help="SP_FWD_PE 빈 주만 다시 받아 채움(다른 자료는 받지 않음)")
     a = ap.parse_args()
 
     out = drive("get", path=DB)
@@ -342,23 +260,6 @@ def main():
     print(f"[읽기] 시장지표 {df.shape}, 마지막 날짜 {df.index[-1]}")
 
     log, fail = [], []
-    if a.fill_pe:
-        f = factset_fill(df["SP_FWD_PE"].dropna().index)
-        for d, val in f.items():
-            if d not in df.index:
-                df.loc[d] = float("nan")
-            if pd.isna(df.at[d, "SP_FWD_PE"]):
-                df.at[d, "SP_FWD_PE"] = val
-        df = df.sort_index()
-        df.index.name = name
-        print(f"[채움] SP_FWD_PE {len(f)}주, 지금 값 있는 주 {df['SP_FWD_PE'].notna().sum()}")
-        if not a.dry:
-            buf = io.BytesIO()
-            with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as g:
-                g.write(df.to_csv().encode("utf-8"))
-            drive("put", path=DB, data=base64.b64encode(buf.getvalue()).decode(), mime="application/x-gzip")
-            print("[끝] 드라이브에 씀")
-        return
     start = (pd.Timestamp.today() - pd.Timedelta(days=60)).strftime("%Y-%m-%d")
     jobs = [
         ("DGS10", lambda: fred("DGS10", start)),
@@ -373,7 +274,7 @@ def main():
         ("DGS2", lambda: fred("DGS2", start if "DGS2" in df.columns and df["DGS2"].notna().any()
                               else (pd.Timestamp.today() - pd.DateOffset(years=10)).strftime("%Y-%m-%d"))),
         # SP_FWD_EPS(sp_fwd_eps): S&P 다우존스 사이트가 자동 접속을 막음(403, 11/30) → 의장 결정 전까지 받지 않음
-        ("SP_FWD_PE", lambda: factset_pe(df["SP_FWD_PE"].last_valid_index() if "SP_FWD_PE" in df.columns else None)),
+        # SP_FWD_PE(팩트셋, 주 1번)·CFTC(주 1번)는 source/weekly에서 받음(12/2 주기별로 나눔)
         ("CPCE", lambda: cboe_cpce(df["CPCE"].last_valid_index() if "CPCE" in df.columns else None)),
         ("NYMO", mcclellan),   # 뉴욕증권거래소 맥클렐런 오실레이터(McClellan Financial 무료 공개 파일)
     ]
@@ -391,12 +292,6 @@ def main():
             fill_backup(df, col, got.get(col), yahoo(sym)["close"].dropna().round(2), log)
         except Exception as e:
             fail.append(f"{col} 임시({sym}): {e}")
-    try:   # CFTC: 두 칸을 한 번에
-        lo, sh = cftc_am(df["CFTC_AM_LONG"].last_valid_index() if "CFTC_AM_LONG" in df.columns else None)
-        add_new(df, "CFTC_AM_LONG", lo, log)
-        add_new(df, "CFTC_AM_SHORT", sh, log)
-    except Exception as e:
-        fail.append(f"CFTC: {e}")
     # AAII(aaii): 사이트가 자동 접속을 막음(403, 11/30) → 의장 결정 전까지 받지 않음
     # 하이일드 칸은 BAMLH0A0HYM2와 같은 값(예전부터 두 칸) → 같이 채운다
     if "하이일드" in df.columns and "BAMLH0A0HYM2" in df.columns:

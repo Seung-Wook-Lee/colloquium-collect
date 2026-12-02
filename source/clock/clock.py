@@ -26,7 +26,9 @@ H = {"Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN', '')}", "Accept": 
 JOBS = [
     ("미국", (1, 2, 3, 4, 5), 7, 47, 180, [("stock.yml", {"market": "us", "dry": "false", "once": "true"}),
                                            ("market.yml", {"dry": "false"})]),
-    ("시장지표 다시", (1, 2, 3, 4, 5), 9, 7, 60, [("market.yml", {"dry": "false"}), ("short.yml", {"dry": "false"})]),
+    ("시장지표 다시", (1, 2, 3, 4, 5), 9, 7, 60, [("market.yml", {"dry": "false"})]),
+    ("판정 아침", (0, 1, 2, 3, 4, 5, 6), 9, 17, 60, [("gate.yml", {"dry": "false"})]),   # 주 1번·한 달 2번·분기 T/F
+    ("판정 밤", (0, 1, 2, 3, 4, 5, 6), 21, 7, 60, [("gate.yml", {"dry": "false"})]),
     ("한국", (0, 1, 2, 3, 4), 19, 47, 180, [("stock.yml", {"market": "kr", "dry": "false", "once": "true"})]),
     ("시장지표 밤", (0, 1, 2, 3, 4), 22, 47, 60, [("market.yml", {"dry": "false"})]),
 ]

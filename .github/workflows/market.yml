@@ -11,10 +11,6 @@ on:
         description: "true면 받기만 하고 드라이브에 쓰지 않음"
         required: true
         default: "true"
-      fill_pe:
-        description: "true면 S&P500 PER(팩트셋) 빈 주만 다시 받아 채움"
-        required: false
-        default: "false"
 
 concurrency:
   group: market-db
@@ -38,5 +34,4 @@ jobs:
         run: |
           D=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry }}" = "true" ]; then D="--dry"; fi
-          if [ "${{ inputs.fill_pe }}" = "true" ]; then D="$D --fill-pe"; fi
           python source/market/collect.py $D
