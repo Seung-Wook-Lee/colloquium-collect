@@ -15,10 +15,17 @@ import xml.etree.ElementTree as ET
 import requests
 
 DART = "https://opendart.fss.or.kr/api"
-ACC = {"매출": (["ifrs-full_Revenue"], ["매출액", "영업수익", "수익(매출액)", "매출"]),
-       "영업이익": (["dart_OperatingIncomeLoss"], ["영업이익", "영업이익(손실)"]),
-       "순이익": (["ifrs-full_ProfitLoss", "ifrs-full_ProfitLossAttributableToOwnersOfParent"],
-               ["당기순이익", "당기순이익(손실)", "분기순이익", "반기순이익"])}
+# 11/27 전 드라이브 자료와 같은 항목. IS = 손익계산서(분기 보고서의 당기 금액이 3개월치), CF = 현금흐름표(누적이라 앞 보고서 누적을 뺌)
+ACC = {"매출": ("IS", ["ifrs-full_Revenue"], ["매출액", "영업수익", "수익(매출액)", "매출"]),
+       "매출총이익": ("IS", ["ifrs-full_GrossProfit"], ["매출총이익", "매출총이익(손실)"]),
+       "영업이익": ("IS", ["dart_OperatingIncomeLoss"], ["영업이익", "영업이익(손실)"]),
+       "세전이익": ("IS", ["ifrs-full_ProfitLossBeforeTax"], ["법인세비용차감전순이익", "법인세비용차감전순이익(손실)"]),
+       "순이익": ("IS", ["ifrs-full_ProfitLoss", "ifrs-full_ProfitLossAttributableToOwnersOfParent"],
+                ["당기순이익", "당기순이익(손실)", "분기순이익", "반기순이익"]),
+       "희석EPS": ("IS", ["ifrs-full_DilutedEarningsLossPerShare"], ["희석주당이익", "희석주당이익(손실)", "희석주당순이익"]),
+       "영업현금흐름": ("CF", ["ifrs-full_CashFlowsFromUsedInOperatingActivities"], ["영업활동현금흐름", "영업활동으로인한현금흐름"]),
+       "설비투자": ("CF", ["ifrs-full_PurchaseOfPropertyPlantAndEquipment"], ["유형자산의취득"])}
+PREV = {"반기": "11013", "3분기": "11012", "사업": "11014"}   # 현금흐름표 누적에서 뺄 앞 보고서
 RC = {"1분기": ("11013", "03-31"), "반기": ("11012", "06-30"), "3분기": ("11014", "09-30"), "사업": ("11011", "12-31")}
 _CC = {}
 ERR = []
@@ -79,8 +86,8 @@ def _amt(v):
 
 
 def _pick(rows, k):
-    ids, names = ACC[k]
-    rows = [x for x in rows if x.get("sj_div") in ("IS", "CIS")]
+    sj, ids, names = ACC[k]
+    rows = [x for x in rows if x.get("sj_div") in (("IS", "CIS") if sj == "IS" else ("CF",))]
     for i in ids:
         for x in rows:
             if x.get("account_id") == i:
@@ -101,7 +108,7 @@ def _rows(cc, year, rc):
 
 
 def one_report(code, ticker, rcept_dt, report_nm):
-    """보고서 하나 → [{ticker, 항목, 분기말, 공시일, 값}]"""
+    """보고서 하나 → [{ticker, 항목, 분기말, 공시일, 값}] (값은 그 분기 3개월치)"""
     m = re.search(r"\((\d{4})\.(\d{2})\)", report_nm)
     if not m:
         return []
@@ -112,15 +119,35 @@ def one_report(code, ticker, rcept_dt, report_nm):
     rows = _rows(cc, year, rc)
     if not rows:
         return []
-    q3 = _rows(cc, year, "11014") if kind == "사업" else []
+    prev = _rows(cc, year, PREV[kind]) if kind in PREV else []
     out = []
-    for k in ACC:
+    for k, (sj, _, _) in ACC.items():
         x = _pick(rows, k)
         v = _amt(x.get("thstrm_amount")) if x else None
-        if kind == "사업" and v is not None:
-            y = _pick(q3, k)
-            cum = _amt(y.get("thstrm_add_amount")) if y else None
-            v = v - cum if cum is not None else None
         if v is not None:
+            if sj == "IS" and kind == "사업":          # 연간 − 3분기 누적
+                y = _pick(prev, k)
+                cum = _amt(y.get("thstrm_add_amount")) if y else None
+                v = v - cum if cum is not None else None
+            elif sj == "CF" and kind in PREV:          # 누적 − 앞 보고서 누적
+                y = _pick(prev, k)
+                cum = _amt(y.get("thstrm_amount")) if y else None
+                v = v - cum if cum is not None else None
+        if v is not None:
+            if k == "설비투자":
+                v = abs(v)
             out.append({"ticker": ticker, "항목": k, "분기말": f"{year}-{qe}", "공시일": rcept_dt, "값": v})
     return out
+
+
+def check(code, ticker, year, kind, D):
+    """시험: 그 분기를 다시 계산해 드라이브 값과 나란히 출력(쓰지 않음)"""
+    nm = f"{'사업보고서' if kind == '사업' else '반기보고서' if kind == '반기' else '분기보고서'} ({year}.{RC[kind][1][:2]})"
+    r = one_report(code, ticker, "", nm)
+    x = D[(D["ticker"] == ticker) & (D["분기말"] == f"{year}-{RC[kind][1]}")]
+    old = x.groupby("항목")["값"].last()
+    for y in r:
+        o = old.get(y["항목"])
+        o = float(o) if o is not None and str(o) != "nan" else None
+        same = "같음" if o is not None and abs(o - y["값"]) <= max(1, abs(o) * 1e-6) else "다름"
+        print(f"[대조] {ticker} {year}-{RC[kind][1]} {y['항목']}: 새 {y['값']:,.0f} / 드라이브 {o if o is None else f'{o:,.0f}'} {same}")
