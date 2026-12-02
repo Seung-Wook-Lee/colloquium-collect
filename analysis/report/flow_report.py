@@ -85,11 +85,16 @@ def make(D, when, path):
     codes = [t.split(".")[0] for t in kr]
     tot = F[F["코드"].isin(codes)].groupby("날짜")["외국인"].sum() / 100      # 억 원
     n_short = sum(1 for s_ in lines if s_.startswith("[미국]") and "공매도" in s_)
+    m = D.get("m")
+    lev = (m["CFTC_LEV_LONG"] - m["CFTC_LEV_SHORT"]).dropna() if m is not None and "CFTC_LEV_LONG" in m else pd.Series(dtype=float)
+    am = (m["CFTC_AM_LONG"] - m["CFTC_AM_SHORT"]).dropna() if m is not None and "CFTC_AM_LONG" in m else pd.Series(dtype=float)
     pg = a4.Page(4, "4. 수급분석센터 · 1/2", sub)
     pg.section("① 오늘의 판정")
-    pg.kpis([("외국인 20일 순매수 한국 종목", f"{int((f1 > 0).sum())} / {len(f1)}", f"전 거래일 {int((f10 > 0).sum())} · {last:%m-%d}"),
-             ("오늘 외국인 순매수 합 (한국)", f"{R.fmt(tot.iloc[-1] if len(tot) else None, 0, True)}억", "회의 종목 합"),
-             ("새 공매도 자료 (미국)", f"{n_short}종목", "FINRA 2주마다")])
+    pg.kpis([("외국인 20일 순매수 종목", f"{int((f1 > 0).sum())} / {len(f1)}", f"전 거래일 {int((f10 > 0).sum())} · {last:%m-%d}"),
+             ("오늘 외국인 순매수 합", f"{R.fmt(tot.iloc[-1] if len(tot) else None, 0, True)}억", "회의 종목 합"),
+             ("새 공매도 자료 (미국)", f"{n_short}종목", "FINRA 2주마다"),
+             ("헤지펀드 S&P 선물 순매수", R.fmt(lev.iloc[-1] / 1000 if len(lev) else None, 0, True) + "천 계약",
+              f"지난주 {R.fmt(lev.iloc[-2] / 1000 if len(lev) > 1 else None, 0, True)} · {pd.Timestamp(lev.index[-1]):%m/%d}" if len(lev) else "")])
     pg.section("② 한국 회의 종목 외국인 순매수 합, 날마다 최근 6달 (억 원, 빨강 = 사들임 · 파랑 = 팔아 치움)")
     ax = pg.axes(2.4)
     s6 = tot[last - pd.Timedelta(days=183):]
@@ -115,7 +120,7 @@ def make(D, when, path):
                      R.fmt(x.get("FLOW04"), 2, True), R.fmt(x.get("FLOW05"), 2)])
         sty.append([None, R.updown(x.get("FLOW01")), R.updown(x.get("FLOW02")), None, R.updown(x.get("FLOW04")), None])
     pg2.table(["종목", "외국인 20일 %", "기관 20일 %", "같이 산 날", "개인 20일 %", "거래량 급증 (배)"], rows,
-              [1.3, 1.2, 1.2, 1.0, 1.2, 1.3], styles=sty, gap=0.21)
+              [1.3, 1.2, 1.2, 1.0, 1.2, 1.3], styles=sty, gap=0.19)
     pg2.section("⑤ 미국 회의 종목 (공매도 = FINRA 2주마다, 기관 보유 = SEC 13F 지난 분기 대비)")
     rows = []
     for t in us:
@@ -124,10 +129,19 @@ def make(D, when, path):
                      str(x.get("공매도 결제일")) if pd.notna(x.get("공매도 결제일")) else "–",
                      R.fmt(x.get("FLOW05"), 1, True), R.fmt(x.get("13F 기관수"), 0)])
     pg2.table(["종목", "공매도 커버일수", "공매도 잔고 변화 %", "거래량 급증 (배)", "공매도 결제일", "기관 보유 변화 %", "기관 수"], rows,
-              [1.05, 1.05, 1.2, 1.05, 1.0, 1.05, 0.7], gap=0.21)
+              [1.05, 1.05, 1.2, 1.05, 1.0, 1.05, 0.7], gap=0.19)
+    if len(lev):
+        pg2.section("미국 S&P 500 선물 순매수, 최근 1년 (천 계약, 빨강 = 헤지펀드 등 레버리지 펀드, 검정 = 자산운용사)")
+        ax = pg2.axes(0.7)
+        for x_, col in ((lev, "#dc2626"), (am, "#111827")):
+            x_ = x_.copy()
+            x_.index = pd.to_datetime(x_.index)
+            x_ = x_[x_.index > x_.index[-1] - pd.Timedelta(days=365)] / 1000
+            ax.plot(x_.index, x_.values, color=col, lw=1.3)
+        ax.axhline(0, color=a4.INK, lw=0.6)
     pg2.section("⑥ 기준과 출처")
-    for s_ in ["한국 = 한투 국내 수급(외국인·기관·개인 순매수), 미국 = FINRA 공매도 잔고·SEC 13F.",
+    for s_ in ["한국 = 한투 국내 수급(외국인·기관·개인 순매수), 미국 = FINRA 공매도 잔고·SEC 13F·CFTC 금융 선물 거래자 보고서(화요일 기준, 금요일 공개).",
                "같이 산 날 = 최근 20거래일 중 외국인·기관이 함께 순매수한 날 수. 색: 사들임 빨강, 팔아 치움 파랑."]:
-        pg2.para("· " + s_, gap=0.26)
+        pg2.para("· " + s_, gap=0.24, width=100)
     return a4.save_pages([pg, pg2], path)
 
