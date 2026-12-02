@@ -1,6 +1,6 @@
 """주 1번 자료 (source/weekly) — 매일 gate가 T(새 자료가 출처에 올라옴)일 때만 실행.
 
-- CFTC 금융 선물 거래자 보고서: E-mini S&P 500 자산운용사 매수·매도(화요일 기준, 보통 금요일 미국 동부 15:30 공개) → 시장지표 CFTC_AM_LONG·CFTC_AM_SHORT (MI10)
+- CFTC 금융 선물 거래자 보고서: E-mini S&P 500 자산운용사 매수·매도(화요일 기준, 보통 금요일 미국 동부 15:30 공개) → 시장지표 CFTC_AM_LONG·CFTC_AM_SHORT (MI10), 레버리지 펀드(헤지펀드 등) CFTC_LEV_LONG·CFTC_LEV_SHORT (수급분석센터)
 - 팩트셋 Earnings Insight 주간 보고서: S&P500 향후 12개월 PER(보통 금요일) → 시장지표 SP_FWD_PE (MI20)
 - 배당: 야후 배당 기록 → 가격10년_배당 (밸류센터 V06)
 
@@ -22,12 +22,13 @@ import db  # noqa: E402
 UA = {"User-Agent": "Mozilla/5.0"}
 
 
-def cftc_am(last):
-    """CFTC 금융 선물 거래자 보고서(선물만) — E-mini S&P 500 자산운용사 매수·매도 계약 수(주별, 보고 기준일)"""
+def cftc_am(last, who="asset_mgr"):
+    """CFTC 금융 선물 거래자 보고서(선물만) — E-mini S&P 500 매수·매도 계약 수(주별, 보고 기준일).
+    who = asset_mgr(자산운용사) 또는 lev_money(레버리지 펀드 = 헤지펀드 등)"""
     since = last or (pd.Timestamp.today() - pd.DateOffset(years=10)).strftime("%Y-%m-%d")
     r = requests.get("https://publicreporting.cftc.gov/resource/gpe5-46if.json", headers=UA, timeout=120, params={
         "$where": f"cftc_contract_market_code='13874A' AND report_date_as_yyyy_mm_dd > '{since}'",
-        "$select": "report_date_as_yyyy_mm_dd,asset_mgr_positions_long,asset_mgr_positions_short",
+        "$select": f"report_date_as_yyyy_mm_dd,{who}_positions_long,{who}_positions_short",
         "$order": "report_date_as_yyyy_mm_dd", "$limit": 5000})
     r.raise_for_status()
     d = pd.DataFrame(r.json())
@@ -35,8 +36,8 @@ def cftc_am(last):
         e = pd.Series(dtype=float, index=pd.Index([], dtype=object))
         return e, e
     d.index = pd.to_datetime(d["report_date_as_yyyy_mm_dd"]).dt.strftime("%Y-%m-%d")
-    return (pd.to_numeric(d["asset_mgr_positions_long"], errors="coerce").dropna(),
-            pd.to_numeric(d["asset_mgr_positions_short"], errors="coerce").dropna())
+    return (pd.to_numeric(d[f"{who}_positions_long"], errors="coerce").dropna(),
+            pd.to_numeric(d[f"{who}_positions_short"], errors="coerce").dropna())
 
 
 FS_URL = "https://advantage.factset.com/hubfs/Website/Resources%20Section/Research%20Desk/Earnings%20Insight/EarningsInsight_{}.pdf"
@@ -120,6 +121,9 @@ def job_cftc(dry):
     df = db.read_market()
     lo, sh = cftc_am(df["CFTC_AM_LONG"].last_valid_index() if "CFTC_AM_LONG" in df.columns else None)
     n = add_new(df, "CFTC_AM_LONG", lo) + add_new(df, "CFTC_AM_SHORT", sh)
+    # 레버리지 펀드(헤지펀드 등) 같은 보고서, 처음엔 10년치
+    lo, sh = cftc_am(df["CFTC_LEV_LONG"].last_valid_index() if "CFTC_LEV_LONG" in df.columns else None, "lev_money")
+    n += add_new(df, "CFTC_LEV_LONG", lo) + add_new(df, "CFTC_LEV_SHORT", sh)
     if n and not dry:
         db.write_market(df)
         print("[드라이브] 시장지표 씀")
