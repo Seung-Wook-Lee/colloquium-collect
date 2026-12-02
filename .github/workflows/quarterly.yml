@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       job:
-        description: "13f, nport, sec"
+        description: "13f, nport, sec, dart"
         required: true
         default: 13f
       tickers:
@@ -35,6 +35,7 @@ jobs:
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          DART_KEY: ${{ secrets.DART_KEY }}
         run: |
           D=""; [ "${{ inputs.dry }}" = "true" ] && D="--dry"
           cd source/quarterly && python quarterly.py --job "${{ inputs.job }}" --tickers "${{ inputs.tickers }}" $D

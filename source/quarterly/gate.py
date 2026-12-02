@@ -7,7 +7,8 @@
    → 오늘이 분기 끝 + 60일 이후이고, 그 분기 묶음이 드라이브에 없으면 T.
 3. 미국 재무 (SEC 10-Q·10-K): 10-Q 마감 분기 끝 + 40일, 10-K 마감 사업연도 끝 + 60일(대형 상장사).
    → 오늘이 분기 끝 + 1~50일(4분기는 1~75일) 안이면 매일 EDGAR에서 새 공시 확인, 새 공시가 있는 종목만 T.
-4. 한국 재무 (DART 분기·반기·사업보고서): 마감 분기 끝 + 45일(사업보고서 + 90일). 받는 코드와 DART 키가 없어 F(허락 대기).
+4. 한국 재무 (DART 분기·반기·사업보고서, 키 DART_KEY): 마감 분기 끝 + 45일(사업보고서 + 90일).
+   → 오늘이 분기 끝 + 1~50일(4분기 + 1~95일) 안이면 매일 DART에서 새 정기보고서 확인, 새 보고서가 있는 종목만 T.
 """
 import datetime as dt
 
@@ -68,5 +69,18 @@ def check_sec(today, newer):
     return ("분기", "미국 재무(SEC)", "F", f"{q} 분기 공시 기간, 새 공시 없음", None)
 
 
-def check_dart(today):
-    return ("분기", "한국 재무(DART)", "F", "받는 코드·DART 키 없음(허락 대기)", None)
+def dart_season(today):
+    for q in quarter_ends(today, back=2):
+        days = (today - q).days
+        if 1 <= days <= (95 if q.month == 12 else 50):
+            return q
+    return None
+
+
+def check_dart(today, newer):
+    q = dart_season(today)
+    if q is None:
+        return ("분기", "한국 재무(DART)", "F", "공시 기간(분기 끝+1~50일, 4분기 +95일) 아님", None)
+    if newer:
+        return ("분기", "한국 재무(DART)", "T", f"{q} 분기 공시 기간, 새 보고서 {len(newer)}종목", ("quarterly.yml", {"job": "dart", "tickers": ",".join(newer)}))
+    return ("분기", "한국 재무(DART)", "F", f"{q} 분기 공시 기간, 새 보고서 없음", None)

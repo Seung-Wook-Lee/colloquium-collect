@@ -1,9 +1,10 @@
 """분기 자료 (source/quarterly) — 매일 gate가 T일 때만 실행.
 
-실행: python source/quarterly/quarterly.py --job 13f|nport|sec [--tickers A,B] [--dry]
+실행: python source/quarterly/quarterly.py --job 13f|nport|sec|dart [--tickers A,B] [--dry]
 - 13f  : SEC 13F 새 묶음(최근 2개 묶음, 늦은 신고 포함) → 가격10년_13F, 받은 묶음 이름을 수집기록_13F에 남김
 - nport: SEC N-PORT 새 분기 묶음 → 가격10년_ETF자금월별
 - sec  : 새 10-Q·10-K가 나온 종목만 SEC 재무를 다시 받아 그 종목 줄을 바꿈 → 가격10년_SEC재무
+- dart : 새 정기보고서(분기·반기·사업)가 접수된 한국 종목만 → 가격10년_DART재무 (공시일 = DART 접수일)
 """
 import argparse
 import os
@@ -58,9 +59,51 @@ def job_sec(tickers, dry):
         print("[드라이브] 가격10년_SEC재무 씀")
 
 
+def kr_tickers():
+    """한국 개별주 = 10년치 종가 파일의 .KS·.KQ 칸(ETF는 DART 정기보고서가 없어 저절로 빠짐)"""
+    import io
+    P = pd.read_csv(io.BytesIO(db.get("가격10년_종가.csv.gz")), compression="gzip", index_col=0, nrows=1)
+    return [c for c in P.columns if c.endswith((".KS", ".KQ"))]
+
+
+def dart_newer(D):
+    """종목마다 드라이브 마지막 공시일 뒤 DART에 새 정기보고서가 있는가 → {ticker: [(접수번호, 접수일, 보고서명)]}"""
+    import dart
+    last = D.groupby("ticker")["공시일"].max() if len(D) else pd.Series(dtype=str)
+    out = {}
+    for t in kr_tickers():
+        since = last.get(t, "2016-01-01")
+        r = [x for x in dart.reports(t.split(".")[0], since) if x[1] > since]
+        if r:
+            out[t] = r
+    return out
+
+
+def job_dart(tickers, dry):
+    import dart
+    D = db.read_long("가격10년_DART재무", dtype={"ticker": str})
+    new = dart_newer(D)
+    if tickers:
+        new = {t: v for t, v in new.items() if t in tickers}
+    rows = []
+    for t, reps in new.items():
+        for no, dt_, nm in reps:
+            r = dart.one_report(t.split(".")[0], t, dt_, nm)
+            print(f"[DART] {t} {nm} 접수 {dt_} → {len(r)}칸 " + ", ".join(f"{x['항목']} {x['값']:,.0f}" for x in r))
+            rows += r
+    print(f"[DART] 새 보고서 종목 {len(new)}개, 새 칸 {len(rows)}개, 오류 {dart.ERR[:3]}")
+    if not rows:
+        return
+    A = pd.concat([D, pd.DataFrame(rows)], ignore_index=True).drop_duplicates(["ticker", "항목", "분기말"], keep="first")
+    print(f"[DART재무] {len(D)} → {len(A)}줄")
+    if not dry:
+        db.write_long("가격10년_DART재무", A)
+        print("[드라이브] 가격10년_DART재무 씀")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--job", required=True, choices=["13f", "nport", "sec"])
+    ap.add_argument("--job", required=True, choices=["13f", "nport", "sec", "dart"])
     ap.add_argument("--tickers", default="")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
@@ -68,8 +111,10 @@ def main():
         job_13f(a.dry)
     elif a.job == "nport":
         job_nport(a.dry)
-    else:
+    elif a.job == "sec":
         job_sec([t for t in a.tickers.split(",") if t], a.dry)
+    else:
+        job_dart([t for t in a.tickers.split(",") if t], a.dry)
 
 
 if __name__ == "__main__":
