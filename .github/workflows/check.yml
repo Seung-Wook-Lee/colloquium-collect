@@ -40,8 +40,13 @@ on:
           - check_trash_samples2
           - check_fresh
           - check_sources
+          - check_dispatch
           - check_naver_frgn
           - check_naver_frgn
+
+permissions:
+  actions: write
+  contents: read
 
 jobs:
   run:
@@ -60,6 +65,7 @@ jobs:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
           FRED_KEY: ${{ secrets.FRED_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SCRIPT: ${{ inputs.script }}
         run: |
           python "analysis/market_index/${SCRIPT}.py" | tee out.txt
