@@ -1,4 +1,4 @@
-"""5. 퀀트센터 (뚜지) A4 보고서. Q01 S&P 500 주봉 이동평균 묶음(analysis/quant/quant.py)만. 주 단위.
+"""5. 퀀트센터 A4 보고서. Q01 S&P 500 주봉 이동평균 묶음(analysis/quant/quant.py)만. 주 단위.
 규칙 1: 단계가 지난주와 달라짐. 규칙 2: '가장 위 선 대비 %'가 자기 10년(주봉) 기록 하위·상위 5% 안.
 규칙 3: 이번 주 등락률이 자기 1년(52주) 주간 등락률 표준편차의 2배를 넘음.
 """
@@ -42,7 +42,7 @@ def make(D, when, path):
     if k:
         lines.append(TEMPLATE["move"].format(v=R.fmt(r.iloc[-1], 1, True), k=R.fmt(k, 1)))
 
-    pg = a4.Page(5, "5. 퀀트센터 (뚜지)", f"{when} 보고서 · S&P 500 주봉 · 이번 주 마지막 거래일 {T.index[-1]:%Y-%m-%d}")
+    pg = a4.Page(5, "5. 퀀트센터", f"{when} 보고서 · S&P 500 주봉 · 이번 주 마지막 거래일 {T.index[-1]:%Y-%m-%d}")
     pg.section("① 이번 주 달라진 것")
     pg.para(TEMPLATE["head"].format(d=f"{T.index[-1]:%m-%d}", s=int(z["단계"]), sn=z["단계 이름"], px=R.fmt(z["S&P 500"], 1),
                                     top=R.fmt(z["가장 위 선 대비%"], 1, True), up=int(z["오르는 선"])), weight="bold")

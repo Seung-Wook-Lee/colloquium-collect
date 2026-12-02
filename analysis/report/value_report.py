@@ -1,4 +1,4 @@
-"""2. 밸류센터 (미스 밸류) A4 보고서. 회의 종목 목록(analysis/watchlist.py)만.
+"""2. 밸류센터 A4 보고서. 회의 종목 목록(analysis/watchlist.py)만.
 규칙 1: 최근 3일 안에 새 실적 공시(SEC·DART 공시일) / 나스닥100 대비 3달 상대 강도(V12)의 부호가 바뀜.
 규칙 2: PER이 자기 10년 기록의 하위·상위 5% 안 (PER 기록이 250일 미만이면 쓰지 않음).
 규칙 3: 재무 값은 날마다 움직이지 않아 쓰지 않음.
@@ -66,7 +66,7 @@ def make(D, when, path):
     dk = max(P[t].last_valid_index() for t in kr if t in P)
     sub = f"{when} 보고서 · 가격 날짜 미국 {du:%Y-%m-%d} · 한국 {dk:%Y-%m-%d} · 회의 종목 {len(us + kr)}개"
     # 1장: 그래프 맨 위, 오늘 달라진 것. 줄 간격 넓게.
-    pg = a4.Page(2, "2. 밸류센터 (미스 밸류) · 1/2", sub)
+    pg = a4.Page(2, "2. 밸류센터 · 1/2", sub)
     for title, grp in (("① 나스닥100 대비 3달 상대 강도 (%포인트, 미국 종목)", us), ("② 코스피 대비 3달 상대 강도 (%포인트, 한국 종목)", kr)):
         pg.section(title)
         ax = pg.axes(2.0)
@@ -86,7 +86,7 @@ def make(D, when, path):
             "규칙 3(하루 큰 움직임)은 재무 값이 날마다 움직이지 않아 쓰지 않음.")
 
     # 2장: 표 (내용은 그대로, 줄 간격만 넓힘)
-    pg2 = a4.Page(2, "2. 밸류센터 (미스 밸류) · 2/2", sub)
+    pg2 = a4.Page(2, "2. 밸류센터 · 2/2", sub)
     pg2.section("④ 회의 종목 가치 기준 (재무는 최근 4분기 합 기준)")
     rows, sty = [], []
     for t in us + kr:
