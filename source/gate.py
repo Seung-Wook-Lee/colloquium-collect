@@ -91,7 +91,12 @@ def main():
     if Q.in_filing_season(et) is not None:
         newer = edgar_newer(db.read_long("가격10년_SEC재무", dtype=str))
     rows.append(Q.check_sec(et, newer))
-    rows.append(Q.check_dart(kst))
+    newer_kr = []
+    if Q.dart_season(kst) is not None:
+        sys.path[:0] = [os.path.join(HERE, "quarterly"), os.path.join(HERE, "stock")]
+        import quarterly as QR
+        newer_kr = list(QR.dart_newer(db.read_long("가격10년_DART재무", dtype={"ticker": str})))
+    rows.append(Q.check_dart(kst, newer_kr))
 
     print(f"[판정] 한국 {kst} · 미국 동부 {et}")
     print("| 주기 | 자료 | 판정 | 이유 |\n|---|---|---|---|")
