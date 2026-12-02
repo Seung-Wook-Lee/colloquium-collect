@@ -41,6 +41,7 @@ on:
           - check_fresh
           - check_sources
           - check_dispatch
+          - check_calendar
           - check_naver_frgn
           - check_naver_frgn
 
