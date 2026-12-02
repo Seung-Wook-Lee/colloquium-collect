@@ -132,7 +132,8 @@ def one(q, price, div=np.nan):
     ev = cap + debt - bal(q, "현금") if debt == debt else np.nan
     pos = lambda v: v if v == v and v > 0 else np.nan
     return {
-        "재무 분기": q["매출"].dropna().index[-1].date() if "매출" in q and q["매출"].notna().any() else q.index[-1].date(),
+        "재무 분기": q["매출"].dropna().index[-1].date() if "매출" in q and q["매출"].notna().any()
+        else q.drop(columns=[c for c in ("주식수",) if c in q]).dropna(how="all").index[-1].date(),   # 은행 등 매출 칸 없는 곳: 주식수 줄(공시일)은 분기말이 아님
         "V01": cap / pos(eq),
         "V02": ttm(q, "순이익") / pos(eq) * 100,
         "V03": (sales / pos(ttm(q, "매출", 4)) - 1) * 100,

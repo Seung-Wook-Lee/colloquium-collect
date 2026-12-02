@@ -640,7 +640,7 @@ with box(2):   # 의장 11/30: 고른 센터만 보임
                            "3달 = 63거래일, 6달 = 126거래일, 12달 = 252거래일. 한국 종목은 상대 강도를 보지 않음")
 
 with box(3):   # 의장 11/30: 고른 센터만 보임
-    # 3. 차트 C01~C10·C12 (업종 안 순위는 유니버스 개별주 전체로)
+    # 3. 차트 C01~C13 (업종 안 순위는 유니버스 개별주 전체로)
     st.markdown("<div id='sec-3' class='anchor'></div>", unsafe_allow_html=True)
     st.subheader("3. 차트센터 (미스 차트)")
     st.markdown("<div class='role'>역할: 차트 보고 — 표준 기술적 지표로 강한 종목·약한 종목</div>", unsafe_allow_html=True)
@@ -649,17 +649,17 @@ with box(3):   # 의장 11/30: 고른 센터만 보임
         _uni = [c for c in P.columns if not c.startswith("^")]
         CT = opt(lambda: CHART.table(P, H_, L_, V_, _uni, LAYER))
     with st.container(border=True, key="card_3-1"):
-        st.markdown("<div class='hd'><span class='no'>3-1. 차트 C01~C10·C12</span></div>", unsafe_allow_html=True)
+        st.markdown("<div class='hd'><span class='no'>3-1. 차트 C01~C13</span></div>", unsafe_allow_html=True)
         if CT is None:
             st.markdown("<div class='warn'>가격 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
         else:
             cc = [("C01", "C01 RSI"), ("C02", "C02 MACD%"), ("C03", "C03 볼린저"), ("C04", "C04 스토캐스틱"),
                   ("C05", "C05 50−200일%"), ("C06", "C06 5개월선%"), ("C07", "C07 52주고가%"), ("C08", "C08 12−1달%"),
-                  ("C09", "C09 OBV%"), ("C10", "C10 109주선%"), ("C12", "C12 업종순위")]
+                  ("C09", "C09 OBV%"), ("C10", "C10 장기선%(미국150·한국120일)"), ("C13", "C13 200일선%"), ("C12", "C12 업종순위")]
             dg = {"C02": 2, "C03": 2, "C12": 0}
             st.markdown("<div class='note'>드라이브 10년치 시가·고가·저가·종가·거래량. C11 상대 강도는 밸류 2-3(V12·V13)으로 옮김. "
                         "C12 = 같은 층(업종 묶음) 유니버스 종목 안 3달 수익률 순위(1 = 가장 강함)</div>", unsafe_allow_html=True)
-            col = ("C02", "C05", "C06", "C07", "C08", "C09", "C10")
+            col = ("C02", "C05", "C06", "C07", "C08", "C09", "C10", "C13")
             st.markdown("<div class='note'><b>미국</b></div>", unsafe_allow_html=True)
             num_table(CT, US, cc, dg, color=col)
             st.markdown("<div class='note'><b>한국</b></div>", unsafe_allow_html=True)
@@ -748,7 +748,7 @@ with box(6):   # 의장 11/30: 고른 센터만 보임
                         unsafe_allow_html=True)
             criteria_table(MI_US, MI_KR, MI_VALS, MI_F)
 
-    for _key, _title, _rules in (("card_v_rules", "밸류 V01~V13 기준", VALUE.RULES), ("card_c_rules", "차트 C01~C10·C12 기준", CHART.RULES),
+    for _key, _title, _rules in (("card_v_rules", "밸류 V01~V13 기준", VALUE.RULES), ("card_c_rules", "차트 C01~C13 기준", CHART.RULES),
                                  ("card_fk_rules", "한국 수급 FLOW01~FLOW07 기준", FLOW_KR.RULES),
                                  ("card_fu_rules", "미국 수급 FLOW01~FLOW05 기준", FLOW_US.RULES),
                                  ("card_q_rules", "퀀트 Q01~ 기준", QUANT.RULES)):

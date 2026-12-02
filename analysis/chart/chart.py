@@ -1,4 +1,4 @@
-"""3. 차트센터 (미스 차트) C01~C10·C12 (C11 상대 강도는 11/29 의장 지시로 밸류 V12·V13으로 옮김) — 의장 11/28 0:38 "그냥 만들어", 번호 C01·C02…
+"""3. 차트센터 (미스 차트) C01~C10·C12·C13 (C11 상대 강도는 11/29 의장 지시로 밸류 V12·V13으로 옮김) — 의장 11/28 0:38 "그냥 만들어", 번호 C01·C02…
 드라이브 가격10년_시가·고가·저가·종가·거래량만 읽는다. 기준은 모두 원래 표준(출처 RULES).
 값은 종목마다 마지막 날 하나. '상태'는 표준 기준에 맞으면 강함(+1)·약함(−1)·보통(0).
 """
@@ -15,7 +15,9 @@ RULES = [  # (번호, 이름, 표준 기준, 출처)
     ("C07", "52주 최고가 대비", "최고가에 가까울수록 강함", "George·Hwang, 2004"),
     ("C08", "12개월 모멘텀(최근 1개월 뺌)", "높을수록 강함", "Jegadeesh·Titman, 1993"),
     ("C09", "거래량 누적(OBV) 20일 변화", "가격보다 먼저 오르면 매수세", "Granville, 1963"),
-    ("C10", "109주선 대비", "주봉 종가가 109주선 위 = 지지", "의장 기준(11/22)"),
+    ("C10", "장기 이동평균선 대비(미국 150일선, 한국 120일선)", "종가가 선 위 = 강함",
+     "미국 150일선: Minervini, Trade Like a Stock Market Wizard, 2013 (Trend Template) · 한국 120일선: 국내 증권가 경기선 관례"),
+    ("C13", "200일선 대비", "종가가 200일선 위 = 강함", "Murphy, Technical Analysis of the Financial Markets, 1999"),
     ("C12", "업종 안 순위(3달 수익률)", "같은 층(업종 묶음) 안 순위, 1 = 가장 강함", "Moskowitz·Grinblatt, 1999"),
 ]
 
@@ -27,8 +29,8 @@ def rsi(c, n=14):
     return 100 - 100 / (1 + up / dn)
 
 
-def one(c, h, l, v):
-    """한 종목 → {번호: 값}"""
+def one(c, h, l, v, kr=False):
+    """한 종목 → {번호: 값}. kr = 한국 종목(장기선 120일, 미국은 150일)"""
     c = c.dropna()
     if len(c) < 30:
         return {}
@@ -50,8 +52,9 @@ def one(c, h, l, v):
     obv = (v.fillna(0) * np.sign(c.diff().fillna(0))).cumsum()
     avg = v.iloc[-20:].mean()
     out["C09"] = (obv.iloc[-1] - obv.iloc[-21]) / (avg * 20) * 100 if avg and avg == avg else np.nan  # 20일 거래량 대비 %
-    wk = c.resample("W-FRI").last()
-    out["C10"] = (wk.iloc[-1] / wk.rolling(109).mean().iloc[-1] - 1) * 100 if len(wk) >= 109 else np.nan
+    n = 120 if kr else 150
+    out["C10"] = (c.iloc[-1] / c.iloc[-n:].mean() - 1) * 100 if len(c) >= n else np.nan
+    out["C13"] = (c.iloc[-1] / c.iloc[-200:].mean() - 1) * 100 if len(c) >= 200 else np.nan
     if len(c) > 63:
         out["3달"] = (c.iloc[-1] / c.iloc[-64] - 1) * 100   # C12 순위용
     return out
@@ -68,7 +71,8 @@ def state(no, x):
             "C05": 1 if x > 0 else -1,
             "C06": 1 if x > 0 else -1,
             "C09": 1 if x > 0 else -1,
-            "C10": 1 if x > 0 else -1}.get(no, np.nan)
+            "C10": 1 if x > 0 else -1,
+            "C13": 1 if x > 0 else -1}.get(no, np.nan)
 
 
 def table(C, H, L, Vol, tickers, layer=None):
@@ -78,7 +82,7 @@ def table(C, H, L, Vol, tickers, layer=None):
         if t not in C:
             continue
         rows[t] = one(C[t], H.get(t, pd.Series(dtype=float)), L.get(t, pd.Series(dtype=float)),
-                      Vol.get(t, pd.Series(dtype=float)))
+                      Vol.get(t, pd.Series(dtype=float)), kr=t.endswith((".KS", ".KQ")))
     T = pd.DataFrame(rows).T
     if layer is not None and "3달" in T:
         g = layer.reindex(T.index)["층"]

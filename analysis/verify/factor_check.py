@@ -30,7 +30,7 @@ warnings.filterwarnings("ignore")
 PERIODS = (1, 5, 20)
 YEARS = 10
 # 표준 기준에서 '값이 클수록 뒤 수익이 좋다'면 +1, '작을수록 좋다'면 −1 (chart.py RULES·value.py RULES 글 그대로 옮김)
-EXPECT = {"C01": -1, "C02": 1, "C03": -1, "C04": -1, "C05": 1, "C06": 1, "C07": 1, "C08": 1, "C09": 1, "C10": 1,
+EXPECT = {"C01": -1, "C02": 1, "C03": -1, "C04": -1, "C05": 1, "C06": 1, "C07": 1, "C08": 1, "C09": 1, "C10": 1, "C13": 1,
           "V01": -1, "V02": 1, "V03": 1, "V04": 1, "V05": -1, "V06": 1, "V07": -1, "V08": 1, "V09": 1, "V10": 1, "V11": 1}
 NAME = {no: nm for no, nm, _, _ in CHART.RULES + VALUE.RULES}
 
@@ -52,9 +52,9 @@ def chart_factors(C, H, L, V, days):
     out["C08"] = (C.shift(21) / C.shift(252) - 1) * 100
     obv = (V.fillna(0) * np.sign(C.diff().fillna(0))).cumsum()
     out["C09"] = (obv - obv.shift(20)) / (V.rolling(20, min_periods=18).mean() * 20) * 100
-    wk = C.resample("W-FRI").last()
-    ma = wk.rolling(109, min_periods=98).mean().reindex(C.index, method="ffill")
-    out["C10"] = (C / ma - 1) * 100
+    n = pd.Series([120 if str(t).endswith((".KS", ".KQ")) else 150 for t in C.columns], index=C.columns)
+    out["C10"] = pd.concat({t: (C[t] / C[t].rolling(int(n[t]), min_periods=int(n[t] * 0.9)).mean() - 1) * 100 for t in C.columns}, axis=1)
+    out["C13"] = (C / C.rolling(200, min_periods=180).mean() - 1) * 100
     return {k: v.reindex(days) for k, v in out.items()}
 
 

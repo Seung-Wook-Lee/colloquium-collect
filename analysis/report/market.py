@@ -108,10 +108,19 @@ def build(m, P, V, F, E):
             fresh = (day - s.index[-1]).days <= 4
             today, prev = s.iloc[-1], (s.iloc[-2] if len(s) > 1 else None)
             pct, lo, hi, yrs = pctile(s, day)
+            if vk in WEEKLY:                      # 주 1번 자료: 전 칸 = 지난주 값, 이름에 기준일
+                w = s[s.diff().ne(0)]
+                prev = w.iloc[-2] if len(w) > 1 else None
+                name = f"{name} ({w.index[-1]:%m/%d} 기준)"
+                fresh = (day - s.index[-1]).days <= 8
+            if vk == "MI10" and val.get("MI10 백분위") is not None and len(val["MI10 백분위"].dropna()):
+                pct = float(val["MI10 백분위"].dropna().iloc[-1])   # 기준과 같은 잣대: 최근 52주 백분위
+                y1 = s[s.index > s.index[-1] - pd.Timedelta(days=365)]
+                lo, hi, yrs = float(y1.min()), float(y1.max()), 1.0
         else:
             fresh, today, prev, pct, lo, hi, yrs = False, None, None, None, None, None, None
-        short_hist = yrs is not None and yrs < 9.5
-        period = f"{yrs:.1f}년(자료가 있는 기간)" if short_hist else "10년"
+        short_hist = yrs is not None and yrs < 9.5 and vk != "MI10"
+        period = "최근 52주" if vk == "MI10" else (f"{yrs:.1f}년(자료가 있는 기간)" if short_hist else "10년")
         mark = []
         for t, c in ((us, uc), (kr, kc)):
             if c is None or c not in t or pd.isna(t[c].iloc[-1]):
@@ -145,7 +154,8 @@ def build(m, P, V, F, E):
                         no=no, name=name, d=("+" if dd.iloc[-1] > 0 else "") + fmt(dd.iloc[-1], dg),
                         a=fmt(x.iloc[-2], dg), v=fmt(x.iloc[-1], dg), k=fmt(abs(dd.iloc[-1]) / sd, 1))))
         ext = pct is not None and (pct <= EXT or pct >= 100 - EXT)
-        rows.append([no, name, fmt(today, dg), fmt(prev, dg), fmt(pct, 0) + ("*" if short_hist else "")] + mark + [rule])
+        rows.append([no, name, fmt(today, dg), fmt(prev, dg), fmt(pct, 0) + ("*" if short_hist else "") + ("†" if vk == "MI10" else "")]
+                    + mark + [rule])
         on_style = {"color": "#059669", "weight": "bold"}
         styles.append([None] * 4 + [{"weight": "bold", "color": "#dc2626"} if ext else None]
                       + [on_style if mk.startswith("●") else None for mk in mark] + [None])
@@ -180,7 +190,7 @@ def draw(r, when, path):
     if len(ls) > MAX_LINES:
         pg.para(f"· 이 밖에 {len(ls) - MAX_LINES}건은 아래 표에 있습니다.", color=a4.GREY)
     pg.section("② 바닥권 기준 전체")
-    pg.table(["번호", "항목", "오늘", "전 거래일", "백분위", "미국", "한국", "기준"], r["rows"],   # 의장 12/1 18:47 칸 순서
+    pg.table(["번호", "항목", "오늘", "전 값", "백분위", "미국", "한국", "기준"], r["rows"],   # 의장 12/1 18:47 칸 순서
              [0.45, 2.25, 0.6, 0.7, 0.5, 0.42, 0.42, 1.95], styles=r["styles"])
     pg.section("③ 켜진 기준 수, 최근 1년 (빨강 = 미국, 검정 = 한국)")
     ax = pg.axes(1.0)
@@ -189,7 +199,8 @@ def draw(r, when, path):
         x = t["켜진 수"][start:]
         ax.step(x.index, x.values, where="post", color=c, lw=1.3)
     pg.foot("계산: analysis/report/market.py (깃허브), 규칙과 문장 틀은 코드에 고정, AI 해석 없음. "
-            "백분위 = 지난 10년 중 오늘 값 이하인 날 비율(* = 자료가 10년 안 됨), 붉은 글씨 = 5 이하·95 이상, ● = 켜짐.")
+            "백분위 = 지난 10년 중 오늘 값 이하인 날 비율(* = 자료가 10년 안 됨, † = 최근 52주), 붉은 글씨 = 5 이하·95 이상, ● = 켜짐. "
+            "전 값 = 전 거래일 값, 주 1번 자료(MI10·MI20)는 지난주 값.")
     return pg.save(path)
 
 
