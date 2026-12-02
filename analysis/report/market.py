@@ -178,30 +178,43 @@ def build(m, P, V, F, E):
 
 def draw(r, when, path):
     now = pd.Timestamp.now(tz="Asia/Seoul")
-    pg = a4.Page(1, "1. 마켓센터 · 바닥 가능성",
+    pg = a4.Page(1, "1. 마켓센터 · 바닥 가능성 · 1/2",
                  f"{when} 보고서 · 자료 날짜 미국 {r['du']:%Y-%m-%d} · 한국 {r['dk']:%Y-%m-%d} · 만든 시각 {now:%m-%d %H:%M}")
-    pg.section("① 오늘 달라진 것")
-    for s in r["count"]:
-        pg.para(s, weight="bold")
-    pg.y += 0.03
-    ls = r["lines"] or [TEMPLATE["none"]]
-    for s in ls[:MAX_LINES]:
-        pg.para("· " + s)
-    if len(ls) > MAX_LINES:
-        pg.para(f"· 이 밖에 {len(ls) - MAX_LINES}건은 아래 표에 있습니다.", color=a4.GREY)
-    pg.section("② 바닥권 기준 전체")
-    pg.table(["번호", "항목", "오늘", "전 값", "백분위", "미국", "한국", "기준"], r["rows"],   # 의장 12/1 18:47 칸 순서
-             [0.45, 2.25, 0.6, 0.7, 0.5, 0.42, 0.42, 1.95], styles=r["styles"])
-    pg.section("③ 켜진 기준 수, 최근 1년 (빨강 = 미국, 검정 = 한국)")
-    ax = pg.axes(1.0)
+    us, kr = r["us"], r["kr"]
+    n = lambda t, i: int(t["켜진 수"].iloc[i])  # noqa: E731
+    pg.section("① 오늘의 판정")
+    pg.kpis([("미국 바닥권 기준 켜짐", f"{n(us, -1)} / {int(us['자료 수'].iloc[-1])}", f"전 거래일 {n(us, -2)} · {r['du']:%m-%d} 기준"),
+             ("한국 바닥권 기준 켜짐", f"{n(kr, -1)} / {int(kr['자료 수'].iloc[-1])}", f"전 거래일 {n(kr, -2)} · {r['dk']:%m-%d} 기준"),
+             ("오늘 상태가 바뀐 기준", f"{sum(1 for s_ in r['lines'] if s_.startswith('['))}개", "켜짐·꺼짐 바뀐 것")])
+    pg.section("② 켜진 기준 수, 최근 1년 (빨강 = 미국, 검정 = 한국)")
+    ax = pg.axes(2.6)
     start = r["du"] - pd.Timedelta(days=365)
-    for t, c, lab in ((r["us"], "#dc2626", "미국"), (r["kr"], "#111827", "한국")):
+    for t, c, lab in ((us, "#dc2626", "미국"), (kr, "#111827", "한국")):
         x = t["켜진 수"][start:]
         ax.step(x.index, x.values, where="post", color=c, lw=1.3)
-    pg.foot("계산: analysis/report/market.py (깃허브), 규칙과 문장 틀은 코드에 고정, AI 해석 없음. "
-            "백분위 = 지난 10년 중 오늘 값 이하인 날 비율(* = 자료가 10년 안 됨, † = 최근 52주), 붉은 글씨 = 5 이하·95 이상, ● = 켜짐. "
-            "전 값 = 전 거래일 값, 주 1번 자료(MI10·MI20)는 지난주 값.")
-    return pg.save(path)
+    pg.section("③ 달라진 것")
+    ls = r["lines"] or [TEMPLATE["none"]]
+    for s_ in ls[:MAX_LINES]:
+        pg.para("· " + s_, gap=0.3)
+    if len(ls) > MAX_LINES:
+        pg.para(f"· 이 밖에 {len(ls) - MAX_LINES}건은 2장 표에 있습니다.", color=a4.GREY, gap=0.3)
+    pg.section("④ 지금 켜진 바닥권 기준")
+    on_us = [f"{x[0]} {x[1]}" for x in r["rows"] if x[5] == "●"]
+    on_kr = [f"{x[0]} {x[1]}" for x in r["rows"] if x[6] == "●"]
+    pg.two_lists(f"미국 {len(on_us)}개", on_us, f"한국 {len(on_kr)}개", on_kr, gap=0.27)
+    pg.foot("계산: analysis/report/market.py (깃허브), 규칙과 문장 틀은 코드에 고정, AI 해석 없음.")
+
+    pg2 = a4.Page(1, "1. 마켓센터 · 바닥 가능성 · 2/2",
+                  f"{when} 보고서 · 자료 날짜 미국 {r['du']:%Y-%m-%d} · 한국 {r['dk']:%Y-%m-%d} · 만든 시각 {now:%m-%d %H:%M}")
+    pg2.section("⑤ 바닥권 기준 전체")
+    pg2.table(["번호", "항목", "오늘", "전 값", "백분위", "미국", "한국", "기준"], r["rows"],
+              [0.45, 2.25, 0.6, 0.7, 0.5, 0.42, 0.42, 1.95], styles=r["styles"], gap=0.3)
+    pg2.section("⑥ 기준과 출처")
+    for s_ in ["백분위 = 지난 10년 중 오늘 값 이하인 날 비율(* = 자료가 10년 안 됨, † = 최근 52주). 붉은 글씨 = 5 이하·95 이상.",
+               "● = 켜짐. 전 값 = 전 거래일 값, 주 1번 자료(MI10·MI20)는 지난주 값.",
+               "각 기준의 출처와 계산은 analysis/market_index/vote.py RULES."]:
+        pg2.para("· " + s_, gap=0.28)
+    return a4.save_pages([pg, pg2], path)
 
 
 def make(D, when, path):

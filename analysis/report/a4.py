@@ -93,6 +93,33 @@ class Page:
             self.y += gap
         self.y += 0.05
 
+    def kpis(self, items):
+        """① 오늘의 판정: 큰 숫자 칸 여러 개. items = [(이름, 값, 아래 작은 글)]"""
+        n, tw, h, g = len(items), W - 2 * M, 0.95, 0.15
+        w = (tw - g * (n - 1)) / n
+        for i, (lab, val, sub) in enumerate(items):
+            x = M + i * (w + g)
+            self.fig.patches.append(plt.Rectangle((x / W, 1 - (self.y + h) / H), w / W, h / H, transform=self.fig.transFigure,
+                                                  facecolor="#f3f4f6", edgecolor=LINE, lw=0.8, zorder=0))
+            self.text(x + 0.12, self.y + 0.2, lab, color=GREY)
+            self.text(x + 0.12, self.y + 0.52, val, size=SIZE * 2, weight="bold")
+            if sub:
+                self.text(x + 0.12, self.y + 0.8, sub, color=GREY)
+        self.y += h + 0.2
+
+    def two_lists(self, lt, ll, rt, rl, gap=0.3):
+        """④ 주목: 왼쪽·오른쪽 두 목록(양 끝)"""
+        half = (W - 2 * M) / 2
+        y0 = self.y
+        for x, t, ls in ((M, lt, ll), (M + half + 0.1, rt, rl)):
+            self.y = y0
+            self.text(x, self.y, t, weight="bold")
+            self.y += gap
+            for line in (ls or ["없음"]):
+                self.text(x, self.y, line)
+                self.y += gap
+        self.y = y0 + gap * (1 + max(len(ll or [1]), len(rl or [1]))) + 0.05
+
     def empty(self, lines):
         """새 자료가 없는 날: 이유만 쓰고 나머지는 비움(의장 12/1 "모든 게 다 비어 있어야 함")"""
         for s in lines:

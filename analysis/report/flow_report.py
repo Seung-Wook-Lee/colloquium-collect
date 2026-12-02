@@ -81,40 +81,53 @@ def make(D, when, path):
     f1, f10 = K.get("FLOW01", pd.Series(dtype=float)).dropna(), K0.get("FLOW01", pd.Series(dtype=float)).dropna()
     head = TEMPLATE["count"].format(n=int((f1 > 0).sum()), k=len(f1), n0=int((f10 > 0).sum()), d=f"{last:%m-%d}")
     du = max(V[t].last_valid_index() for t in us if t in V)
-    pg = a4.Page(4, "4. 수급분석센터",
-                 f"{when} 보고서 · 한국 수급 {last:%Y-%m-%d} · 미국 거래량 {du:%Y-%m-%d} · 회의 종목 {len(kr + us)}개")
-    pg.section("① 오늘 달라진 것")
-    pg.para(head, weight="bold")
-    for s in (lines or [TEMPLATE["none"]])[:MAX_LINES]:
-        pg.para("· " + s)
+    sub = f"{when} 보고서 · 한국 수급 {last:%Y-%m-%d} · 미국 거래량 {du:%Y-%m-%d} · 회의 종목 {len(kr + us)}개"
+    codes = [t.split(".")[0] for t in kr]
+    tot = F[F["코드"].isin(codes)].groupby("날짜")["외국인"].sum() / 100      # 억 원
+    n_short = sum(1 for s_ in lines if s_.startswith("[미국]") and "공매도" in s_)
+    pg = a4.Page(4, "4. 수급분석센터 · 1/2", sub)
+    pg.section("① 오늘의 판정")
+    pg.kpis([("외국인 20일 순매수 한국 종목", f"{int((f1 > 0).sum())} / {len(f1)}", f"전 거래일 {int((f10 > 0).sum())} · {last:%m-%d}"),
+             ("오늘 외국인 순매수 합 (한국)", f"{R.fmt(tot.iloc[-1] if len(tot) else None, 0, True)}억", "회의 종목 합"),
+             ("새 공매도 자료 (미국)", f"{n_short}종목", "FINRA 2주마다")])
+    pg.section("② 한국 회의 종목 외국인 순매수 합, 날마다 최근 6달 (억 원, 빨강 = 사들임 · 파랑 = 팔아 치움)")
+    ax = pg.axes(2.4)
+    s6 = tot[last - pd.Timedelta(days=183):]
+    ax.bar(s6.index, s6.values, color=["#e0313b" if v > 0 else "#1f5fd6" for v in s6.values], width=1.0)
+    ax.axhline(0, color=a4.INK, lw=0.6)
+    pg.section("③ 달라진 것")
+    for s_ in (lines or [TEMPLATE["none"]])[:MAX_LINES]:
+        pg.para("· " + s_, gap=0.3)
     if len(lines) > MAX_LINES:
-        pg.para(f"· 이 밖에 {len(lines) - MAX_LINES}건은 아래 표에 있습니다.", color=a4.GREY)
+        pg.para(f"· 이 밖에 {len(lines) - MAX_LINES}건은 2장 표에 있습니다.", color=a4.GREY, gap=0.3)
+    pg.section("④ 주목 종목: 외국인 20일 순매수 (거래대금 대비 %) 양 끝")
+    srt = f1.sort_values()
+    pg.two_lists("가장 많이 판 3개", [f"{NAME[t]}  {R.fmt(v, 2, True)}%" for t, v in srt.iloc[:3].items()],
+                 "가장 많이 산 3개", [f"{NAME[t]}  {R.fmt(v, 2, True)}%" for t, v in srt.iloc[::-1][:3].items()])
+    pg.foot("계산: analysis/report/flow_report.py (깃허브), 기준은 analysis/flow/kr·us. 고르는 규칙과 문장 틀은 코드에 고정, AI 해석 없음.")
 
-    pg.section("② 한국 회의 종목 (20거래일, 거래대금 대비 %)")
+    pg2 = a4.Page(4, "4. 수급분석센터 · 2/2", sub)
+    pg2.section("⑤ 한국 회의 종목 (20거래일, 거래대금 대비 %)")
     rows, sty = [], []
     for t in kr:
         x = K.loc[t] if t in K.index else pd.Series(dtype=object)
         rows.append([NAME[t], R.fmt(x.get("FLOW01"), 2, True), R.fmt(x.get("FLOW02"), 2, True), R.fmt(x.get("FLOW03"), 0),
                      R.fmt(x.get("FLOW04"), 2, True), R.fmt(x.get("FLOW05"), 2)])
         sty.append([None, R.updown(x.get("FLOW01")), R.updown(x.get("FLOW02")), None, R.updown(x.get("FLOW04")), None])
-    pg.table(["종목", "외국인 20일 %", "기관 20일 %", "같이 산 날", "개인 20일 %", "거래량 급증 (배)"], rows,
-             [1.3, 1.2, 1.2, 1.0, 1.2, 1.3], styles=sty, gap=0.178)
-    pg.section("② 미국 회의 종목 (공매도 = FINRA 2주마다, 기관 보유 = SEC 13F 지난 분기 대비)")
+    pg2.table(["종목", "외국인 20일 %", "기관 20일 %", "같이 산 날", "개인 20일 %", "거래량 급증 (배)"], rows,
+              [1.3, 1.2, 1.2, 1.0, 1.2, 1.3], styles=sty, gap=0.21)
+    pg2.section("⑤ 미국 회의 종목 (공매도 = FINRA 2주마다, 기관 보유 = SEC 13F 지난 분기 대비)")
     rows = []
     for t in us:
         x = U.loc[t] if t in U.index else pd.Series(dtype=object)
         rows.append([NAME[t], R.fmt(x.get("FLOW01"), 1), R.fmt(x.get("FLOW02"), 1, True), R.fmt(x.get("FLOW03"), 2),
                      str(x.get("공매도 결제일")) if pd.notna(x.get("공매도 결제일")) else "–",
                      R.fmt(x.get("FLOW05"), 1, True), R.fmt(x.get("13F 기관수"), 0)])
-    pg.table(["종목", "공매도 커버일수", "공매도 잔고 변화 %", "거래량 급증 (배)", "공매도 결제일", "기관 보유 변화 %", "기관 수"], rows,
-             [1.05, 1.05, 1.2, 1.05, 1.0, 1.05, 0.7], gap=0.178)
+    pg2.table(["종목", "공매도 커버일수", "공매도 잔고 변화 %", "거래량 급증 (배)", "공매도 결제일", "기관 보유 변화 %", "기관 수"], rows,
+              [1.05, 1.05, 1.2, 1.05, 1.0, 1.05, 0.7], gap=0.21)
+    pg2.section("⑥ 기준과 출처")
+    for s_ in ["한국 = 한투 국내 수급(외국인·기관·개인 순매수), 미국 = FINRA 공매도 잔고·SEC 13F.",
+               "같이 산 날 = 최근 20거래일 중 외국인·기관이 함께 순매수한 날 수. 색: 사들임 빨강, 팔아 치움 파랑."]:
+        pg2.para("· " + s_, gap=0.26)
+    return a4.save_pages([pg, pg2], path)
 
-    pg.section("③ 한국 회의 종목 외국인 순매수 합, 날마다 최근 6달 (억 원)")
-    ax = pg.axes(0.95)
-    codes = [t.split(".")[0] for t in kr]
-    s = F[F["코드"].isin(codes)].groupby("날짜")["외국인"].sum()[last - pd.Timedelta(days=183):] / 100
-    ax.bar(s.index, s.values, color=["#e0313b" if v > 0 else "#1f5fd6" for v in s.values], width=1.0)
-    ax.axhline(0, color=a4.INK, lw=0.6)
-    pg.foot("계산: analysis/report/flow_report.py (깃허브), 기준은 analysis/flow/kr·us. 고르는 규칙과 문장 틀은 코드에 고정, AI 해석 없음. "
-            "순매수: 빨강 = 사들임, 파랑 = 팔아 치움. 같이 산 날 = 최근 20거래일 중 외국인·기관이 함께 순매수한 날 수.")
-    return pg.save(path)
