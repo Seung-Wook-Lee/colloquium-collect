@@ -144,6 +144,7 @@ class Page:
         self.fig.savefig(path)
         if path.endswith(".pdf"):
             self.fig.savefig(path[:-4] + ".png", dpi=110)
+            self.fig.savefig(path[:-4] + "_p1.png", dpi=110)    # 홈페이지용(장마다 한 그림)
         plt.close(self.fig)
         return path
 
@@ -158,5 +159,6 @@ def save_pages(pages, path):
     for i, pg in enumerate(pages):
         if i == 0:
             pg.fig.savefig(path[:-4] + ".png", dpi=110)
+        pg.fig.savefig(path[:-4] + f"_p{i + 1}.png", dpi=110)    # 홈페이지용(장마다 한 그림)
         plt.close(pg.fig)
     return path
