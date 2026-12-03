@@ -62,6 +62,7 @@ div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px
   border:1px solid #cbd5e1; background:#fff; color:#0f172a; }
 .links button.main { background:#0f172a; border-color:#0f172a; color:#fff; }
 .links button:hover { filter:brightness(0.96); }
+.links button.brick { background:#a0412d; border-color:#a0412d; color:#fff; }   /* 벽돌색 (12/3 의장) */
 /* ---- 회의장: 여백, 센터 단추, 한 보고서씩 ---- */
 #meet .in { max-width:1120px; margin:0 auto; }
 .sheets { display:grid; grid-template-columns:repeat(2, minmax(0, 520px)); justify-content:center; gap:26px; }
@@ -260,7 +261,7 @@ unlock().then(d => {
   const go = document.createElement("button"); go.className = "main"; go.textContent = "Meeting Room"; go.onclick = () => openMeet();
   links.append(go);
   const six = h.querySelector("div.st-key-open_6");
-  if (six) { const bt = six.querySelector("button"); bt.textContent = "RedBricks"; links.append(bt); six.remove(); }
+  if (six) { const bt = six.querySelector("button"); bt.textContent = "RedBricks"; bt.className = "brick"; links.append(bt); six.remove(); }
   const cols = h.querySelector(".cols"); (cols || h).after(links);
   // 센터 칸 자체를 누르면 열림('열기' 단추 없앰)
   h.querySelectorAll('div[data-testid="stColumn"]').forEach(col => {
