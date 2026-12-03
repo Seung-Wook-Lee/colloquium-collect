@@ -1,12 +1,8 @@
 """asker — 첫 질문을 맡는 페르소나(대표님 12/3 15:53).
 
 대표님이 기사를 올리면 asker가 제미나이와 클로드를 따로 돌려, 각자의 검색 내용에 기반한 질문·반박·의견을 3개씩 냅니다.
-같은 실수(검색 한 번, 해석 확인 없음)를 어느 분야에서든 막으려고, 두 AI의 근거 사실을 서로 맞대 봅니다.
 
-방법(연구 그대로)
- - 사실 단위 검증: Chain-of-Verification(Dhuliawala 외 2023) — 글을 사실 문장으로 쪼개고, 원래 글을 보지 않은 채 따로 확인.
- - 다른 출처로 확인: SAFE(Wei 외 2024) — 사실 하나씩 검색 결과와 맞대 '뒷받침됨/아님/자료에 없음'.
- - 두 AI 교차: 한쪽 AI의 사실을 다른 쪽 AI가 찾은 자료로 판정(Du 외 2023 '여러 AI 토론'의 사실성 개선).
+두 쪽은 서로의 글·자료를 보지 않고 각자 따로 움직입니다. 판단은 대표님이 합니다(12/3 16:04).
 
 흐름
  1. 검색어:  제미나이가 기사·올린 이유만 읽고 자기 검색어를 만듦(클로드 검색어와 따로).
@@ -14,9 +10,7 @@
              제미나이 쪽은 깃허브 자동화(asker.yml → asker_gemini.py)에서 제미나이가 혼자 검색·읽기·질문(클로드 안 낌).
              클로드 쪽은 이 방에서 클로드가 따로 검색.
  3. 질문:    쪽마다 3개(종류: 질문·반박·의견), 근거 사실마다 자료 번호와 숫자 기준.
- 4. 교차:    각 사실을 상대쪽 자료로 판정 + 숫자 검문(숫자에 기준·자료 번호가 없으면 걸림).
-             하나라도 '틀림'·'걸림'이면 그 질문은 '엇갈림 — 대표님 말씀을 반박하는 근거로 못 씀'.
- 5. 보기:    대표님께 보이는 글(토의 원문에도 남음).
+ 4. 보기:    대표님께 보이는 글(토의 원문에도 남음).
 """
 import json
 import os
@@ -37,7 +31,7 @@ def load(cid):
     fp = _fp(cid)
     if os.path.exists(fp):
         return json.load(open(fp, encoding="utf-8"))
-    return {"번호": cid, "검색어": {}, "자료": {}, "질문": {}, "교차": {}}
+    return {"번호": cid, "검색어": {}, "자료": {}, "질문": {}}
 
 
 def save(d):
@@ -135,73 +129,7 @@ def set_claude(cid, items):
     return d["질문"]["클로드"]
 
 
-# ---------------- 4. 교차 ----------------
-def _gate(f, own_ids):
-    """숫자 검문: 숫자가 있는 사실은 자료 번호와 숫자 기준이 있어야 함."""
-    if f.get("자료") != "기사" and f.get("자료") not in own_ids:
-        return "걸림: 자료 번호 없음"
-    if _numbers(f.get("사실")) and (not f.get("숫자 기준") or "확인 안 됨" in f.get("숫자 기준", "")):
-        return "걸림: 숫자 기준 없음"
-    return ""
-
-
-def cross(cid):
-    d = load(cid)
-    out = {}
-    for side in SIDES:
-        other = SIDES[1] if side == SIDES[0] else SIDES[0]
-        own = {s["번호"]: s for s in d["자료"].get(side, [])}
-        osrc = d["자료"].get(other, [])
-        facts = [(qi, fi, f) for qi, q in enumerate(d["질문"].get(side, [])) for fi, f in enumerate(q.get("근거", []))]
-        res = {}
-        todo = []
-        for qi, fi, f in facts:
-            g = _gate(f, own)
-            res[f"{qi}-{fi}"] = {"사실": f.get("사실", ""), "검문": g, "판정": "", "이유": ""}
-            todo.append((f"{qi}-{fi}", f))
-        if todo and osrc:
-            lines = "\n".join(f"{k}: {f.get('사실','')} (숫자 기준: {f.get('숫자 기준','')})" for k, f in todo)
-            js = llm.ask_json(
-                f"[상대쪽 자료]\n{_src_text(osrc)}\n\n[확인할 사실]\n{lines}\n\n"
-                "각 사실이 [상대쪽 자료]로 뒷받침되는지 판정하세요. 원래 글은 보지 않습니다. "
-                "판정은 '맞음'(자료가 뒷받침), '틀림'(자료와 어긋남, 숫자의 기준이 다른 경우 포함), '자료에 없음' 중 하나. "
-                'JSON: {"판정": [{"키": "0-0", "판정": "맞음|틀림|자료에 없음", "이유": "한 문장, 자료 번호 포함"}]}',
-                system="당신은 사실 확인자입니다(Chain-of-Verification). 자료에 없는 것을 아는 척하지 않습니다.")
-            js = js or {}
-            rows = [js] if "키" in js else (js.get("판정") if isinstance(js.get("판정"), list) else [])
-            for r in rows:
-                if isinstance(r, dict) and r.get("키") in res:
-                    res[r["키"]]["판정"] = r.get("판정", "")
-                    res[r["키"]]["이유"] = r.get("이유", "")
-        for k, v in res.items():
-            if not v["판정"]:
-                v["판정"] = "자료에 없음" if osrc else "상대 자료 없음"
-        out[side] = res
-    d["교차"] = out
-    save(d)
-    return out
-
-
-def status(d, side, qi):
-    """질문 하나의 상태: 일치 / 확인 필요 / 엇갈림(반박 근거로 못 씀)."""
-    rs = [v for k, v in d.get("교차", {}).get(side, {}).items() if k.split("-")[0] == str(qi)]
-    if not rs:
-        return "교차 확인 전"
-    if any(v["판정"] == "틀림" or v["검문"] for v in rs):
-        return "엇갈림 — 대표님 말씀을 반박하는 근거로 못 씀"
-    if all(v["판정"] == "맞음" for v in rs):
-        return "두 자료 일치"
-    return "확인 필요 — 반박 근거로 못 씀"
-
-
-def usable(cid):
-    """반박에 쓸 수 있는 질문만(코드 검문)."""
-    d = load(cid)
-    return {side: [q for i, q in enumerate(d["질문"].get(side, [])) if status(d, side, i) == "두 자료 일치" or q.get("종류") == "질문"]
-            for side in SIDES}
-
-
-# ---------------- 5. 보기 ----------------
+# ---------------- 4. 보기 ----------------
 def show(cid):
     d = load(cid)
     out = [f"〈asker — {cid}〉"]
@@ -211,12 +139,7 @@ def show(cid):
         src = {s["번호"]: s for s in d["자료"].get(side, [])}
         for i, q in enumerate(qs):
             out.append(f"{i + 1}. ({q.get('종류','')}) {q.get('글','')}")
-            st = status(d, side, i)
-            out.append(f"   ▸ 교차 확인: {st}")
             for fi, f in enumerate(q.get("근거", [])):
                 s = {"매체": "기사"} if f.get("자료") == "기사" else src.get(f.get("자료"), {})
-                v = d.get("교차", {}).get(side, {}).get(f"{i}-{fi}", {})
-                tag = v.get("검문") or v.get("판정", "")
-                out.append(f"   - {f.get('사실','')} [{s.get('매체','?')} {s.get('날짜','')}] {('· 기준: ' + f['숫자 기준']) if f.get('숫자 기준') else ''} → {tag}"
-                           + (f" ({v['이유']})" if v.get("이유") and v.get("판정") != "맞음" else ""))
+                out.append(f"   - {f.get('사실','')} [{s.get('매체','?')} {s.get('날짜','')}]" + (f" · 기준: {f['숫자 기준']}" if f.get("숫자 기준") else ""))
     return "\n".join(out)

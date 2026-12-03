@@ -199,6 +199,24 @@ def _insight(c):
             f"<div class='note'>{_e(c.id)} · {_e(c.section('점수 기록').splitlines()[-1] if c.section('점수 기록') else '')}</div></div></div>")
 
 
+def _growth(n=7):
+    """성장 일지(growth.py가 날마다 세어 둔 것): 맨 위에 오늘, 아래로 지난 날(대표님 12/3 16:05)."""
+    import growth as G
+    es = list(reversed(G.entries()))[:n]
+    if not es:
+        return "<h4>Growth</h4><p class='note'>아직 성장 일지가 없습니다(매일 채점 때 코드가 씀).</p>"
+    out = ["<h4>Growth <span class='meta'>날마다 배운 것 · 달라진 것</span></h4>"]
+    for i, e in enumerate(es):
+        d = e["날짜"]
+        tot = " · ".join(f"{k} {v}" for k, v in e.get("누적", {}).items())
+        out.append(f"<details class='dir' {'open' if i == 0 else ''}><summary><span class='dn'>{d[:4]}-{d[4:6]}-{d[6:]}</span>"
+                   f"<span class='meta'> 배운 것 {len(e['배운 것'])} · 달라진 것 {len(e['달라진 것'])}</span></summary>")
+        out.append("<div class='sub2'>배운 것</div><ol>" + ("".join(f"<li>{_e(x)}</li>" for x in e["배운 것"]) or "<li>없음</li>") + "</ol>")
+        out.append("<div class='sub2'>달라진 것</div><ol>" + ("".join(f"<li>{_e(x)}</li>" for x in e["달라진 것"]) or "<li>없음</li>") + "</ol>")
+        out.append(f"<p class='note'>누적: {_e(tot)}</p></details>")
+    return "".join(out)
+
+
 def page():
     s = stats()
     h, t = s["hits"]
@@ -222,7 +240,7 @@ def page():
             if rel == "근거":
                 src.setdefault(c.id, o)
     by_id = {c.id: c for c in arts}
-    out = [CSS, "<div class='nr'>", "<div class='dirbar'>"]
+    out = [CSS, "<div class='nr'>", _growth(), "<div class='dirbar'>"]
     for n, (name, ko) in enumerate(CATS, 1):
         a = [c for c in arts if _cat(c) == name]
         i_ = [c for c in s["insights"] if src.get(c.id) in by_id and _cat(by_id[src[c.id]]) == name]
