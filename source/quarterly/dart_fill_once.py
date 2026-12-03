@@ -1,0 +1,53 @@
+"""일회용(12/3 의장): 가격10년_DART재무 10년치에 재무상태표(자본·자산·부채·현금 …)와 감가상각 빈칸 채우기.
+이미 있는 분기(분기말·공시일)마다 그 보고서를 다시 받아, 없는 항목만 덧붙인다. 다 채우면 이 파일과 dart_fill.yml을 지운다.
+실행: cd source/quarterly && python dart_fill_once.py [--tickers 005930.KS] [--dry]
+"""
+import argparse
+
+import pandas as pd
+
+from quarterly import kr_tickers  # 경로(source/stock의 db) 설정도 여기서
+import dart  # noqa: E402
+import db  # noqa: E402
+
+KIND = {"03-31": ("1분기", "분기보고서", "03"), "06-30": ("반기", "반기보고서", "06"),
+        "09-30": ("3분기", "분기보고서", "09"), "12-31": ("사업", "사업보고서", "12")}
+NEW = dart.BS + ["감가상각"]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tickers", default="")
+    ap.add_argument("--dry", action="store_true")
+    a = ap.parse_args()
+    D = db.read_long("가격10년_DART재무", dtype={"ticker": str})
+    n0 = len(D)
+    ts = [t for t in a.tickers.split(",") if t] or kr_tickers()
+    have = set(zip(D["ticker"], D["분기말"].astype(str), D["항목"]))
+    Q = D.groupby(["ticker", "분기말"])["공시일"].min().reset_index()
+    rows, done = [], 0
+    for t in ts:
+        for _, q in Q[Q["ticker"] == t].iterrows():
+            qe = str(q["분기말"])
+            want = [k for k in NEW if (t, qe, k) not in have]
+            if not want or qe[5:] not in KIND:
+                continue
+            kind, nm, mm = KIND[qe[5:]]
+            r = dart.one_report(t.split(".")[0], t, str(q["공시일"]), f"{nm} ({qe[:4]}.{mm})", only=want)
+            rows += r
+            done += 1
+        print(f"[채우기] {t}: 지금까지 보고서 {done}개, 새 칸 {len(rows)}개, 오류 {dart.ERR[-1:] if dart.ERR else ''}", flush=True)
+    if not rows:
+        print("[채우기] 새 칸 없음")
+        return
+    A = pd.concat([D, pd.DataFrame(rows)], ignore_index=True).drop_duplicates(["ticker", "항목", "분기말"], keep="first")
+    print(f"[DART재무] {n0} → {len(A)}줄 (늘어난 줄 {len(A) - n0}, 항목별 {pd.DataFrame(rows)['항목'].value_counts().to_dict()})")
+    if len(A) < n0:
+        raise SystemExit("줄 수가 줄어 쓰지 않음")
+    if not a.dry:
+        db.write_long("가격10년_DART재무", A)
+        print("[드라이브] 가격10년_DART재무 씀")
+
+
+if __name__ == "__main__":
+    main()

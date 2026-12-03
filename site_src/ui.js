@@ -30,5 +30,68 @@
   else if (/^#m\d$/.test(h)) oMeet(+h[2]);
   else if (h === "#meet") oMeet(0);
   title();
+
+  // ---- 차트센터 가격 그래프: 작은 그래프를 누르면 큰 그래프 새 창(#g종목) (12/3 의장) ----
+  document.body.addEventListener("click", e => {
+    const g = e.target.closest("[data-g]");
+    if (g) win("#g" + encodeURIComponent(g.dataset.g), "tomsoo_g_" + g.dataset.g);
+  });
+  document.body.addEventListener("keydown", e => {
+    const g = e.target.closest && e.target.closest("[data-g]");
+    if (g && e.key === "Enter") win("#g" + encodeURIComponent(g.dataset.g), "tomsoo_g_" + g.dataset.g);
+  });
+  function pxdata() {
+    const doc = new DOMParser().parseFromString(D.meeting.sections["3"] || "", "text/html");
+    const el = doc.getElementById("pxdata");
+    return el ? JSON.parse(el.textContent) : null;
+  }
+  const sma = (a, n) => a.map((_, i) => {
+    if (i < n - 1) return null;
+    let s = 0, k = 0;
+    for (let j = i - n + 1; j <= i; j++) if (a[j] != null) { s += a[j]; k++; }
+    return k === n ? s / n : null;
+  });
+  function bigChart(t) {
+    const X = pxdata(), s = X && X.s[t], c = document.getElementById("center");
+    c.innerHTML = "";
+    const bar = document.createElement("div"); bar.className = "bar";
+    const cl = document.createElement("button"); cl.className = "close"; cl.textContent = "← 창 닫기"; cl.onclick = () => home();
+    bar.append(cl);
+    c.append(bar);
+    if (!s) { c.insertAdjacentHTML("beforeend", "<p class='msg'>이 종목 그래프 자료가 없습니다.</p>"); show("center"); return; }
+    document.title = `${s.n} · Chart Center`;
+    // 빈 날(휴장) 줄을 빼고 이어 그림
+    const d0 = X.dates[s.m], keep = s.c.map((v, i) => v == null ? -1 : i).filter(i => i >= 0);
+    const x = keep.map(i => d0[i]), y = keep.map(i => s.c[i]);
+    const [a, b] = X.ma[s.m], ma1 = sma(y, a), ma2 = sma(y, b);
+    const h = document.createElement("h3"); h.textContent = `${s.n} (${t})`; h.style.margin = "4px 0 2px";
+    const note = document.createElement("div"); note.className = "msg";
+    note.textContent = `일봉 종가 · 마지막 ${x[x.length - 1]} · 이동평균 ${a}일선(주황) · ${b}일선(보라)` + (s.m === "kr" ? " — 한국 기준" : " — 미국 기준");
+    const P = {"1년": 12, "3년": 36, "5년": 60, "10년": 120};
+    let cur = "3년";
+    const el = document.createElement("div"); el.style.height = "min(78vh, 760px)";
+    const segw = seg(Object.keys(P), cur, o => { cur = o; draw2(); });
+    c.append(h, note, segw, el);
+    show("center");
+    function draw2() {
+      const last = Date.parse(x[x.length - 1] + "T00:00:00Z"), dd = new Date(last); dd.setUTCMonth(dd.getUTCMonth() - P[cur]);
+      const from = dd.toISOString().slice(0, 10);
+      const i0 = Math.max(0, x.findIndex(v => v >= from));
+      const vis = [].concat(y.slice(i0), ma1.slice(i0), ma2.slice(i0)).filter(v => v != null);
+      const lo = Math.min(...vis), hi = Math.max(...vis), pd = (hi - lo) * 0.05 || 1;
+      const up = y[y.length - 1] >= y[i0];
+      const L = (yy, nm, col, w) => ({x, y: yy, name: nm, mode: "lines", line: {color: col, width: w},
+        hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>" + nm + "</extra>"});
+      Plotly.react(el, [L(ma1, `${a}일선`, "#f59e0b", 1.3), L(ma2, `${b}일선`, "#7c3aed", 1.3), L(y, "종가", up ? "#e0313b" : "#1f5fd6", 2)], {
+        margin: {l: 10, r: 10, t: 10, b: 30}, paper_bgcolor: "#fff", plot_bgcolor: "#fff", hovermode: "x unified", dragmode: false,
+        showlegend: true, legend: {orientation: "h", y: 1.04, x: 0, font: {size: 14}},
+        font: {family: "Noto Sans KR, sans-serif", size: 14},
+        xaxis: {range: [from, x[x.length - 1]], showgrid: true, gridcolor: "#eef0f3", fixedrange: true, automargin: true},
+        yaxis: {range: [lo - pd, hi + pd], side: "right", showgrid: true, gridcolor: "#eef0f3", fixedrange: true, automargin: true}
+      }, {displayModeBar: false, responsive: true});
+    }
+    draw2();
+  }
+  if (/^#g/.test(h)) bigChart(decodeURIComponent(h.slice(2)));
   document.querySelectorAll("#home .c[data-open] .head .mini").forEach(m => { m.textContent = "Open ↗"; });
 })();
