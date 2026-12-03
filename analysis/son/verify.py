@@ -6,7 +6,7 @@
    검정 통계량 = CAR ÷ 표준편차 (MacKinlay 식 (13)~(15)의 큰 표본형). 공개 패키지 eventstudy(파이썬, MacKinlay 기반)와 같은 계산.
  - 맞음 기준: '오름' → CAR > 0, '내림' → CAR < 0, '관련만' → 5% 유의수준에서 CAR가 0과 다름(양쪽 검정).
  - 기준일 = 뉴스 직전 마지막 종가 날. 카드에 '기준일'이 있으면 그 날, 없으면 한국 뉴스는 전 거래일, 미국은 하루 더 앞.
- - 기간(거래일): 1·5·20·60·130(프로젝트 지침 4·12·26주 포함) + 250(1년, 대표님 예상 기간이 1년일 때).
+ - 기간(거래일): 1·5·20·60·130(프로젝트 지침 4·12·26주 포함) + 250(1년, 손기자님 예상 기간이 1년일 때).
  - 비교 지수: 미국 S&P500(^GSPC), 한국 코스피(^KS11), 코스닥 종목은 코스닥(^KQ11).
 """
 import math
@@ -86,9 +86,9 @@ def event(px, ticker, news_date, direction="관련", windows=WINDOWS, base_date=
     return pd.DataFrame(rows)
 
 
-def card(px, c, who="대표님"):
-    """카드 한 장(관련 종목 여러 개)의 결과. who='손기자님'이면 손기자님 자기 예상을 채점."""
-    rel, dr = ("관련", "방향") if who == "대표님" else ("손기자님관련", "손기자님방향")
+def card(px, c):
+    """카드 한 장(관련 종목 여러 개)의 결과. 손기자님 판단 하나만 채점."""
+    rel, dr = "관련", "방향"
     tick = [t.strip() for t in c.get(rel, "").split(",") if t.strip()]
     out = [event(px, P.resolve(t, px.columns) or t, c["날짜"], c.get(dr, "관련") or "관련",
                  base_date=c.get("기준일") or None) for t in tick]
