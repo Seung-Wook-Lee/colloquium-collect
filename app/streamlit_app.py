@@ -27,6 +27,7 @@ _AN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 for _d in ("", "chart", "value", "quant", "flow", os.path.join("flow", "kr"), os.path.join("flow", "us")):
     sys.path.insert(0, os.path.join(_AN, _d))
 import chart as CHART  # noqa: E402
+import grid as GRID  # noqa: E402
 import value as VALUE  # noqa: E402
 import flow_kr as FLOW_KR  # noqa: E402
 import flow_us as FLOW_US  # noqa: E402
@@ -36,7 +37,7 @@ import style as S  # noqa: E402
 
 # 스트림릿 서버는 한 번 불러온 모듈을 기억해 두므로, 새 코드가 올라오면 바로 쓰도록 매번 다시 불러온다
 import importlib  # noqa: E402
-for _m in (CTA, VOTE, S, CHART, VALUE, FLOW_KR, FLOW_US, QUANT):
+for _m in (CTA, VOTE, S, CHART, GRID, VALUE, FLOW_KR, FLOW_US, QUANT):
     importlib.reload(_m)
 
 st.set_page_config(page_title="Studio Tom & Soo Daily Meeting", layout="wide")
@@ -547,20 +548,6 @@ with box(2):   # 의장 11/30: 고른 센터만 보임
             VAL[k] = load(f"콜로키움 수집데이터/1_data/가격10년_{k}.csv.gz")
         except Exception:
             VAL[k] = None
-    with st.container(border=True, key="card_2-1"):
-        st.markdown("<div class='hd'><span class='no'>2-1. 주요 종목 상황</span></div>"
-                    "<div class='note'>가격 = 드라이브 10년치 종가 파일 마지막 값 · 전일 대비 = 앞 거래일 종가 대비 · "
-                    "PER·EPS = 한투, PEG = PER ÷ EPS 증가율(최근 사업연도, 미국은 SEC 공시, 증가율 0 이하면 빈칸) · "
-                    "RSI = 14일 와일더 방식</div>", unsafe_allow_html=True)
-        c1, c2 = st.columns([1, 1], gap="medium")
-        with c1:
-            st.markdown("<div class='note'><b>미국</b> (달러)</div>", unsafe_allow_html=True)
-            stock_table(P, VAL, US, lambda v: f"{v:,.2f}")
-        with c2:
-            st.markdown("<div class='note'><b>한국</b> (원)</div>", unsafe_allow_html=True)
-            stock_table(P, VAL, KR, lambda v: f"{v:,.0f}")
-
-
     # ---------------- 2-2·3·4. 밸류·차트·수급 센터 (analysis/value·chart·flow) ----------------
     @st.cache_data(ttl=600, show_spinner=False)
     def load_long(name, dtype=None):
@@ -613,7 +600,7 @@ with box(2):   # 의장 11/30: 고른 센터만 보임
     # 2-2 밸류 V01~V11
     VT = opt(lambda: VALUE.table(load_long("가격10년_SEC재무"), load_long("가격10년_DART재무"), P, [t for t, _ in ALL], opt(lambda: load_long("가격10년_배당"))))
     with st.container(border=True, key="card_2-2"):
-        st.markdown("<div class='hd'><span class='no'>2-2. 밸류 V01~V11</span></div>", unsafe_allow_html=True)
+        st.markdown("<div class='hd'><span class='no'>2-1. 밸류 판정 V01~V11</span></div>", unsafe_allow_html=True)
         if VT is None:
             st.markdown("<div class='warn'>재무 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
         else:
@@ -621,37 +608,103 @@ with box(2):   # 의장 11/30: 고른 센터만 보임
                   ("V05", "V05 부채비율%"), ("V06", "V06 배당%"), ("V07", "V07 EV/EBITDA"), ("V08", "V08 총이익/자산%"),
                   ("V09", "V09 FCF수익률%"), ("V10", "V10 F점수"), ("V11", "V11 예상밖이익")]
             dg = {"V01": 1, "V07": 1, "V10": 0, "V11": 2}
-            st.markdown("<div class='note'>미국 SEC 공시 · 한국 DART 공시, 최근 4분기 합 기준. 한국은 자본·자산·부채 자료가 없어 "
-                        "V01·V02·V05·V07·V08·V10 빈칸, V06 배당은 자료 없음. 기준·출처는 맨 아래 6. 기타</div>",
+            st.markdown("<div class='note'>미국 SEC 공시 · 한국 DART 공시. 손익·현금흐름은 최근 4분기 합, 자본·자산·부채·현금은 최근 분기말 잔액"
+                        "(한국 재무상태표는 12/3부터 DART에서 받음). 기준·출처는 맨 아래 6. 기타</div>",
                         unsafe_allow_html=True)
             st.markdown("<div class='note'><b>미국</b></div>", unsafe_allow_html=True)
             num_table(VT, US, vc, dg, color=("V03", "V09", "V11"))
             st.markdown("<div class='note'><b>한국</b></div>", unsafe_allow_html=True)
             num_table(VT, KR, vc, dg, color=("V03", "V09", "V11"))
 
-    # 2-3 상대 강도 V12·V13 — 미국만 (11/29 의장: QQQM 대신 나스닥100 지수, 한국 종목은 상대 강도 없음)
+    # 2-2 상대 강도 V12·V13 — 미국만 (11/29 의장: QQQM 대신 나스닥100 지수, 한국 종목은 상대 강도 없음)
     RT = opt(lambda: VALUE.rel(P, [t for t, _ in US]))
+    RK = opt(lambda: VALUE.rel_kr(P, [t for t, _ in KR]))
     with st.container(border=True, key="card_2-3"):
-        st.markdown("<div class='hd'><span class='no'>2-3. 상대 강도 V12·V13 (미국)</span></div>", unsafe_allow_html=True)
+        st.markdown("<div class='hd'><span class='no'>2-2. 상대 강도 V12·V13 (미국)</span></div>", unsafe_allow_html=True)
         if RT is None:
             st.markdown("<div class='warn'>종가 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
         else:
             rc = [(f"{no} {k}", f"{no} {k}") for no in ("V12", "V13") for k in ("3달", "6달", "12달")]
             num_table(RT, US, rc, {}, color=tuple(k for k, _ in rc),
                       note="종목 수익률 − 기준 수익률(%포인트). V12 기준 = 나스닥100 지수(^NDX), V13 기준 = SPYM. "
-                           "3달 = 63거래일, 6달 = 126거래일, 12달 = 252거래일. 한국 종목은 상대 강도를 보지 않음")
+                           "3달 = 63거래일, 6달 = 126거래일, 12달 = 252거래일. 지수보다 강한·약한 종목(3달) 정리는 3. 차트센터")
+
+    # 2-3 주요 종목 상황 — 12/3 의장: 밸류센터 첫 화면은 V01~V13 판정 중심, 가격 표는 뒤로
+    with st.container(border=True, key="card_2-1"):
+        st.markdown("<div class='hd'><span class='no'>2-3. 주요 종목 상황 (가격·PER·EPS·PEG)</span></div>"
+                    "<div class='note'>가격 = 드라이브 10년치 종가 파일 마지막 값 · 전일 대비 = 앞 거래일 종가 대비 · "
+                    "PER·EPS = 한투, PEG = PER ÷ EPS 증가율(최근 사업연도, 미국은 SEC 공시, 증가율 0 이하면 빈칸) · "
+                    "RSI = 14일 와일더 방식</div>", unsafe_allow_html=True)
+        c1, c2 = st.columns([1, 1], gap="medium")
+        with c1:
+            st.markdown("<div class='note'><b>미국</b> (달러)</div>", unsafe_allow_html=True)
+            stock_table(P, VAL, US, lambda v: f"{v:,.2f}")
+        with c2:
+            st.markdown("<div class='note'><b>한국</b> (원)</div>", unsafe_allow_html=True)
+            stock_table(P, VAL, KR, lambda v: f"{v:,.0f}")
+
+
+def last_day(ts):
+    """종목들의 마지막 종가 날짜(가장 늦은 날)"""
+    d = [P[t].last_valid_index() for t in ts if t in P.columns and P[t].notna().any()]
+    return max(d) if d else None
+
 
 with box(3):   # 의장 11/30: 고른 센터만 보임
     # 3. 차트 C01~C13 (업종 안 순위는 유니버스 개별주 전체로)
     st.markdown("<div id='sec-3' class='anchor'></div>", unsafe_allow_html=True)
     st.subheader("3. 차트센터")
-    st.markdown("<div class='role'>역할: 차트 보고 — 표준 기술적 지표로 강한 종목·약한 종목</div>", unsafe_allow_html=True)
+    st.markdown("<div class='role'>역할: 차트 보고 — 가격 그래프와 표준 기술적 지표로 강한 종목·약한 종목</div>", unsafe_allow_html=True)
+    nm_ = dict(US + KR)
+
+    # 3-1 지수보다 강한 종목·약한 종목 (3달) — 12/3 의장: 밸류센터에서 옮김, 강함 먼저·약함 뒤, 기준 날짜 표시
+    def strong_weak(s, idx_name, day):
+        s = s.dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values(ascending=False)
+        sg_ = lambda v: f"<span class='{'up' if v > 0 else 'down'}'>{v:+.1f}%p</span>".replace("-", "−")
+        li = lambda x: "".join(f"<div class='sw-r'><b>{nm_.get(t, t)}</b> {sg_(v)}</div>" for t, v in x.items()) or "<div class='sw-r dim'>없음</div>"
+        st.markdown(f"<div class='note'><b>{idx_name}</b> · 기준 날짜 {day:%Y-%m-%d} (마지막 종가) · 강함 {int((s > 0).sum())}개 · 약함 {int((s < 0).sum())}개</div>"
+                    f"<div class='sw'><div><div class='sw-t up'>강한 종목</div>{li(s[s > 0])}</div>"
+                    f"<div><div class='sw-t down'>약한 종목</div>{li(s[s < 0].sort_values())}</div></div>", unsafe_allow_html=True)
+
+    with st.container(border=True, key="card_3-1"):
+        st.markdown("<div class='hd'><span class='no'>3-1. 지수보다 강한 종목 · 약한 종목 (3달)</span></div>"
+                    "<div class='note'>종목 3달(63거래일) 수익률 − 기준 지수 수익률(%포인트). 미국 = 나스닥100 지수(^NDX), 한국 = 코스피(^KS11). "
+                    "강한 종목은 큰 순서, 약한 종목은 약한 순서</div>"
+                    "<style>.sw{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:4px 0 14px}.sw-t{font-weight:700;margin-bottom:4px}"
+                    ".sw-t.up,.sw .up{color:#e0313b}.sw-t.down,.sw .down{color:#1f5fd6}.sw-r{padding:3px 0;border-bottom:1px solid #f0f1f4}"
+                    ".sw-r.dim{color:#9ca3af}</style>", unsafe_allow_html=True)
+        c1, c2 = st.columns([1, 1], gap="medium")
+        with c1:
+            if RT is not None and "V12 3달" in RT:
+                strong_weak(RT["V12 3달"], "미국 (나스닥100 대비)", last_day([t for t, _ in US]))
+            else:
+                st.markdown("<div class='warn'>미국 종가 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
+        with c2:
+            if RK is not None and "V12 3달" in RK:
+                strong_weak(RK["V12 3달"], "한국 (코스피 대비)", last_day([t for t, _ in KR]))
+            else:
+                st.markdown("<div class='warn'>한국 종가 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
+
+    # 3-2 가격 그래프 격자 — 12/3 의장: 종목별 작은 가격 그래프(기본 3년, 이동평균), 누르면 큰 그래프 새 창
+    with st.container(border=True, key="card_3-2"):
+        try:
+            _gb_us, _lg, _ju = GRID.grid_html(P, US)
+            _gb_kr, _, _jk = GRID.grid_html(P, KR)
+            _px = GRID.data_tag(_ju, _jk)
+            st.markdown(GRID.CSS + "<div class='hd'><span class='no'>3-2. 가격 그래프 (3년 일봉, 이동평균)</span></div>"
+                        "<div class='note'>누르면 큰 그래프가 새 창으로 열림(기간 1년~10년). 선 색: 종가 = 3년 전보다 오르면 빨강·내리면 파랑</div>"
+                        f"<div class='note spk-lg'><b>미국</b> · {_lg['us']}</div><div class='spk-grid'>{_gb_us}</div>"
+                        f"<div class='note spk-lg'><b>한국</b> · {_lg['kr']}</div><div class='spk-grid'>{_gb_kr}</div>{_px}",
+                        unsafe_allow_html=True)
+        except Exception as _e:  # noqa: BLE001
+            st.markdown(f"<div class='warn'>가격 그래프를 만들지 못했습니다: {_e}</div>", unsafe_allow_html=True)
+
     CT = None
     if H_ is not None and L_ is not None and V_ is not None:
         _uni = [c for c in P.columns if not c.startswith("^")]
         CT = opt(lambda: CHART.table(P, H_, L_, V_, _uni, LAYER))
-    with st.container(border=True, key="card_3-1"):
-        st.markdown("<div class='hd'><span class='no'>3-1. 차트 C01~C13</span></div>", unsafe_allow_html=True)
+    with st.container(border=True, key="card_3-3"):
+        st.markdown("<div class='hd'><span class='no'>3-3. 차트 C01~C13</span></div>", unsafe_allow_html=True)
         if CT is None:
             st.markdown("<div class='warn'>가격 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
         else:
@@ -659,7 +712,7 @@ with box(3):   # 의장 11/30: 고른 센터만 보임
                   ("C05", "C05 50−200일%"), ("C06", "C06 5개월선%"), ("C07", "C07 52주고가%"), ("C08", "C08 12−1달%"),
                   ("C09", "C09 OBV%"), ("C10", "C10 장기선%(미국150·한국120일)"), ("C13", "C13 200일선%"), ("C12", "C12 업종순위")]
             dg = {"C02": 2, "C03": 2, "C12": 0}
-            st.markdown("<div class='note'>드라이브 10년치 시가·고가·저가·종가·거래량. C11 상대 강도는 밸류 2-3(V12·V13)으로 옮김. "
+            st.markdown("<div class='note'>드라이브 10년치 시가·고가·저가·종가·거래량. C11 상대 강도는 밸류 2-2(V12·V13)로 옮김. "
                         "C12 = 같은 층(업종 묶음) 유니버스 종목 안 3달 수익률 순위(1 = 가장 강함)</div>", unsafe_allow_html=True)
             col = ("C02", "C05", "C06", "C07", "C08", "C09", "C10", "C13")
             st.markdown("<div class='note'><b>미국</b></div>", unsafe_allow_html=True)
@@ -807,26 +860,38 @@ def _map():
               ("한국", f"{int(b['켜진 수'])}개 켜짐 <span class='dim'>({tk.index[-1]:%m-%d}, 전 거래일 {int(tk['켜진 수'].iloc[-2])}개)</span>")])
     except Exception:
         card(1, "마켓센터", "바닥 가능성", "—", "자료 없음", [])
-    # 2. 밸류
+    # 2. 밸류 — 12/3 의장: 첫 화면은 V01~V13 밸류 판정 중심 (지수보다 강한·약한 종목은 3. 차트센터로)
     try:
-        r = RT["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
-        k = VALUE.rel_kr(P, [t for t, _ in KR])["V12 3달"].dropna().sort_values()   # 12/2 대표: 한국 종목 넣기(코스피 대비)
+        u, k = VT.reindex([t for t, _ in US]), VT.reindex([t for t, _ in KR])
+        f_hi = lambda T: T["V10"][T["V10"] >= 8]     # Piotroski(2000): 8~9점 = 재무 튼튼(높은 점수 묶음)
+        f_lo = lambda T: T["V10"][T["V10"] <= 1]     # 0~1점 = 재무 약함(낮은 점수 묶음)
+        both = VT.reindex([t for t, _ in US + KR])
+        fs = lambda x: names(x.sort_values(ascending=False).head(4), lambda v: f"{v:.0f}점") if len(x) else "없음"
         card(2, "밸류센터", "기업 보고",
-             f"{int((r < 0).sum())}<small>/{len(r)}</small> <span class='sep'>·</span> {int((k < 0).sum())}<small>/{len(k)}</small>",
-             "기준 지수보다 약한 종목 수 (3달, 미국 나스닥100 · 한국 코스피)",
-             [("미국 약함", names(r.head(3))), ("한국 약함", names(k.head(3))),
-              ("미국 강함", names(r.tail(3).iloc[::-1])), ("한국 강함", names(k.tail(3).iloc[::-1]))])
+             f"{len(f_hi(u))}<small>/{int(u['V10'].notna().sum())}</small> <span class='sep'>·</span> "
+             f"{len(f_hi(k))}<small>/{int(k['V10'].notna().sum())}</small>",
+             "V10 F점수 8점 이상 종목 수 (미국 · 한국)",
+             [("V10 F점수 8~9 (재무 튼튼)", fs(f_hi(both))),
+              ("V10 F점수 0~1 (재무 약함)", fs(f_lo(both))),
+              ("V11 예상 밖 이익 큰 종목", names(both["V11"].dropna().sort_values().tail(3).iloc[::-1], lambda v: sg(v, 2))),
+              ("V09 잉여현금흐름 수익률 높은 종목", names(both["V09"].dropna().sort_values().tail(3).iloc[::-1], lambda v: f"{v:.1f}%"))])
     except Exception:
         card(2, "밸류센터", "기업 보고", "—", "자료 없음", [])
-    # 3. 차트
+    # 3. 차트 — 지수보다 강한·약한 종목(3달)을 여기로 (12/3 의장: 강함 먼저, 기준 날짜)
     try:
         u, k = CT.reindex([t for t, _ in US]), CT.reindex([t for t, _ in KR])
         both = CT.reindex([t for t, _ in US + KR])
+        r = RT["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
+        kk = RK["V12 3달"].dropna().sort_values()
+        du, dk = last_day([t for t, _ in US]), last_day([t for t, _ in KR])
         card(3, "차트센터", "차트 보고",
              f"{int((u['C06'] > 0).sum())}<small>/{int(u['C06'].notna().sum())}</small> <span class='sep'>·</span> "
              f"{int((k['C06'] > 0).sum())}<small>/{int(k['C06'].notna().sum())}</small>",
              "5개월선 위 종목 수 (미국 · 한국)",
-             [("52주 고가 근접", names(both["C07"].dropna().sort_values().tail(3).iloc[::-1])),
+             [(f"미국 지수보다 강함 (3달, {du:%m/%d})", names(r.tail(3).iloc[::-1])),
+              (f"한국 지수보다 강함 (3달, {dk:%m/%d})", names(kk.tail(3).iloc[::-1])),
+              ("미국 지수보다 약함", names(r.head(3))), ("한국 지수보다 약함", names(kk.head(3))),
+              ("52주 고가 근접", names(both["C07"].dropna().sort_values().tail(3).iloc[::-1])),
               ("5개월선 아래 깊음", names(both["C06"].dropna().sort_values().head(3)))])
     except Exception:
         card(3, "차트센터", "차트 보고", "—", "자료 없음", [])

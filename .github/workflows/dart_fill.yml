@@ -1,0 +1,37 @@
+# 일회용(12/3 의장): DART 재무상태표·감가상각 10년치 빈칸 채우기. 다 채우면 이 파일과 dart_fill_once.py를 지운다.
+name: 일회용 DART 재무상태표 채우기
+
+on:
+  workflow_dispatch:
+    inputs:
+      tickers:
+        description: "비우면 한국 개별주 전부"
+        required: false
+        default: ""
+      dry:
+        description: "true면 드라이브에 쓰지 않음"
+        required: false
+        default: "false"
+
+concurrency:
+  group: quarterly-dart
+  cancel-in-progress: false
+
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests numpy
+      - name: 채우기
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          DART_KEY: ${{ secrets.DART_KEY }}
+        run: |
+          D=""; [ "${{ inputs.dry }}" = "true" ] && D="--dry"
+          cd source/quarterly && python dart_fill_once.py --tickers "${{ inputs.tickers }}" $D

@@ -2,7 +2,8 @@
 
 - 정기보고서(분기·반기·사업보고서)가 새로 접수된 종목만 받는다. 공시일 = DART 접수일(rcept_dt, 정확한 날짜).
 - 분기·반기·3분기 보고서: 손익계산서 당기 3개월 금액(thstrm_amount). 사업보고서(4분기) = 연간 − 3분기 누적(thstrm_add_amount).
-- 연결재무제표 우선, 없으면 별도. 항목: 매출·영업이익·순이익(11/27 전 b1_3_dart·dart_q와 같은 계정).
+- 연결재무제표 우선, 없으면 별도. 항목: 매출·영업이익·순이익(11/27 전 b1_3_dart·dart_q와 같은 계정),
+  12/3부터 재무상태표(자본·자산·부채·현금·유동자산·유동부채·단기·장기차입금, 분기말 잔액)와 감가상각도 받음.
 - 공시 마감: 분기·반기 = 분기 끝 + 45일, 사업보고서 = 사업연도 끝 + 90일.
 """
 import io
@@ -24,7 +25,20 @@ ACC = {"매출": ("IS", ["ifrs-full_Revenue"], ["매출액", "영업수익", "�
                 ["지배기업의소유주에게귀속되는당기순이익", "지배기업소유주지분", "당기순이익", "당기순이익(손실)", "분기순이익", "반기순이익"]),
        "희석EPS": ("IS", ["ifrs-full_DilutedEarningsLossPerShare"], ["희석주당이익", "희석주당이익(손실)", "희석주당순이익"]),
        "영업현금흐름": ("CF", ["ifrs-full_CashFlowsFromUsedInOperatingActivities"], ["영업활동현금흐름", "영업활동으로인한현금흐름"]),
-       "설비투자": ("CF", ["ifrs-full_PurchaseOfPropertyPlantAndEquipment"], ["유형자산의취득"])}
+       "설비투자": ("CF", ["ifrs-full_PurchaseOfPropertyPlantAndEquipment"], ["유형자산의취득"]),
+       "감가상각": ("CF", ["ifrs-full_AdjustmentsForDepreciationExpense", "ifrs-full_AdjustmentsForDepreciationAndAmortisationExpense",
+                       "ifrs-full_DepreciationExpense"], ["감가상각비", "감가상각비용", "유형자산감가상각비"]),
+       # 재무상태표(BS) = 분기말 잔액 그대로 (12/3 의장: 한국 PBR 등 빈칸 → 자본·자산·부채·현금 추가)
+       "자본": ("BS", ["ifrs-full_EquityAttributableToOwnersOfParent", "ifrs-full_Equity"],
+               ["지배기업의소유주에게귀속되는자본", "지배기업소유주지분", "자본총계"]),
+       "자산": ("BS", ["ifrs-full_Assets"], ["자산총계"]),
+       "부채": ("BS", ["ifrs-full_Liabilities"], ["부채총계"]),
+       "현금": ("BS", ["ifrs-full_CashAndCashEquivalents"], ["현금및현금성자산"]),
+       "유동자산": ("BS", ["ifrs-full_CurrentAssets"], ["유동자산"]),
+       "유동부채": ("BS", ["ifrs-full_CurrentLiabilities"], ["유동부채"]),
+       "단기부채": ("BS", ["ifrs-full_ShortTermBorrowings"], ["단기차입금"]),
+       "장기부채": ("BS", ["ifrs-full_LongTermBorrowings"], ["장기차입금"])}
+BS = [k for k, v in ACC.items() if v[0] == "BS"]
 PREV = {"반기": "11013", "3분기": "11012", "사업": "11014"}   # 현금흐름표 누적에서 뺄 앞 보고서
 RC = {"1분기": ("11013", "03-31"), "반기": ("11012", "06-30"), "3분기": ("11014", "09-30"), "사업": ("11011", "12-31")}
 _CC = {}
@@ -87,7 +101,7 @@ def _amt(v):
 
 def _pick(rows, k):
     sj, ids, names = ACC[k]
-    rows = [x for x in rows if x.get("sj_div") in (("IS", "CIS") if sj == "IS" else ("CF",))]
+    rows = [x for x in rows if x.get("sj_div") in {"IS": ("IS", "CIS"), "CF": ("CF",), "BS": ("BS",)}[sj]]
     for i in ids:
         for x in rows:
             if x.get("account_id") == i:
@@ -107,8 +121,9 @@ def _rows(cc, year, rc):
     return []
 
 
-def one_report(code, ticker, rcept_dt, report_nm):
-    """보고서 하나 → [{ticker, 항목, 분기말, 공시일, 값}] (값은 그 분기 3개월치)"""
+def one_report(code, ticker, rcept_dt, report_nm, only=None):
+    """보고서 하나 → [{ticker, 항목, 분기말, 공시일, 값}] (손익·현금흐름은 그 분기 3개월치, 재무상태표는 분기말 잔액).
+    only = 받을 항목만(빈칸 채우기용)"""
     m = re.search(r"\((\d{4})\.(\d{2})\)", report_nm)
     if not m:
         return []
@@ -119,9 +134,12 @@ def one_report(code, ticker, rcept_dt, report_nm):
     rows = _rows(cc, year, rc)
     if not rows:
         return []
-    prev = _rows(cc, year, PREV[kind]) if kind in PREV else []
+    keys = [k for k in ACC if only is None or k in only]
+    need_prev = any(ACC[k][0] == "CF" or (ACC[k][0] == "IS" and kind == "사업") for k in keys)
+    prev = _rows(cc, year, PREV[kind]) if kind in PREV and need_prev else []
     out = []
-    for k, (sj, _, _) in ACC.items():
+    for k in keys:
+        sj = ACC[k][0]
         x = _pick(rows, k)
         v = _amt(x.get("thstrm_amount")) if x else None
         if v is not None:
@@ -134,7 +152,7 @@ def one_report(code, ticker, rcept_dt, report_nm):
                 cum = _amt(y.get("thstrm_amount")) if y else None
                 v = v - cum if cum is not None else None
         if v is not None:
-            if k == "설비투자":
+            if k in ("설비투자", "감가상각"):
                 v = abs(v)
             out.append({"ticker": ticker, "항목": k, "분기말": f"{year}-{qe}", "공시일": rcept_dt, "값": v})
     return out
