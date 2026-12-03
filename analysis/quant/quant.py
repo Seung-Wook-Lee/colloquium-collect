@@ -113,10 +113,13 @@ def q03(C, ret, mk, B, **_):
         w = np.full(len(me), np.nan)
         for i in range(36, len(me)):   # 그 달까지 알던 것만으로 회귀(확장 창)
             xs, ys = x[:i], y[:i]
-            ok = ~np.isnan(xs) & ~np.isnan(ys)
-            if ok.sum() < 36 or np.isnan(x[i]) or not wvar[i]:
+            ok = np.isfinite(xs) & np.isfinite(ys)
+            if ok.sum() < 36 or not np.isfinite(x[i]) or not np.isfinite(wvar[i]) or wvar[i] <= 0:
                 continue
-            g1, g0 = np.polyfit(xs[ok], ys[ok], 1)
+            try:
+                g1, g0 = np.polyfit(xs[ok], ys[ok], 1)
+            except np.linalg.LinAlgError:
+                continue
             w[i] = (g0 + g1 * x[i]) / wvar[i]
         wd = pd.Series(w, index=me.values).reindex(C.index).ffill()
         sgn = np.sign(wd)
