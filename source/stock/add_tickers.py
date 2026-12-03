@@ -36,6 +36,9 @@ REASON = "의장 편입 지시(11/29 15:46, 퀀트센터 그래프용)"
 DAY = "2026-11-29"
 # 개별주 편입: 층·구분·이유 (12/1 10:52 의장 "우리 유니버스에 스노우플레이크를 넣는다")
 STOCK = {"SNOW": ("U2", "빅테크·소프트웨어·인터넷", "개별주", "의장 편입 지시(12/1 10:52)", "2026-12-01")}
+# 테마 ETF: 같은 성격 ETF가 있는 층에 넣음 (12/3 의장 "이걸 유니버스에 넣자" — 사이버보안 ETF)
+INFO["CIBR"] = "사이버보안 ETF (First Trust NASDAQ Cybersecurity)"
+SAME = {"CIBR": ("SOXQ", "ETF", "의장 편입 지시(12/3 15:23)", "2026-12-03")}
 
 
 def yahoo(t, years=10):
@@ -122,6 +125,12 @@ def main():
             print(f"[유니버스] {t} 이미 있음 → 그대로")
             continue
         layer, lname, kind, why, day = STOCK.get(t, ("U0", "지수·채권·현금·금·해외", "ETF", REASON, DAY))
+        if t in SAME:   # 같은 성격 종목의 층을 그대로 씀
+            ref, kind, why, day = SAME[t]
+            row = u[u["yfinance 티커"] == ref]
+            if len(row):
+                layer, lname = row["층"].iloc[0], row["층 이름"].iloc[0]
+            print(f"[유니버스] {t}: {ref}와 같은 층 {layer} {lname}")
         nums = pd.concat([u["번호"], pd.Series([r["번호"] for r in add], dtype=str)])
         n = int(nums.str.extract(rf"^{layer}-(\d+)$")[0].dropna().astype(int).max()) + 1
         nm, ex = names[t]
