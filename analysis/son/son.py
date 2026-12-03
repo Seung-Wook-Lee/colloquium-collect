@@ -12,6 +12,9 @@
   python analysis/son/son.py 회상 --text "새 뉴스 한 줄"     비슷한 카드 + 지수 하락 횟수
   python analysis/son/son.py 보기 20261203-01               카드와 연결 보기
 
+  python analysis/son/son.py 묶기 / 채점반영 --file 채점.json      (이 방)
+  python analysis/son/son.py 드라이브받기 / 드라이브올리기         (깃허브 자동화)
+
   공통: --prices 가격.csv (견본 시험용. 없으면 드라이브 가격10년_종가), 상자 위치는 SON_HOME
 """
 import argparse
@@ -38,7 +41,8 @@ def _text(a):
 
 def main():
     ap = argparse.ArgumentParser(description="손기자님")
-    ap.add_argument("일", choices=["받기", "답", "대화", "매일", "복기", "매주", "매월", "승인", "회상", "보기"])
+    ap.add_argument("일", choices=["받기", "답", "대화", "매일", "복기", "매주", "매월", "승인", "회상", "보기",
+                                     "묶기", "채점반영", "드라이브받기", "드라이브올리기"])
     ap.add_argument("번호", nargs="?")
     ap.add_argument("--file")
     ap.add_argument("--text")
@@ -92,6 +96,19 @@ def main():
             print(f"[승인된 교훈 {L.id}] {L.get('사건종류')}: {L.section('교훈 초안')}")
         px = P.load(a.prices)
         print(R.drawdown_story(px, "^GSPC", asof=a.asof)[0])
+    elif a.일 == "묶기":        # 이 방: 드라이브에 올릴 입력 묶음
+        import sync
+        print(sync.snapshot(a.file or "/mnt/project-files/손기자님_올림"))
+    elif a.일 == "채점반영":    # 이 방: 자동화가 올린 채점.json
+        import json
+        import sync
+        print(f"손기자님: 카드 {sync.apply_scores(json.load(open(a.file, encoding='utf-8')))}장에 채점 결과를 반영했습니다.")
+    elif a.일 == "드라이브받기":
+        import sync
+        sync.pull()
+    elif a.일 == "드라이브올리기":
+        import sync
+        sync.push()
     elif a.일 == "보기":
         c = S.get(a.번호)
         print(c.text())

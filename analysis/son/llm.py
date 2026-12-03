@@ -36,7 +36,10 @@ def ask_json(prompt, system="", tries=2):
                 r.raise_for_status()
                 parts = r.json()["candidates"][0]["content"]["parts"]
                 text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-                return json.loads(text)
+                js = json.loads(text)
+                if isinstance(js, list) and js and isinstance(js[0], dict):   # 가끔 목록 하나에 싸서 줌
+                    js = js[0]
+                return js
             except Exception:  # noqa: BLE001 — 다음 모델로
                 time.sleep(1)
     return None

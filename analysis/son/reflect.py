@@ -28,6 +28,13 @@ def daily(px, asof=None):
             continue
         tg = V.targets(px, c) if c.get("가격목표") else ""
         c.set_section("결과", V.fmt(df) + (f"\n  [가격 목표]\n{tg}" if tg else ""))
+        if c.get("손기자님관련"):   # 손기자님 자기 예상도 같은 코드로 따로 채점
+            dfa = V.card(px if asof is None else px[px.index <= pd.Timestamp(asof)], c, who="손기자님")
+            if len(dfa):
+                c.set_section("손기자님 예상 결과", V.fmt(dfa))
+                va = V.verdict(dfa)
+                if va:
+                    c["손기자님결과"] = va
         v = V.verdict(df)
         if v:
             c["결과"] = v
@@ -49,7 +56,7 @@ def daily(px, asof=None):
 
 def review_questions(c, wrong):
     names = P.names()
-    w = "; ".join(f"{names.get(r['종목'], r['종목'])} 초과 {r['초과수익']:+.1%}" for _, r in wrong.iterrows())
+    w = "; ".join(f"{names.get(r['종목'], r['종목'])} 비정상 누적 수익 {r['초과수익']:+.1%}(t {r['t']:+.2f})" for _, r in wrong.iterrows())
     return (f"손기자님: {c.id} '{c.get('제목')}' 20거래일 채점에서 예상(방향: {c.get('방향')})과 다른 결과가 나왔습니다. {w}.\n"
             f"대표님 이유는 '{c.get('대표님이유', '')}'였습니다.\n"
             f"[복기] 왜 달랐는지 말씀해 주실 수 있겠습니까? 보기는 초안이니 말로 답해 주셔도 됩니다.\n"
@@ -77,8 +84,13 @@ def weekly(asof=None):
             rows.append({"종류": k, "카드": c.id, "결과": c.get("결과", ""), "날짜": c.get("날짜", "")})
     if not rows:
         return "손기자님 주간 정리: 아직 채점이 끝난 사례가 없습니다."
+    score = lambda col: [tuple(map(int, m)) for c in S.cards("사례")
+                         for m in __import__("re").findall(r"(\d+)개 맞음 / (\d+)개", c.get(col, ""))]
+    me, ai = score("결과"), score("손기자님결과")
     d = pd.DataFrame(rows)
-    lines = [f"손기자님 주간 정리 ({asof.date()})"]
+    lines = [f"손기자님 주간 정리 ({asof.date()})",
+             f"  성적표(20거래일): 대표님 예상 {sum(a for a, _ in me)}개 맞음 / {sum(b for _, b in me)}개, "
+             f"손기자님 자기 예상 {sum(a for a, _ in ai)}개 맞음 / {sum(b for _, b in ai)}개"]
     for k, g in d.groupby("종류"):
         hit = g["결과"].str.extract(r"(\d+)개 맞음 / (\d+)개").dropna().astype(int)
         lines.append(f"  {k}: 사례 {len(g)}장, 종목 기준 {hit[0].sum()}개 맞음 / {hit[1].sum()}개")
@@ -108,7 +120,7 @@ def monthly(px, asof=None):
             evid.append(f"{c.id} {c.get('날짜')} {c.get('제목')} / 결과 {c.get('결과', '')} / 복기 {c.section('복기')[:80]}")
         st = pd.DataFrame(stats)
         # 방향(오름·내림 예상)이 다른 카드를 섞으면 숫자가 서로 지워지므로 방향별로 따로 셈
-        num = " / ".join(f"[{dr} 예상 카드] " + "; ".join(f"{h}거래일 초과 수익 중앙값 {g['초과'].median():+.1%}({len(g)}장)"
+        num = " / ".join(f"[{dr} 예상 카드] " + "; ".join(f"{h}거래일 비정상 누적 수익 중앙값 {g['초과'].median():+.1%}({len(g)}장)"
                                                     for h, g in sd.groupby("거래일"))
                          for dr, sd in st.groupby("방향")) if len(st) else ""
         js = llm.ask_json(f"사건 종류 '{k}' 사례들과 코드가 계산한 숫자다. 다음에 비슷한 뉴스가 오면 쓸 교훈 한 문장 초안을 만들어라. 평서문 '~다'로 끝낼 것, 질문 금지. 대표님 복기가 있으면 그 말을 살릴 것. "

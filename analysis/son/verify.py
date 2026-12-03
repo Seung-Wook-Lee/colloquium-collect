@@ -1,22 +1,32 @@
-"""검증 = 사건 연구(Event Study).
+"""검증 = 사건 연구(Event Study) — 표준 그대로 옮김.
 표준: MacKinlay, A. C. (1997) "Event Studies in Economics and Finance", Journal of Economic Literature 35(1):13-39.
- - 초과 수익 = 종목 수익률 − 시장(비교 지수) 수익률  (MacKinlay의 '시장 조정 수익률' 모형, 가장 단순한 표준형)
- - 기준가 = 뉴스가 나오기 전 마지막 종가. 대표님 뉴스는 아침(한국 시간)에 오므로
-     미국 종목: 한국 날짜 전날(미국 날짜)의 종가까지는 이미 알려진 값으로 보지 않고, 그 전 거래일 종가를 기준가로 둔다.
-     → 카드에 '기준일'(뉴스 직전 장이 끝난 날)을 적으면 그 날 종가를 기준가로 씀(날짜만 있으면 보수적으로 하루 앞).
-     한국 종목: 기사 날짜 전 거래일 종가.
- - 기간(거래일): 1·5·20(뉴스 효과, 사건 연구에서 흔히 쓰는 짧은 창) + 20·60·130(프로젝트 지침 4·12·26주).
- - 맞음 기준(대표님 허락 필요한 초안):
-     방향 '오름' → 초과 수익 > 0 이면 맞음 / '내림' → < 0 이면 맞음
-     방향 없이 '관련' → |초과 수익| 이 지난 1년 같은 길이 |초과 수익|의 중앙값보다 크면 '반응 있음'(맞음)
- - 종가로 계산. 기간이 아직 안 찼으면 '대기'.
+ - 시장 모형: 종목 수익률 = α + β × 시장 수익률 + 오차. 추정 기간 250거래일, 사건 기간과 20거래일 띄움
+   (MacKinlay 본문 예시: 추정 [-270, -21], 사건 [-20, +20]의 앞쪽을 우리 기준일에 맞춤).
+ - 비정상 수익(AR) = 실제 − (α + β × 시장), 누적 비정상 수익(CAR) = AR 합, 분산 = 기간 길이 × 추정 오차 분산,
+   검정 통계량 = CAR ÷ 표준편차 (MacKinlay 식 (13)~(15)의 큰 표본형). 공개 패키지 eventstudy(파이썬, MacKinlay 기반)와 같은 계산.
+ - 맞음 기준: '오름' → CAR > 0, '내림' → CAR < 0, '관련만' → 5% 유의수준에서 CAR가 0과 다름(양쪽 검정).
+ - 기준일 = 뉴스 직전 마지막 종가 날. 카드에 '기준일'이 있으면 그 날, 없으면 한국 뉴스는 전 거래일, 미국은 하루 더 앞.
+ - 기간(거래일): 1·5·20·60·130(프로젝트 지침 4·12·26주 포함) + 250(1년, 대표님 예상 기간이 1년일 때).
+ - 비교 지수: 미국 S&P500(^GSPC), 한국 코스피(^KS11), 코스닥 종목은 코스닥(^KQ11).
 """
+import math
+
+import numpy as np
 import pandas as pd
 
 import prices as P
 
-WINDOWS = [1, 5, 20, 60, 130, 250]   # 거래일 (250 = 1년, 대표님 예상 기간이 1년일 때)
+WINDOWS = [1, 5, 20, 60, 130, 250]
 WIN_NAME = {1: "1일", 5: "5일", 20: "20일(4주)", 60: "60일(12주)", 130: "130일(26주)", 250: "250일(1년)"}
+EST, GAP = 250, 20   # 추정 기간, 띄움
+
+
+def _p_two_sided(tstat, df):
+    try:
+        from scipy.stats import t
+        return float(2 * (1 - t.cdf(abs(tstat), df)))
+    except ImportError:   # 자유도 249에서 t분포와 정규분포 차이는 소수 셋째 자리 아래
+        return float(math.erfc(abs(tstat) / math.sqrt(2)))
 
 
 def base_index(s, news_date, us, base_date=None):
@@ -30,43 +40,57 @@ def base_index(s, news_date, us, base_date=None):
     return len(idx) - 1 if len(idx) else None
 
 
+def market_model(r, rm):
+    """최소제곱 α, β와 오차 분산(MacKinlay 식 (7)~(9))."""
+    x, y = np.asarray(rm), np.asarray(r)
+    beta = np.cov(x, y, ddof=1)[0, 1] / np.var(x, ddof=1)
+    alpha = y.mean() - beta * x.mean()
+    resid = y - alpha - beta * x
+    var = (resid ** 2).sum() / (len(y) - 2)
+    return alpha, beta, var
+
+
 def event(px, ticker, news_date, direction="관련", windows=WINDOWS, base_date=None):
     """한 종목 한 뉴스의 기간별 결과 표."""
     b = P.bench(ticker)
     if ticker not in px or b not in px:
         return pd.DataFrame()
     both = px[[ticker, b]].dropna()
+    ret = both.pct_change()
     i0 = base_index(both, news_date, us=(b == "^GSPC"), base_date=base_date)
-    if i0 is None:
+    if i0 is None or i0 - GAP - EST < 1:
         return pd.DataFrame()
+    est = ret.iloc[i0 - GAP - EST:i0 - GAP]
+    a, be, var = market_model(est[ticker], est[b])
     rows = []
     for h in windows:
         if i0 + h >= len(both):
             rows.append({"종목": ticker, "기간": WIN_NAME[h], "거래일": h, "상태": "대기"})
             continue
-        r = both.iloc[i0 + h] / both.iloc[i0] - 1
-        ar = r[ticker] - r[b]
-        # 지난 1년(250거래일) 같은 길이 |초과 수익|의 중앙값 — '평소 크기'
-        past = both.iloc[max(0, i0 - 250):i0 + 1]
-        pr = past.pct_change(h).dropna()
-        usual = (pr[ticker] - pr[b]).abs().median() if len(pr) > 20 else float("nan")
+        w = ret.iloc[i0 + 1:i0 + h + 1]
+        ar = w[ticker] - (a + be * w[b])
+        car = float(ar.sum())
+        tstat = car / math.sqrt(h * var)
+        p = _p_two_sided(tstat, EST - 2)
+        raw = both.iloc[i0 + h] / both.iloc[i0] - 1
         if direction == "오름":
-            hit = ar > 0
+            hit = car > 0
         elif direction == "내림":
-            hit = ar < 0
+            hit = car < 0
         else:
-            hit = abs(ar) > usual
+            hit = p < 0.05
         rows.append({"종목": ticker, "기간": WIN_NAME[h], "거래일": h, "상태": "끝",
                      "기준일": both.index[i0].date(), "끝날": both.index[i0 + h].date(),
-                     "종목수익률": r[ticker], "지수수익률": r[b], "초과수익": ar, "평소크기": usual,
-                     "맞음": bool(hit)})
+                     "종목수익률": raw[ticker], "지수수익률": raw[b], "베타": be,
+                     "초과수익": car, "t": tstat, "p": p, "맞음": bool(hit)})
     return pd.DataFrame(rows)
 
 
-def card(px, c):
-    """카드 한 장(관련 종목 여러 개)의 결과."""
-    tick = [t.strip() for t in c.get("관련", "").split(",") if t.strip()]
-    out = [event(px, P.resolve(t, px.columns) or t, c["날짜"], c.get("방향", "관련"),
+def card(px, c, who="대표님"):
+    """카드 한 장(관련 종목 여러 개)의 결과. who='손기자님'이면 손기자님 자기 예상을 채점."""
+    rel, dr = ("관련", "방향") if who == "대표님" else ("손기자님관련", "손기자님방향")
+    tick = [t.strip() for t in c.get(rel, "").split(",") if t.strip()]
+    out = [event(px, P.resolve(t, px.columns) or t, c["날짜"], c.get(dr, "관련") or "관련",
                  base_date=c.get("기준일") or None) for t in tick]
     out = [o for o in out if len(o)]
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
@@ -84,8 +108,9 @@ def fmt(df):
                 lines.append(f"    {r['기간']:<10} 대기(아직 기간이 안 참)")
             else:
                 ok = "맞음" if r["맞음"] else "틀림"
-                lines.append(f"    {r['기간']:<10} 종목 {r['종목수익률']:+.1%} / 지수 {r['지수수익률']:+.1%} → 초과 {r['초과수익']:+.1%}"
-                             f"  (평소 {r['평소크기']:.1%})  {ok}")
+                star = "유의(5%)" if r["p"] < 0.05 else "유의하지 않음"
+                lines.append(f"    {r['기간']:<10} 종목 {r['종목수익률']:+.1%} / 지수 {r['지수수익률']:+.1%} → 비정상 누적 {r['초과수익']:+.1%}"
+                             f" (t {r['t']:+.2f}, {star})  {ok}")
     return "\n".join(lines)
 
 
@@ -94,7 +119,7 @@ def verdict(df, main_days=20):
     d = df[(df["거래일"] == main_days) & (df["상태"] == "끝")]
     if d.empty:
         return None
-    return f"{int(d['맞음'].sum())}개 맞음 / {len(d)}개 (20거래일, 초과 수익 중앙값 {d['초과수익'].median():+.1%})"
+    return f"{int(d['맞음'].sum())}개 맞음 / {len(d)}개 (20거래일, 비정상 누적 수익 중앙값 {d['초과수익'].median():+.1%})"
 
 
 def targets(px, c):

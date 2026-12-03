@@ -1,12 +1,8 @@
 """회상 = 새 뉴스와 비슷한 옛 카드 찾기 + '이 정도 하락이 지난 10년에 몇 번' 세기.
 
-비슷한 카드 찾기 (연구: Generative Agents 2023의 최근성·중요도·관련성, A-MEM 2025의 연결 따라가기)
- 점수 = 뜻 유사도(제미나이 임베딩 코사인) + 같은 사건 종류 0.15 + 겹치는 종목 하나에 0.05
-        + 검증 끝난 사례 0.05(결과가 있으므로) + 대표님 복기가 있으면 0.05
- → 위 3장, 그리고 그 카드와 연결된 카드(연결.csv)도 함께 보여 줌.
- 제미나이가 안 되면 글자 두 개씩 겹치는 정도로 대신함.
+비슷한 카드 찾기: Generative Agents(2023) 공식 그대로(아래 similar 설명).
 
-하락 횟수 (손기자님이 기억으로 말하지 않고 코드로 셈)
+하락 횟수 (손기자님이 기억으로 말하지 않고 코드로 셈) — 표준 정의 없음(대표님 허락 필요):
  - 오늘 지수가 최근 20거래일 최고 종가에서 몇 % 내려와 있는지 계산
  - 지난 10년에 같은 폭 이상 내려온 '첫날'들을 찾음(앞 사례 뒤 20거래일 안의 날은 같은 사례로 봄)
  - 그 뒤 5·20·60거래일 수익률의 중앙값과 오른 비율, 그 사이 더 떨어진 폭의 중앙값
@@ -62,19 +58,27 @@ def _bigram(a, b):
 
 
 def similar(card, k=3):
+    """Generative Agents(Park 외 2023) 회상 공식 그대로:
+       점수 = 최근성 + 중요도 + 관련성 (셋 다 0~1로 최소-최대 정규화, 무게 1:1:1 = 논문 기본값).
+       - 최근성: 0.99^(최근 순서). 공개 코드 scratch.py 의 recency_decay = 0.99 를 그대로 씀(최신이 1번).
+       - 중요도: 카드를 만들 때 제미나이가 매긴 1~10 (논문 poignancy 질문을 시장 뉴스로 옮김), 없으면 5.
+       - 관련성: 뜻 벡터 코사인 유사도(제미나이 임베딩). 안 되면 글자 두 개씩 겹침.
+       출처: https://github.com/joonspk-research/generative_agents (retrieve.py, scratch.py)
+       문턱값 없이 위 k장을 보여 줌(논문도 상위 k개를 꺼냄)."""
     others = [c for c in S.cards() if c.id != card.id and c["층"] in ("뉴스", "사례")]
     if not others:
         return []
     vecs = vectors(others + [card])
-    kinds = set(S.kinds(card))
-    tick = {t.strip() for t in card.get("관련", "").split(",") if t.strip()}
-    out = []
-    for c in others:
-        base = _cos(vecs[card.id], vecs[c.id]) if vecs else _bigram(_text(card), _text(c))
-        bonus = 0.15 * bool(kinds & set(S.kinds(c)))
-        bonus += 0.05 * len(tick & {t.strip() for t in c.get("관련", "").split(",")})
-        bonus += 0.05 * (c["층"] == "사례") + 0.05 * bool(c.section("복기"))
-        out.append((round(base + bonus, 3), round(base, 3), c))
+    rel = {c.id: (_cos(vecs[card.id], vecs[c.id]) if vecs else _bigram(_text(card), _text(c))) for c in others}
+    order = sorted(others, key=lambda c: (c.get("날짜", ""), c.id), reverse=True)
+    rec = {c.id: 0.99 ** i for i, c in enumerate(order, 1)}
+    imp = {c.id: float(c.get("중요도") or 5) for c in others}
+
+    def norm(d):
+        lo, hi = min(d.values()), max(d.values())
+        return {k: (0.5 if hi == lo else (v - lo) / (hi - lo)) for k, v in d.items()}
+    nrec, nimp, nrel = norm(rec), norm(imp), norm(rel)
+    out = [(round(nrec[c.id] + nimp[c.id] + nrel[c.id], 3), round(rel[c.id], 3), c) for c in others]
     out.sort(key=lambda x: -x[0])
     return out[:k]
 

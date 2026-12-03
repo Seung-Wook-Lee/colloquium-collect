@@ -106,13 +106,39 @@ def _dir(v):
 
 
 # ---------------- 2. 카드 만들고 질문 ----------------
+IMPORTANCE = ("다음 뉴스가 주식시장에 얼마나 중요한지 1~10으로 매겨라. 1은 시장에 거의 영향 없는 일상 소식, "
+              "10은 시장 전체를 흔드는 사건(예: 전면 관세 발표, 기준금리 깜짝 변경, 전쟁 발발). "
+              "(Generative Agents 2023의 중요도 질문을 시장 뉴스로 옮김) JSON {\"중요도\": 숫자}")
+
+
+def own_view(article, cols):
+    """손기자님 자기 예상: 대표님 의견을 보기 전에, 기사 본문만 읽고 적는다. 대표님 예상과 따로 채점."""
+    js = llm.ask_json(f"너는 손기자님이다. 아래 기사 본문만 읽고(다른 사람 의견 없이) 네 예상을 적어라. "
+                      f"관련=영향을 가장 크게 받을 종목 1~3개(이 티커 중에서만 {cols}), 방향=그 종목들이 지수보다 '오름'/'내림'/'관련' 중 하나, "
+                      f"이유=한 줄(다나까체). JSON {{\"관련\": [...], \"방향\": \"...\", \"이유\": \"...\"}}\n\n기사:\n{article[:6000]}",
+                      system=PERSONA)
+    if not isinstance(js, dict):
+        return {}
+    return {"손기자님관련": ", ".join(t for t in (js.get("관련") or []) if t in cols),
+            "손기자님방향": js.get("방향") if js.get("방향") in ("오름", "내림", "관련") else "관련",
+            "손기자님이유": js.get("이유", "")}
+
+
 def intake(text, date8, parent=None, sample=False):
     a = read_article(text, date8)
+    article, _ = split_opinion(text)
+    mine = own_view(article, list(P.names().keys()))
+    imp = llm.ask_json(IMPORTANCE + f"\n\n뉴스:\n{article[:3000]}")
+    try:
+        imp = int(round(float((imp or {}).get("중요도"))))
+    except (TypeError, ValueError):
+        imp = ""
     cid = S.branch_id(parent) if parent else S.new_id(date8)
     c = S.Card({"번호": cid, "층": "뉴스", "상태": "질문중", "날짜": a["날짜"], "제목": a["제목"], "출처": a["출처"],
                 "사건종류": a["사건종류"], "관련": _norm_tickers(a["관련"]), "방향": a["방향"], "기간": a["기간"],
                 "대표님이유": a["대표님이유"], "지켜볼점": a["지켜볼점"], "기준일": a["기준일"], "가지": parent or "",
-                "견본": "예(클로드가 만든 시험용, 대표님 판단 아님)" if sample else "", "만든때": S.now()})
+                "견본": "예(클로드가 만든 시험용, 대표님 판단 아님)" if sample else "", "만든때": S.now(),
+                "중요도": imp, **mine})
     c.set_section("사실", "\n".join(f"- {f}" for f in a["_사실"]))
     if a["_의견"]:
         c.set_section("의견", "\n".join(f"- {o}" for o in a["_의견"]))
@@ -130,7 +156,12 @@ def intake(text, date8, parent=None, sample=False):
         S.link(parent, cid, "이어짐", "가지 번호로 이어 붙임")
     qs = questions(c, a)
     save_questions(cid, qs)
-    _log(cid, "손기자님", render(c, qs))
+    text_ = render(c, qs)
+    _log(cid, "손기자님", text_)
+    op = text_.split("[손기자님 의견]\n", 1)[-1].split("\n\n[여쭙겠습니다]")[0].split("\n\n[관리 제안]")[0]
+    c = S.get(cid)
+    c.set_section("손기자님 의견", op)   # 홈페이지 News Room에 그대로 보임
+    c.save()
     return c, qs
 
 
@@ -163,7 +194,7 @@ def questions(c, a):
     done = {o for o, _, _ in S.neighbors(c.id)}
     asked = 0
     for score, base, o in sims:
-        if score < 0.6 or o.id in done or asked >= 2:
+        if o.id in done or asked >= 2:
             continue
         asked += 1
         res = o.get("결과", "검증 전")
@@ -184,7 +215,7 @@ def questions(c, a):
 def opinion(c):
     """손기자님 의견 = 코드가 계산한 회상 + 하락 횟수. 문장은 고정 틀."""
     lines = []
-    sims = [s for s in R.similar(c, k=3) if s[0] >= 0.55]
+    sims = R.similar(c, k=3)
     if sims:
         lines.append("제가 볼 때는 예전 일이 떠오릅니다.")
         for score, base, o in sims:
@@ -236,6 +267,12 @@ def render(c, qs):
         if c.get("가격목표"):
             out.append(f"가격 목표: {c['가격목표']} (그 날짜가 오면 종가로 확인)")
         out.append("")
+    if c.get("손기자님관련"):
+        names = P.names()
+        rel = ", ".join(names.get(t.strip(), t.strip()) for t in c["손기자님관련"].split(",") if t.strip())
+        out += ["[손기자님 자기 예상] (대표님 의견을 보기 전, 기사만 읽고 적음 — 따로 채점)",
+                f"관련: {rel} / 방향: {c.get('손기자님방향')} / 이유: {c.get('손기자님이유', '')}",
+                f"중요도: {c.get('중요도', '')} / 10", ""]
     if c.section("확인 요청"):
         out += ["[대표님이 확인을 부탁하신 것]", c.section("확인 요청"), ""]
     out += ["[손기자님 의견]", opinion(c), ""]
