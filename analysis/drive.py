@@ -56,7 +56,8 @@ def wide(name):
 
 def long(name, **kw):
     """줄 형식 표 (가격10년_SEC재무·국내수급 등)"""
-    return pd.read_csv(raw(name), compression="gzip", low_memory=False, **kw)
+    d = pd.read_csv(raw(name), compression="gzip", low_memory=False, **kw)
+    return DAILY.add_gen(name, d, call)   # 시장지표·국내수급 등: 11/30까지 고정 파일 + 연·월·하루치 (12/3)
 
 
 def layers():

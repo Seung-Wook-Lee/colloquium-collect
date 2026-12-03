@@ -12,7 +12,6 @@
 실행: python source/stock/foreign_hold.py [--dry]
 """
 import argparse
-import gzip
 import io
 import sys
 
@@ -112,6 +111,7 @@ def main():
     new = pd.DataFrame(kis_rows(kis) + naver_rows())
     try:
         old = pd.read_csv(io.BytesIO(C.drive_get(PATH)), compression="gzip", dtype={"코드": str, "날짜": str})
+        old = C.DAILY.add_gen(PATH, old, C.call)   # 11/30까지 고정 + 하루치 (12/3)
         if "출처" not in old:
             old["출처"] = "한투 현재"
     except Exception:  # noqa: BLE001  (첫 실행)
@@ -126,7 +126,7 @@ def main():
     if a.dry:
         print("[끝] 시험: 드라이브에 쓰지 않음")
         return 0
-    C.drive_put(PATH, gzip.compress(A.to_csv(index=False).encode("utf-8"), mtime=0), "application/x-gzip")
+    C.DAILY.save_gen(C.call, PATH, old, A)   # 바뀐 날만 하루치 파일로 (12/3, 고정 파일은 쓰지 않음)
     print("[끝] 드라이브에 씀:", PATH)
 
 

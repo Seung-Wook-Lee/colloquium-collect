@@ -29,7 +29,6 @@
 """
 import argparse
 import base64
-import gzip
 import io
 import json
 import os
@@ -38,6 +37,10 @@ import time
 
 import pandas as pd
 import requests
+
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "analysis"))
+import daily as DAILY  # noqa: E402  (12/3: 11/30까지 고정 파일 + 하루치)
 
 DB = "콜로키움 수집데이터/1_data/가격10년_시장지표.csv.gz"
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -256,6 +259,9 @@ def main():
         raise SystemExit(f"없음: {DB}")
     df = pd.read_csv(io.BytesIO(base64.b64decode(out["data"])), compression="gzip", index_col=0)
     df.index = df.index.astype(str)
+    df = DAILY.add_gen(DB, df, drive)   # 11/30까지 고정 + 하루치 (12/3)
+    df_before = df.copy()
+    df.index = df.index.astype(str)
     name, before = df.index.name, len(df)
     print(f"[읽기] 시장지표 {df.shape}, 마지막 날짜 {df.index[-1]}")
 
@@ -316,10 +322,7 @@ def main():
     if a.dry:
         print("[끝] 시험 실행: 드라이브에 쓰지 않음")
         return
-    buf = io.BytesIO()
-    with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as g:
-        g.write(df.to_csv().encode("utf-8"))
-    drive("put", path=DB, data=base64.b64encode(buf.getvalue()).decode(), mime="application/x-gzip")
+    DAILY.save_gen(drive, DB, df_before, df)   # 바뀐 날만 하루치 파일로 (12/3, 10년치 고정 파일은 쓰지 않음)
     print("[끝] 드라이브에 씀")
     if fail:
         raise SystemExit(1)

@@ -74,7 +74,9 @@ def load_flow(path="콜로키움 수집데이터/1_data/가격10년_국내수급
     out = requests.post(secret("DRIVE_URL"), data=json.dumps(body), timeout=300).json()
     if not out.get("ok") or not out.get("found"):
         raise RuntimeError(out.get("error") or f"없음: {path}")
-    return pd.read_csv(io.BytesIO(base64.b64decode(out["data"])), compression="gzip", dtype={"코드": str, "날짜": str})
+    import drive as _DR
+    d = pd.read_csv(io.BytesIO(base64.b64decode(out["data"])), compression="gzip", dtype={"코드": str, "날짜": str})
+    return _DR.DAILY.add_gen(path, d, _DR.call)   # 11/30까지 고정 + 하루치 (12/3)
 
 
 def bar(s, rule):
@@ -555,7 +557,9 @@ with box(2):   # 의장 11/30: 고른 센터만 보임
         out = requests.post(secret("DRIVE_URL"), data=json.dumps(body), timeout=300).json()
         if not out.get("ok") or not out.get("found"):
             raise RuntimeError(out.get("error") or f"없음: {name}")
-        return pd.read_csv(io.BytesIO(base64.b64decode(out["data"])), compression="gzip", low_memory=False, dtype=dtype)
+        import drive as _DR
+        d = pd.read_csv(io.BytesIO(base64.b64decode(out["data"])), compression="gzip", low_memory=False, dtype=dtype)
+        return _DR.DAILY.add_gen(name, d, _DR.call)   # 11/30까지 고정 + 하루치 (12/3)
 
 
     def opt(f):

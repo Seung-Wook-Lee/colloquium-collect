@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pandas requests numpy
+      - run: pip install pandas requests numpy pyarrow
       - name: 수집
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
