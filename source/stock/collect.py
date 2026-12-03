@@ -85,17 +85,50 @@ def load_universe():
 
 # ---------------- 한투 ----------------
 class Kis:
-    def __init__(self):
+    """한투 창구. 받은 응답은 바로 파일(KIS_CACHE)에 남김.
+    같은 날 다시 돌면(드라이브가 느려 중간에 끊긴 경우 등) 남긴 응답을 쓰고, 없는 것만 한투에 접속함.
+    → 토큰은 정말 필요할 때만 받음(접속 문자 1번)."""
+    def __init__(self, use_saved=True):
         self.key = os.environ["KIS_APP_KEY"]
         self.secret = os.environ["KIS_APP_SECRET"]
+        self.token = None
+        self.excd = {}  # 미국 종목별로 찾은 거래소
+        self.file = os.environ.get("KIS_CACHE", "")
+        self.today = pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d")
+        self.saved = {}
+        if self.file and os.path.exists(self.file):
+            try:
+                d = json.load(open(self.file, encoding="utf-8"))
+                if d.get("날짜") == self.today:
+                    self.saved = d["응답"]
+            except Exception as e:  # noqa: BLE001
+                print(f"[한투] 남긴 응답 파일 못 읽음 ({e})")
+        if self.saved and use_saved:
+            print(f"[한투] 오늘 이미 받아 둔 응답 {len(self.saved)}개 → 그대로 씀(한투 다시 접속 안 함)")
+        elif not use_saved:
+            self.saved = {}   # --overwrite: 새로 받음
+
+    def login(self):
         r = requests.post(f"{KIS}/oauth2/tokenP", timeout=30, json={
             "grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret})
         r.raise_for_status()
         self.token = r.json()["access_token"]
-        self.excd = {}  # 미국 종목별로 찾은 거래소
         print("[한투] 접속 1번 (토큰 받음)")
 
+    def keep(self, k, j):
+        self.saved[k] = j
+        if self.file:
+            os.makedirs(os.path.dirname(self.file) or ".", exist_ok=True)
+            tmp = self.file + ".tmp"
+            json.dump({"날짜": self.today, "응답": self.saved}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+            os.replace(tmp, self.file)
+
     def get(self, path, tr_id, params):
+        k = json.dumps([path, tr_id, params], ensure_ascii=False, sort_keys=True)
+        if k in self.saved:
+            return self.saved[k]
+        if self.token is None:
+            self.login()
         h = {"authorization": f"Bearer {self.token}", "appkey": self.key,
              "appsecret": self.secret, "tr_id": tr_id, "custtype": "P"}
         for i in range(4):
@@ -108,9 +141,8 @@ class Kis:
             time.sleep(0.07)  # 초당 20건 제한
             if r.status_code == 200:
                 j = r.json()
-                if j.get("rt_cd") == "0":
-                    return j
-                if "초당" not in str(j.get("msg1", "")):
+                if j.get("rt_cd") == "0" or "초당" not in str(j.get("msg1", "")):
+                    self.keep(k, j)
                     return j
             time.sleep(1)
         return {}
@@ -470,7 +502,7 @@ def main():
     global OVERWRITE
     OVERWRITE = a.overwrite
     sub = [t for t in load_universe() if is_kr(t) == (a.market == "kr")]
-    kis = Kis()
+    kis = Kis(use_saved=not a.overwrite)
     if a.value_only:
         day = last_day(a.market)
         print(f"[값만] {day}")
