@@ -1,20 +1,16 @@
-"""손기자님 — 대표님 뉴스 보조. 실행 창구 하나.
+"""손기자님 — 대표님의 분신(뉴스 판단). 실행 창구 하나. 글은 이 방의 클로드, 숫자는 코드.
 
-  python analysis/son/son.py 받기 --file 기사.txt(또는 .hwp·.hwpx) [--date 20261203] [--parent 20261203-01]
-        기사를 카드로 만들고, 손기자님 의견·질문·관리 제안을 출력
-  python analysis/son/son.py 답 20261203-01 --file 답.txt     (또는 --text "1) NVDA 2) 오름 …")
-        대표님 답을 카드에 적고 연결
-  python analysis/son/son.py 대화 [--date 20261203]
-        터미널에서 기사 붙여 넣기 → 질문 → 답을 바로 주고받기
-  python analysis/son/son.py 매일 [--asof 2026-12-31]     기간이 찬 예상 채점, 사례로 올림, 틀리면 복기 질문
+  흐름(대표님 12/3 10:14): 기사 올림 → 클로드 1차 글 → 대표님 의견 → 논의 → 대표님 결론 → 클로드가 결론.json → 카드 → 코드(채점·기억·인사이트)
+  python analysis/son/son.py 받기 --file 기사.txt(.hwp·.hwpx) [--date 20261203] [--parent 20261203-01]
+        기사 원문을 카드로(논의중) + 층 기억·인사이트를 꺼내 보여 줌(클로드가 1차 글 쓸 재료)
+  python analysis/son/son.py 기록 20261203-01 --who 클로드 --file 글.txt     주고받은 글 원문 보관(누가 썼는지 꼬리표)
+  python analysis/son/son.py 결론 20261203-01 --file 결론.json               대표님 결론 → 손기자님 판단 한 칸, 채점 시작
+  python analysis/son/son.py 인사이트 --text "1 승인, 2 버림, 3 고침: …"      ExpeL 연산 제안 승인
+  python analysis/son/son.py 검토 [--done 20261203-01,…]                    20거래일 채점 끝난 카드 비교 재료(ExpeL)
+  python analysis/son/son.py 매일 [--asof 2026-12-31]     채점(MacKinlay), FinMem 되먹임·하루 걸음, 틀리면 복기 질문
   python analysis/son/son.py 복기 20261203-01 --text "…"
-  python analysis/son/son.py 매주 / 매월 / 승인 교훈-001
-  python analysis/son/son.py 인사이트 20261203-01 --text "1 승인, 2 버림"   손기자님 인사이트 후보 승인(되돌아보기 층)
-  python analysis/son/son.py 의견 20261203-01                손기자님 의견·인사이트 후보·레드브릭스 차트 다시 쓰기
-  python analysis/son/son.py 기억                           층 기억 표(FinMem: 층·중요도·최근성·접근 수)
-  python analysis/son/son.py 회상 --text "새 뉴스 한 줄"     층마다 떠오르는 카드(FinMem 찾기)
-  python analysis/son/son.py 보기 20261203-01               카드와 연결 보기
-
+  python analysis/son/son.py 매주 / 매월 / 승인 교훈-001 --text "교훈 문장"
+  python analysis/son/son.py 기억 / 회상 --text "…" / 보기 20261203-01
   python analysis/son/son.py 묶기 / 채점반영 --file 채점.json      (이 방)
   python analysis/son/son.py 드라이브받기 / 드라이브올리기         (깃허브 자동화)
 
@@ -44,7 +40,7 @@ def _text(a):
 
 def main():
     ap = argparse.ArgumentParser(description="손기자님")
-    ap.add_argument("일", choices=["받기", "답", "대화", "매일", "복기", "매주", "매월", "승인", "인사이트", "의견", "기억", "회상", "보기",
+    ap.add_argument("일", choices=["받기", "기록", "결론", "인사이트", "검토", "매일", "복기", "매주", "매월", "승인", "기억", "회상", "보기",
                                      "묶기", "채점반영", "드라이브받기", "드라이브올리기"])
     ap.add_argument("번호", nargs="?")
     ap.add_argument("--file")
@@ -53,32 +49,33 @@ def main():
     ap.add_argument("--parent")
     ap.add_argument("--asof")
     ap.add_argument("--prices")
-    ap.add_argument("--sample", action="store_true", help="견본 표시(대표님 판단 아님)")
+    ap.add_argument("--who", default="클로드")
+    ap.add_argument("--done")
     a = ap.parse_args()
-    I._PRICES[0] = a.prices
     S.ensure()
 
     if a.일 == "받기":
-        c, qs = I.intake(_text(a), a.date, parent=a.parent, sample=a.sample)
-        print(I.render(c, qs))
-    elif a.일 == "답":
-        print(I.answer(a.번호, _text(a)))
-    elif a.일 == "대화":
-        print("손기자님: 기사를 붙여 넣고, 마지막 줄에 '끝'을 적어 주십시오.")
-        body = []
-        for line in sys.stdin:
-            if line.strip() == "끝":
-                break
-            body.append(line)
-        c, qs = I.intake("".join(body), a.date, sample=a.sample)
-        print(I.render(c, qs))
-        print("\n손기자님: 번호로 답해 주시고, 마지막 줄에 '끝'을 적어 주십시오.")
-        ans = []
-        for line in sys.stdin:
-            if line.strip() == "끝":
-                break
-            ans.append(line)
-        print(I.answer(c.id, "".join(ans)))
+        c = I.intake(_text(a), a.date, parent=a.parent)
+        print(f"손기자님: 기사를 {c.id}번 카드로 받았습니다(논의중).\n")
+        print(I.recall_text(c))
+    elif a.일 == "기록":
+        I.log(a.번호, a.who, _text(a))
+        print(f"손기자님: {a.번호}번 대화에 {a.who} 글을 원문 그대로 남겼습니다.")
+    elif a.일 == "결론":
+        import json
+        print(I.conclude(a.번호, json.load(open(a.file, encoding="utf-8")), a.prices))
+        print()
+        print(I.show(S.get(a.번호)))
+    elif a.일 == "인사이트":
+        import insights as X
+        print(X.approve(_text(a)))
+    elif a.일 == "검토":
+        import insights as X
+        if a.done:
+            X.mark_reviewed([x.strip() for x in a.done.split(",") if x.strip()])
+            print("손기자님: 검토 끝으로 적었습니다.")
+        else:
+            print(X.review_material()[0])
     elif a.일 == "매일":
         px = P.load(a.prices)
         out = F.daily(px, a.asof)
@@ -95,10 +92,6 @@ def main():
         print("\n\n".join(F.monthly(P.load(a.prices), a.asof)) or "손기자님: 교훈 후보를 만들 만큼 쌓인 사건 종류가 아직 없습니다.")
     elif a.일 == "승인":
         print(F.approve(a.번호, a.text or ""))
-    elif a.일 == "인사이트":
-        print(F.insight(a.번호, _text(a)))
-    elif a.일 == "의견":
-        print(I.refresh(a.번호))
     elif a.일 == "기억":
         M.sync()
         print(M.table())

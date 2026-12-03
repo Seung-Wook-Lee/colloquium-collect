@@ -69,9 +69,8 @@ def scores():
     """카드별 채점 결과만(작게)."""
     out = {}
     for c in S.cards():
-        out[c.id] = {k: c.get(k, "") for k in ("층", "상태", "결과", "손기자님결과", "되먹임")}
+        out[c.id] = {k: c.get(k, "") for k in ("층", "상태", "결과", "되먹임")}
         out[c.id]["결과글"] = c.section("결과")
-        out[c.id]["손기자님결과글"] = c.section("손기자님 예상 결과")
         out[c.id]["복기질문"] = c.get("상태") == "복기대기"
     import memory as M
     out["_기억"] = M.load()          # FinMem 층 기억 상태(감쇠·층 옮김·되먹임)는 자동화가 계산
@@ -95,13 +94,11 @@ def apply_scores(js):
             c = S.get(cid)
         except KeyError:
             continue
-        for k in ("상태", "결과", "손기자님결과", "되먹임"):
+        for k in ("상태", "결과", "되먹임"):
             if v.get(k):
                 c[k] = v[k]
         if v.get("결과글"):
             c.set_section("결과", v["결과글"])
-        if v.get("손기자님결과글"):
-            c.set_section("손기자님 예상 결과", v["손기자님결과글"])
         if v.get("층") and v["층"] != c["층"]:
             c["층"] = v["층"]
         c.save()

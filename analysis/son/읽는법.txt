@@ -11,7 +11,8 @@
  verify.py     채점(MacKinlay 1997 사건 연구, 시장 조정 초과 수익) + 가격 목표 확인
  recall.py     문장 벡터(제미나이 임베딩) 창구. 지수 하락 횟수 함수는 손기자님 의견에서 뺌(12/3 대표님, 출처 없는 기준)
 memory.py     층 기억 = FinMem 공개 코드 그대로(얕은·중간·깊은·되돌아보기 층, 감쇠·되먹임·층 옮기기)
-combine.py    대표님 예상 + 손기자님 예상 합치기 = Bates·Granger(1969), CRAN ForecastComb comb_BG
+insights.py   인사이트 = ExpeL(AAAI 2024) 공개 코드 그대로(ADD 2점·AGREE +1·EDIT +1·REMOVE −1, 0점이면 빠짐), 대표님 승인 뒤 반영
+view.py       홈페이지 News Room '손기자님은 얼마나 컸나'(레벨·능력치·진화 단계·공부 배지·인사이트 도감·취재 기록)
 bricks.py     기술적 분석 = 레드브릭스 차트 C01~C13(analysis/chart/chart.py) 그대로
  reflect.py    매일 채점·사례로 올림·복기 질문 / 매주 정리 / 매월 교훈 후보 / 승인
  llm.py        제미나이(무료) — 문장 다듬기·자유 답 읽기·교훈 초안만. 숫자는 코드가 계산
@@ -32,7 +33,7 @@ bricks.py     기술적 분석 = 레드브릭스 차트 C01~C13(analysis/chart/c
 
 한 번 쓰기
  python analysis/son/son.py 받기 --file 기사.hwp
- python analysis/son/son.py 답 20261203-01 --text "1) 인공지능투자 2) 4분기 매출 1,300억 달러 넘으면 맞음"
+ python analysis/son/son.py 결론 20261203-01 --file 결론.json   (대표님 결론을 클로드가 결론.json으로)
  python analysis/son/son.py 매일
  python analysis/son/son.py 복기 20261203-01 --text "…"
  python analysis/son/son.py 매월 → 승인 교훈-001
@@ -54,8 +55,8 @@ bricks.py     기술적 분석 = 레드브릭스 차트 C01~C13(analysis/chart/c
 12/3 2단계(대표님 허락 09:40)
  - 채점: MacKinlay(1997) 시장 모형(추정 250거래일, 20거래일 띄움) + 누적 비정상 수익 t검정. 공개 패키지 eventstudy와 같은 계산.
  - 회상·층 기억: FinMem(Yu 외 2024) 공개 코드 그대로(memory.py 머리말). 12/3 대표님 지시로 Generative Agents 공식에서 바꿈.
-- 합치기: Bates·Granger(1969), 채점 전에는 단순 평균(Clemen 1989).
- - 손기자님 자기 예상: 대표님 의견을 보기 전 기사만 읽고 적음 → 같은 코드로 따로 채점 → 성적표에서 대표님과 비교.
+- 손기자님은 한 사람(12/3 10:16 대표님): 대표님 결론 = 손기자님 판단, 채점·성적표 하나. 글은 이 방의 클로드가 쓰고 제미나이는 문장 벡터에만.
+ - 손기자님 자기 예상·따로 채점은 12/3 10:16 대표님 지시로 없앰(손기자님 한 사람).
  - 표준 없음(허락 필요): 교훈 최소 3장, 복기 보기 6개, 연결 질문 2개.
  - 드라이브: '콜로키움 수집데이터/손기자님/' (sync.py 설명). 매일 채점 = son.yml (수집 시계 08:17·20:17).
  - 홈페이지 News Room = view.py (app/streamlit_app.py 7번 칸).

@@ -178,16 +178,16 @@ def step(today=None):
 
 
 def feedback_due(px, asof=None):
-    """portfolio.get_feedback_response: 결정(손기자님 방향) 뒤 7거래일 가격 변화 × 방향의 부호 → 회상한 기억에 ±1. 카드마다 한 번."""
+    """portfolio.get_feedback_response: 결정(손기자님 판단 방향) 뒤 7거래일 가격 변화 × 방향의 부호 → 회상한 기억에 ±1. 카드마다 한 번."""
     import pandas as pd
     asof = pd.Timestamp(asof) if asof else px.index[-1]
     done = []
     for c in S.cards("뉴스") + S.cards("사례"):
         if c.get("되먹임") or not c.get("회상카드"):
             continue
-        d = {"오름": 1, "내림": -1}.get(c.get("손기자님방향"), 0)
+        d = {"오름": 1, "내림": -1}.get(c.get("방향"), 0)
         base = pd.Timestamp(c.get("기준일") or c.get("날짜"))
-        ticks = [t.strip() for t in (c.get("손기자님관련") or c.get("관련", "")).split(",") if t.strip() in px]
+        ticks = [t.strip() for t in c.get("관련", "").split(",") if t.strip() in px]
         if not ticks:
             continue
         s = px[ticks].loc[px.index >= base].dropna(how="all")

@@ -26,7 +26,7 @@ def section(c, csv_path=None, asof=None):
     if asof:
         px = px[px.index <= pd.Timestamp(asof)]
     tick = [P.resolve(t.strip(), px.columns) or t.strip()
-            for t in (c.get("관련", "") + "," + c.get("손기자님관련", "")).split(",") if t.strip()]
+            for t in c.get("관련", "").split(",") if t.strip()]
     tick = list(dict.fromkeys(t for t in tick if t in px))
     if not tick:
         return "  (관련 종목이 가격 자료에 없음)"
