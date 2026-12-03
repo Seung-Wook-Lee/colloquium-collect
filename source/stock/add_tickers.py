@@ -39,6 +39,8 @@ STOCK = {"SNOW": ("U2", "빅테크·소프트웨어·인터넷", "개별주", "�
 # 테마 ETF: 같은 성격 ETF가 있는 층에 넣음 (12/3 의장 "이걸 유니버스에 넣자" — 사이버보안 ETF)
 INFO["CIBR"] = "사이버보안 ETF (First Trust NASDAQ Cybersecurity)"
 SAME = {"CIBR": ("SOXQ", "ETF", "의장 편입 지시(12/3 15:23)", "2026-12-03")}
+INFO["IBB"] = "바이오테크 ETF (iShares Nasdaq Biotechnology)"
+SAME["IBB"] = ("LLY", "ETF", "편입 지시(12/3 15:30)", "2026-12-03")
 
 
 def yahoo(t, years=10):
