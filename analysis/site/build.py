@@ -81,11 +81,23 @@ def meeting():
             "bong": fake_st.RADIO.get("options", ["일봉", "주봉", "월봉"]), "error": err}
 
 
+# 화면 모양(site_src/ui.css)·동작(site_src/ui.js)을 묶음에 함께 싣는다. 잠금 화면(site/index.html)은 비밀번호가 있어야
+# 다시 만들 수 있으므로, 첫 화면 HTML 맨 앞에 style과 '그림 못 읽으면 ui.js 실행' 한 줄을 붙여 묶음만으로 고친다 (12/3).
+UI_HOOK = ("<style id='ui-css'>{css}</style>"
+           "<img alt='' hidden src='data:image/png;base64,AA' onerror=\"if(typeof D!=='undefined'&&D.ui)new Function(D.ui.js)()\">")
+
+
+def ui():
+    rd = lambda f: open(os.path.join(ROOT, "site_src", f), encoding="utf-8").read()
+    return {"css": rd("ui.css"), "js": rd("ui.js")}
+
+
 if __name__ == "__main__":
     out_dir, dst = sys.argv[1], sys.argv[2]
     rep = site_pack.pack(out_dir) if os.path.isdir(out_dir) else {"when": "", "made": "", "centers": []}
     kst = dt.datetime.utcnow() + dt.timedelta(hours=9)
-    payload = {"made": f"{kst:%Y-%m-%d %H:%M}", "meeting": meeting(), "reports": rep}
+    payload = {"made": f"{kst:%Y-%m-%d %H:%M}", "meeting": meeting(), "reports": rep, "ui": ui()}
+    payload["meeting"]["home"] = UI_HOOK.replace("{css}", payload["ui"]["css"]) + payload["meeting"]["home"]
     raw = gzip.compress(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())
     os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
     json.dump(site_pack.lock_bytes(raw, os.path.join(ROOT, "site", "pubkey.pem")), open(dst, "w"))

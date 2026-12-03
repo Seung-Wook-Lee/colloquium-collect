@@ -58,11 +58,11 @@ CSS = """<style>
 .nr .badge .t{font-weight:800}.nr .badge .s{font-size:.9rem;color:#6b7280}
 .nr .dirbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
 .nr .dchip{display:block;text-decoration:none;color:inherit;border-radius:14px;padding:12px 14px;background:#a0412d;color:#fff}
-.nr .dchip b{display:block;font-family:"Playfair Display",Georgia,serif;font-size:1.15rem}.nr .dchip span{font-size:.9rem;opacity:.9}
+.nr .dchip b{display:block;font-family:"Libre Baskerville",Georgia,serif;font-size:1.15rem}.nr .dchip span{font-size:.9rem;opacity:.9}
 .nr details.dir{border:2px solid #a0412d;border-radius:16px;padding:12px 18px;margin:12px 0}
-.nr .dn{font-family:"Playfair Display",Georgia,serif;font-size:1.35rem;color:#a0412d}
-.nr .sub2{font-family:"Playfair Display",Georgia,serif;font-weight:700;margin:12px 0 4px;color:#7a2f20}
-.nr h4.prof{font-family:"Playfair Display",Georgia,serif;font-size:1.5rem;margin-top:34px}
+.nr .dn{font-family:"Libre Baskerville",Georgia,serif;font-size:1.35rem;color:#a0412d}
+.nr .sub2{font-family:"Libre Baskerville",Georgia,serif;font-weight:700;margin:12px 0 4px;color:#7a2f20}
+.nr h4.prof{font-family:"Libre Baskerville",Georgia,serif;font-size:1.5rem;margin-top:34px}
 .nr .stages{display:flex;gap:8px;flex-wrap:wrap}.nr .stg{flex:1 1 200px;border-radius:12px;padding:10px 12px;background:#f3f4f6;color:#6b7280}
 .nr .stg.on{background:var(--brick);color:#fff;font-weight:700}
 .nr .quest{border-left:4px solid var(--brick);padding:4px 12px;margin:8px 0;background:#fff}
