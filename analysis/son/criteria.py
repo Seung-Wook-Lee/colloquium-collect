@@ -5,7 +5,7 @@
 순서: 클로드가 기준.json 제안 → 대표님이 손봐서 OK(승인) → 마감일이 되면 매일 자동화가 채점.
 
 기준 종류
-  가격     : 마감일(그날 또는 그 전 마지막 종가)에 종목 종가가 값 이상(>=)·이하(<=)인가. 드라이브 종가로 코드가 채점.
+  가격     : 기준일 뒤 마감일까지 종가가 한 번이라도 값 이상(>=)·이하(<=)에 닿으면 그날 바로 맞음, 못 닿고 마감되면 틀림.
   초과수익 : 기준일 뒤 N거래일 비정상 누적 수익(MacKinlay 1997, verify.py)이 방향대로인가. 코드가 채점.
   사건     : 숫자로 못 재는 것(발표·순위 등). 마감일에 코드가 알리고 대표님이 맞음·틀림을 정함(son.py 판정).
 기준.json 예:
@@ -137,15 +137,25 @@ def grade(px, asof=None):
                 continue
             ok = bool(df.iloc[0]["맞음"])
             r["실제"] = f"비정상 누적 수익 {df.iloc[0]['초과수익']:+.1%}"
-        elif kind == "가격":
-            if not r.get("마감") or pd.Timestamp(r["마감"]) > asof or r["종목"] not in px:
+        elif kind == "가격":   # 마감일까지 한 번이라도 종가가 닿으면 그날 바로 맞음, 마감일까지 못 닿으면 틀림
+            if not r.get("마감") or r["종목"] not in px:
                 continue
-            v, d = _close(px[r["종목"]], r["마감"])
-            if v is None:
-                continue
+            c = S.get(r["카드"])
+            start = pd.Timestamp(c.get("기준일") or c.get("날짜") or r["만든때"][:10])
+            end = min(pd.Timestamp(r["마감"]), asof)
+            s = px[r["종목"]].dropna()
+            s = s[(s.index > start) & (s.index <= end)]
             want = float(r["값"])
-            ok = v >= want if r.get("비교", ">=") in (">=", ">") else v <= want
-            r["실제"] = f"{pd.Timestamp(d).date()} 종가 {v:,.2f}"
+            hit = s[s >= want] if r.get("비교", ">=") in (">=", ">") else s[s <= want]
+            if len(hit):
+                ok = True
+                r["실제"] = f"{hit.index[0].date()} 종가 {hit.iloc[0]:,.2f}에 처음 닿음(마감 {r['마감']} 전)"
+            elif pd.Timestamp(r["마감"]) <= asof:
+                ok = False
+                v, d = _close(px[r["종목"]], r["마감"])
+                r["실제"] = f"마감일까지 못 닿음({pd.Timestamp(d).date()} 종가 {v:,.2f})" if v is not None else "마감일까지 못 닿음"
+            else:
+                continue
         else:   # 사건
             if r["상태"] == "승인" and r.get("마감") and pd.Timestamp(r["마감"]) <= asof:
                 r["상태"] = "판정대기"
