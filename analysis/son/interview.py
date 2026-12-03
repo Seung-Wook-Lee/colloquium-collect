@@ -41,7 +41,7 @@ def _norm_tickers(v):
 
 
 # ---------------- 1. 받기 ----------------
-def intake(text, date8, parent=None):
+def intake(text, date8, parent=None, field="", why=""):
     cid = S.branch_id(parent) if parent else S.new_id(date8)
     first = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
     m = re.search(r"(?m)^\s*\[제목\]\s*(.+)$", text)
@@ -49,6 +49,10 @@ def intake(text, date8, parent=None):
     c = S.Card({"번호": cid, "층": "뉴스", "상태": "논의중", "날짜": date8_to_iso(date8), "제목": first,
                 "가지": parent or "", "만든때": S.now()})
     c.set_section("기사 원문", text.strip())
+    if field:                                   # 분류 디렉토리는 대표님이 정한 그대로(AI 손대지 않음)
+        c["분야"] = field
+    if why:
+        c.set_section("올린 이유", why.strip())
     c.save()
     log(cid, "대표님(기사)", text)
     if parent:
@@ -68,6 +72,9 @@ def recall_text(c):
     out.append("[바깥 시각: 같은 종류 사건의 지난 결과] (Tetlock·Gardner 2015, 사건 종류는 비슷한 카드에서)")
     kinds = {k for _, _, _, o in mems for k in S.kinds(o)}
     out += [F.base_rate(k) for k in sorted(kinds)] or ["  (비슷한 사건 종류의 지난 사례 없음)"]
+    out.append("")
+    used = sorted({k for o in S.cards("뉴스") + S.cards("사례") for k in S.kinds(o)})
+    out.append("[지금까지 쓴 사건 종류] (기준 사례군 예측: 비슷하면 같은 이름을 씀) " + (" / ".join(used) or "(없음)"))
     out.append("")
     out.append("[손기자님 기억에서 떠오른 것] (FinMem 층 기억, 층마다 위 3개)")
     for layer, sc, sim, o in mems:
@@ -92,13 +99,21 @@ def recall_text(c):
 
 
 # 클로드 1차 글 순서(연구 그대로). 숫자 계산은 쓰지 않음(레드브릭스가 함).
-FIRST_DRAFT = """[1차 글 순서]
+FIRST_DRAFT = """[순서] (대표님 12/3 14:32)
+ ① 대표님: 기사 + 분류 디렉토리·날짜·올리는 이유 → asker: 제미나이 검색 기반 3개 + 클로드 검색 기반 3개 → 대표님 답
+    (asker검색어 → 제미나이 검색어로 찾은 원문은 asker자료 --쪽 제미나이, 클로드가 따로 찾은 원문은 --쪽 클로드
+     → asker질문 --쪽 제미나이 / --쪽 클로드 → asker교차 → asker보기 --text 기록. 엇갈림·확인 필요는 반박 근거로 못 씀)
+ ② 클로드: 검증 기준 제안(son.py 기준제안) → 대표님 손봐서 OK(son.py 기준승인)
+ ③ 결론 카드 → 손기자님 공부(채점·기억·인사이트)
+[클로드 쪽 질문·반박 3개 쓰는 법]
  1. 헌장을 먼저 읽음(Constitutional AI).
  2. 바깥 시각: 같은 종류 사건의 지난 결과부터 봄(Tetlock·Gardner 2015).
  3. 근거 찾기(Halawi 2024): 검색어 → 기사 모으기 → 관련도 1~6 → 4 이상만 요약 → 근거.json → son.py 근거 번호 --file 근거.json.
- 4. 반대 의견(TradingAgents 2024의 강세·약세 토론): 찬성 이유와 반대 이유를 따로 씀, 놓친 점과 되묻기.
+    찾기는 넓게(여러 검색어, 매체 제한 없이), 인용·근거 카드는 허용 매체와 공시만. 숫자로 반박할 때는 그 숫자의 기준(배송지·고객 본사·최종 수요 등)을 먼저 확인해 첫 줄에.
+ 4. 반대 의견(TradingAgents 2024의 강세·약세 토론): 질문·반박을 딱 3개, 대표님 이유의 가장 약한 곳부터.
  5. 확률로 말함(Good Judgment): '20거래일 안에 시장보다 오를 확률' 여러 번 추론 → 예측들(가중 절사 평균은 코드가 함).
- 6. 1차 예상(관련 종목·방향)을 결론.json '1차 예상'에 그대로 남김 → 대표님 결론과 닮음 기록(TwinVoice)."""
+ 6. 1차 예상(관련 종목·방향)을 결론.json '1차 예상'에 그대로 남김 → 대표님 결론과 닮음 기록(TwinVoice).
+ 7. 검증 기준(Good Judgment 판정 기준): 대상·기한·맞음 조건이 분명하게. 숫자로 재는 것은 가격·초과수익, 못 재는 것은 사건."""
 
 
 # ---------------- 2. 기록 ----------------
@@ -136,7 +151,7 @@ def discussion(raw):
 # ---------------- 3. 결론 ----------------
 def conclude(cid, js, csv_path=None):
     """결론.json(클로드가 대표님 결론대로 만든 것) → 카드. 숫자 칸(채점·레드브릭스·기억)은 코드가 채움.
-    js 예: {"제목": "...", "출처": "...", "분야": "Company News"(World News·Market News·Company News·Others), "사건종류": "인공지능 규제", "관련": "NVDA, SPCX", "방향": "오름", "기간": "250",
+    js 예: {"제목": "...", "출처": "...", "분야": "Company News"(World News·Market News·Company News·Etc), "사건종류": "인공지능 규제", "관련": "NVDA, SPCX", "방향": "오름", "기간": "250",
             "이유": "...", "지켜볼점": "...", "가격목표": "NVDA 250 @2027-12-03", "사실": ["..."], "논의 요약": "...",
             "인사이트 제안": [{"연산": "ADD", "글": "...", "조건": "...", "기간": "20거래일", "확률": 0.6}, {"연산": "AGREE", "번호": "인사이트-001"}],
             "예측들": [0.6, 0.65, 0.55] 또는 "확률": 0.6 (20거래일 안에 시장보다 오를 확률), "1차 예상": {"관련": "NVDA", "방향": "오름"},
@@ -145,6 +160,8 @@ def conclude(cid, js, csv_path=None):
     import insights as X
     c = S.get(cid)
     for k in FIELDS_IN:
+        if k == "분야" and c.get("분야"):          # 대표님이 받기 때 정한 분류는 그대로
+            continue
         if js.get(k):
             c[k] = str(js[k]).strip()
     if js.get("관련"):

@@ -76,6 +76,12 @@ def scores():
         out[c.id]["복기질문"] = c.get("상태") == "복기대기"
     import memory as M
     out["_기억"] = M.load()          # FinMem 층 기억 상태(감쇠·층 옮김·되먹임)는 자동화가 계산
+    fp4 = S.path("인사이트_제안.json")   # 채점에서 나온 찬성·빼기 제안(승인은 이 방에서)
+    if os.path.exists(fp4):
+        out["_인사이트제안"] = json.load(open(fp4, encoding="utf-8"))
+    fp3 = S.path("검증기준.csv")
+    if os.path.exists(fp3):
+        out["_검증기준"] = open(fp3, encoding="utf-8-sig").read()
     fp2 = S.path("그날자료.csv")
     if os.path.exists(fp2):
         out["_그날자료"] = open(fp2, encoding="utf-8-sig").read()
@@ -95,6 +101,17 @@ def apply_scores(js):
             mine["기억"][i] = r
         mine["마지막걸음"] = js["_기억"].get("마지막걸음", mine.get("마지막걸음", ""))
         M.save(mine)
+    if js.get("_인사이트제안"):
+        fp4 = S.path("인사이트_제안.json")
+        mine = json.load(open(fp4, encoding="utf-8")) if os.path.exists(fp4) else {}
+        have = {(o["연산"], o.get("번호", ""), o.get("글", "")) for o in mine.values()}
+        for o in js["_인사이트제안"].values():
+            if o.get("상태") == "대기" and (o["연산"], o.get("번호", ""), o.get("글", "")) not in have:
+                mine[str(1 + max([int(k) for k in mine] or [0]))] = o
+        json.dump(mine, open(fp4, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if js.get("_검증기준"):
+        import criteria as C
+        C.merge(js["_검증기준"])
     if js.get("_그날자료"):
         open(S.path("그날자료.csv"), "w", encoding="utf-8-sig").write(js["_그날자료"])
     if "_점수판" in js:

@@ -31,9 +31,9 @@ STUDY = [
     ("스스로 기사 찾기", "단계 3", "", "카드가 충분히 쌓이고 대표님이 기준을 정하시면 열림", "", False),
     ("판단 훈련", "STaR 2022", "", "맞은 판단의 이유로 모델을 훈련(단계 4)", "", False),
 ]
-# 분야 디렉토리(대표님 12/3 10:39). 카드 '분야' 칸 값 = 영어 이름. 비어 있으면 Others.
+# 분야 디렉토리(대표님 12/3 10:39). 카드 '분야' 칸 값 = 영어 이름. 비어 있으면 Etc(12/3 14:32 대표님 Others→Etc).
 CATS = [("World News", "세계 정세·전쟁·정치"), ("Market News", "지수·금리·환율·원자재·수급"),
-        ("Company News", "기업 실적·공시·경영진·제품"), ("Others", "그 밖의 것")]
+        ("Company News", "기업 실적·공시·경영진·제품"), ("Etc", "그 밖의 것")]
 
 STAGES = ["1. 대표님 결론 카드 쌓기·채점·복기·층 기억", "2. 인사이트 점수 관리(ExpeL)",
           "3. 스스로 기사 찾아 1차 의견(대표님 검수)", "4. 맞은 판단으로 훈련(STaR)"]
@@ -166,7 +166,7 @@ def stats():
 
 def _cat(c):
     v = (c.get("분야") or "").strip()
-    return v if v in [n for n, _ in CATS] else "Others"
+    return v if v in [n for n, _ in CATS] else "Etc"
 
 
 def _article(c):
@@ -184,7 +184,7 @@ def _article(c):
         out.append("<div class='lbl'>근거 자료 (Halawi 2024, 관련도 4 이상)</div><pre>" + _e("\n".join(
             f"{e.get('제목')} · {e.get('출처')} {e.get('날짜')} · 관련도 {e.get('관련도')}/6 · {e.get('근거종류')}\n  {e.section('요약')[:160]}"
             for e in ev)) + "</pre>")
-    for sec in ("결과", "복기", "사실", "레드브릭스 차트", "그날 자료"):
+    for sec in ("올린 이유", "검증 기준", "결과", "복기", "사실", "레드브릭스 차트", "그날 자료"):
         if c.section(sec):
             out.append(f"<div class='lbl'>{_e(sec)}</div><pre>{_e(c.section(sec))}</pre>")
     rel = S.neighbors(c.id)

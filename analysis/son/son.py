@@ -3,8 +3,13 @@
   흐름(대표님 12/3 10:14): 기사 올림 → 클로드 1차 글 → 대표님 의견 → 논의 → 대표님 결론 → 클로드가 결론.json → 카드 → 코드(채점·기억·인사이트)
   python analysis/son/son.py 받기 --file 기사.txt(.hwp·.hwpx) [--date 20261203] [--parent 20261203-01]
         기사 원문을 카드로(논의중) + 층 기억·인사이트를 꺼내 보여 줌(클로드가 1차 글 쓸 재료)
+  python analysis/son/son.py asker검색어 번호 / asker자료 번호 --쪽 제미나이|클로드 --file 자료.json / asker질문 번호 --쪽 제미나이 (또는 --쪽 클로드 --file 질문.json) / asker교차 번호 / asker보기 번호 [--text 기록]
+        asker: 제미나이·클로드 각자 검색 기반 질문 3개씩, 사실마다 상대쪽 자료로 교차 확인(대표님 12/3 15:53)
   python analysis/son/son.py 기록 20261203-01 --who 클로드 --file 글.txt     주고받은 글 원문 보관(누가 썼는지 꼬리표)
   python analysis/son/son.py 결론 20261203-01 --file 결론.json               대표님 결론 → 손기자님 판단 한 칸, 채점 시작
+  python analysis/son/son.py 받기 --file 기사.txt --분야 "Company News" --이유 "올린 이유"   (대표님 12/3 14:32 순서 ①)
+  python analysis/son/son.py 기준제안 20261203-01 --file 기준.json / 기준승인 20261203-01 / 기준 20261203-01   (순서 ②)
+  python analysis/son/son.py 판정 기준-20261203-01-03 --text 맞음                 사건형 기준 대표님 판정
   python analysis/son/son.py 근거 20261203-01 --file 근거.json               Halawi 2024: 관련도 4 이상만 근거 카드로(층 기억)
   python analysis/son/son.py 헌장 / 헌장제안 --file 헌장.txt / 헌장승인 [--text …]   스타일 헌장(Constitutional AI), 승인본만 씀
   python analysis/son/son.py 점수판                                         Brier(기본 확률 대비)·닮음 → 점수판.json
@@ -20,6 +25,7 @@
   공통: --prices 가격.csv (견본 시험용. 없으면 드라이브 가격10년_종가), 상자 위치는 SON_HOME
 """
 import argparse
+import json
 import datetime as dt
 import os
 import sys
@@ -43,7 +49,7 @@ def _text(a):
 
 def main():
     ap = argparse.ArgumentParser(description="손기자님")
-    ap.add_argument("일", choices=["받기", "기록", "결론", "근거", "헌장", "헌장제안", "헌장승인", "점수판", "인사이트", "검토", "매일", "복기", "매주", "매월", "승인", "기억", "회상", "보기",
+    ap.add_argument("일", choices=["받기", "asker검색어", "asker자료", "asker질문", "asker교차", "asker보기", "asker받기", "기록", "결론", "근거", "기준제안", "기준승인", "기준", "판정", "헌장", "헌장제안", "헌장승인", "점수판", "인사이트", "검토", "매일", "복기", "매주", "매월", "승인", "기억", "회상", "보기",
                                      "묶기", "채점반영", "드라이브받기", "드라이브올리기"])
     ap.add_argument("번호", nargs="?")
     ap.add_argument("--file")
@@ -54,18 +60,46 @@ def main():
     ap.add_argument("--prices")
     ap.add_argument("--who", default="클로드")
     ap.add_argument("--done")
+    ap.add_argument("--분야", default="")        # World News·Market News·Company News·Etc (대표님이 정함)
+    ap.add_argument("--쪽", default="클로드")      # asker: 제미나이·클로드
+    ap.add_argument("--이유", default="")        # 대표님이 기사를 올린 이유
     a = ap.parse_args()
     S.ensure()
 
     if a.일 == "받기":
-        c = I.intake(_text(a), a.date, parent=a.parent)
+        c = I.intake(_text(a), a.date, parent=a.parent, field=a.분야, why=a.이유)
         print(f"손기자님: 기사를 {c.id}번 카드로 받았습니다(논의중).\n")
         print(I.recall_text(c))
+    elif a.일 == "asker검색어":   # 제미나이가 자기 검색어를 만듦
+        import asker as A
+        js = A.queries(a.번호)
+        print(json.dumps(js, ensure_ascii=False, indent=1) if js else "asker: 제미나이가 답하지 않았습니다.")
+    elif a.일 == "asker자료":     # 검색 결과 원문 발췌(쪽마다 따로)
+        import asker as A
+        have = A.add_sources(a.번호, a.쪽, json.load(open(a.file, encoding="utf-8")))
+        print(f"asker: {a.쪽} 쪽 자료 {len(have)}건")
+    elif a.일 == "asker질문":     # 제미나이는 코드가 부름, 클로드는 --file
+        import asker as A
+        qs = A.set_claude(a.번호, json.load(open(a.file, encoding="utf-8"))) if a.쪽 == "클로드" else A.ask_gemini(a.번호)
+        print(f"asker: {a.쪽} 질문 {len(qs or [])}개")
+    elif a.일 == "asker교차":     # 사실마다 상대쪽 자료로 판정 + 숫자 검문
+        import asker as A
+        A.cross(a.번호)
+        print(A.show(a.번호))
+    elif a.일 == "asker받기":     # 자동화가 만든 제미나이 쪽 결과(asker_제미나이.json)
+        import asker as A
+        A.receive(a.번호, json.load(open(a.file, encoding="utf-8")))
+        print(f"asker: {a.번호} 제미나이 쪽 결과를 그대로 받았습니다.")
+    elif a.일 == "asker보기":
+        import asker as A
+        t = A.show(a.번호)
+        if a.text == "기록":
+            I.log(a.번호, "asker", t)
+        print(t)
     elif a.일 == "기록":
         I.log(a.번호, a.who, _text(a))
         print(f"손기자님: {a.번호}번 대화에 {a.who} 글을 원문 그대로 남겼습니다.")
     elif a.일 == "결론":
-        import json
         print(I.conclude(a.번호, json.load(open(a.file, encoding="utf-8")), a.prices))
         print()
         print(I.show(S.get(a.번호)))
@@ -74,6 +108,19 @@ def main():
         kept, dropped = FC.add_evidence(a.번호, FC.load_json(a.file))
         print(f"손기자님: {a.번호}번 근거 {len(kept)}장 넣음, {len(dropped)}건 버림(관련도 4 미만·중복).")
         print("\n".join("  " + x for x in kept + [f"버림 {d}" for d in dropped]))
+    elif a.일 == "기준제안":      # 검증 기준(Good Judgment 판정 기준) 제안 → 대표님 OK 대기
+        import criteria as C
+        import forecast as FC
+        print(C.propose(a.번호, FC.load_json(a.file)))
+    elif a.일 == "기준승인":
+        import criteria as C
+        print(C.approve(a.번호))
+    elif a.일 == "기준":
+        import criteria as C
+        print(C.table(a.번호) or "손기자님: 검증 기준이 없습니다.")
+    elif a.일 == "판정":          # 사건형 기준: 대표님 판정
+        import criteria as C
+        print(C.judge(a.번호, a.text or ""))
     elif a.일 == "헌장":
         import charter as H
         print(H.current() or "손기자님: 아직 승인된 스타일 헌장이 없습니다.")
@@ -106,6 +153,8 @@ def main():
         import bricks as B
         for cid in B.backfill(a.prices):               # 이 방에서 못 채운 레드브릭스·그날 자료
             out.append(f"손기자님: {cid} 레드브릭스·그날 자료를 기준일 값으로 채웠습니다.")
+        import criteria as C
+        out += C.grade(px, a.asof)                       # 검증 기준 채점(마감된 것)
         import forecast as FC
         FC.scoreboard(px)                               # Brier·닮음 → 점수판.json(홈페이지가 읽음)
         print("\n\n".join(out) or "손기자님: 오늘은 기간이 찬 예상이 없습니다.")
@@ -128,7 +177,6 @@ def main():
         import sync
         print(sync.snapshot(a.file or "/mnt/project-files/손기자님_올림"))
     elif a.일 == "채점반영":    # 이 방: 자동화가 올린 채점.json
-        import json
         import sync
         print(f"손기자님: 카드 {sync.apply_scores(json.load(open(a.file, encoding='utf-8')))}장에 채점 결과를 반영했습니다.")
     elif a.일 == "드라이브받기":
