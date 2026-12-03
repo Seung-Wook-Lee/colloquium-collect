@@ -74,6 +74,9 @@ def scores():
         out[c.id]["복기질문"] = c.get("상태") == "복기대기"
     import memory as M
     out["_기억"] = M.load()          # FinMem 층 기억 상태(감쇠·층 옮김·되먹임)는 자동화가 계산
+    fp = S.path("점수판.json")        # Brier·닮음(forecast.scoreboard)
+    if os.path.exists(fp):
+        out["_점수판"] = json.load(open(fp, encoding="utf-8"))
     return out
 
 
@@ -87,6 +90,8 @@ def apply_scores(js):
             mine["기억"][i] = r
         mine["마지막걸음"] = js["_기억"].get("마지막걸음", mine.get("마지막걸음", ""))
         M.save(mine)
+    if "_점수판" in js:
+        json.dump(js["_점수판"], open(S.path("점수판.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for cid, v in js.items():
         if cid.startswith("_"):
             continue

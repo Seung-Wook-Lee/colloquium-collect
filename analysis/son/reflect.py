@@ -68,7 +68,7 @@ def review(cid, text):
     return msg
 
 
-def weekly(asof=None):
+def weekly(asof=None, px=None):
     asof = pd.Timestamp(asof or dt.date.today())
     rows = []
     for c in S.cards("사례"):
@@ -85,6 +85,10 @@ def weekly(asof=None):
     for k, g in d.groupby("종류"):
         hit = g["결과"].str.extract(r"(\d+)개 맞음 / (\d+)개").dropna().astype(int)
         lines.append(f"  {k}: 사례 {len(g)}장, 종목 기준 {hit[0].sum()}개 맞음 / {hit[1].sum()}개")
+    import forecast as FC
+    if px is not None:
+        lines.append("  " + FC.brier_report(px).replace("\n", "\n  "))
+    lines.append("  " + FC.similarity_report())
     _save("주간", asof, "\n".join(lines))
     return "\n".join(lines)
 

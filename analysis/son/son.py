@@ -5,11 +5,14 @@
         기사 원문을 카드로(논의중) + 층 기억·인사이트를 꺼내 보여 줌(클로드가 1차 글 쓸 재료)
   python analysis/son/son.py 기록 20261203-01 --who 클로드 --file 글.txt     주고받은 글 원문 보관(누가 썼는지 꼬리표)
   python analysis/son/son.py 결론 20261203-01 --file 결론.json               대표님 결론 → 손기자님 판단 한 칸, 채점 시작
+  python analysis/son/son.py 근거 20261203-01 --file 근거.json               Halawi 2024: 관련도 4 이상만 근거 카드로(층 기억)
+  python analysis/son/son.py 헌장 / 헌장제안 --file 헌장.txt / 헌장승인 [--text …]   스타일 헌장(Constitutional AI), 승인본만 씀
+  python analysis/son/son.py 점수판                                         Brier(기본 확률 대비)·닮음 → 점수판.json
   python analysis/son/son.py 인사이트 --text "1 승인, 2 버림, 3 고침: …"      ExpeL 연산 제안 승인
   python analysis/son/son.py 검토 [--done 20261203-01,…]                    20거래일 채점 끝난 카드 비교 재료(ExpeL)
   python analysis/son/son.py 매일 [--asof 2026-12-31]     채점(MacKinlay), FinMem 되먹임·하루 걸음, 틀리면 복기 질문
   python analysis/son/son.py 복기 20261203-01 --text "…"
-  python analysis/son/son.py 매주 / 매월 / 승인 교훈-001 --text "교훈 문장"
+  python analysis/son/son.py 매주(Brier·닮음 포함) / 매월 / 승인 교훈-001 --text "교훈 문장"
   python analysis/son/son.py 기억 / 회상 --text "…" / 보기 20261203-01
   python analysis/son/son.py 묶기 / 채점반영 --file 채점.json      (이 방)
   python analysis/son/son.py 드라이브받기 / 드라이브올리기         (깃허브 자동화)
@@ -40,7 +43,7 @@ def _text(a):
 
 def main():
     ap = argparse.ArgumentParser(description="손기자님")
-    ap.add_argument("일", choices=["받기", "기록", "결론", "인사이트", "검토", "매일", "복기", "매주", "매월", "승인", "기억", "회상", "보기",
+    ap.add_argument("일", choices=["받기", "기록", "결론", "근거", "헌장", "헌장제안", "헌장승인", "점수판", "인사이트", "검토", "매일", "복기", "매주", "매월", "승인", "기억", "회상", "보기",
                                      "묶기", "채점반영", "드라이브받기", "드라이브올리기"])
     ap.add_argument("번호", nargs="?")
     ap.add_argument("--file")
@@ -66,6 +69,23 @@ def main():
         print(I.conclude(a.번호, json.load(open(a.file, encoding="utf-8")), a.prices))
         print()
         print(I.show(S.get(a.번호)))
+    elif a.일 == "근거":          # Halawi 2024: 클로드가 찾고 관련도 매긴 근거.json → 4 이상만 카드로
+        import forecast as FC
+        kept, dropped = FC.add_evidence(a.번호, FC.load_json(a.file))
+        print(f"손기자님: {a.번호}번 근거 {len(kept)}장 넣음, {len(dropped)}건 버림(관련도 4 미만·중복).")
+        print("\n".join("  " + x for x in kept + [f"버림 {d}" for d in dropped]))
+    elif a.일 == "헌장":
+        import charter as H
+        print(H.current() or "손기자님: 아직 승인된 스타일 헌장이 없습니다.")
+    elif a.일 == "헌장제안":
+        import charter as H
+        print(H.propose(_text(a)))
+    elif a.일 == "헌장승인":
+        import charter as H
+        print(H.approve(a.text or (open(a.file, encoding="utf-8").read() if a.file else None)))
+    elif a.일 == "점수판":
+        import forecast as FC
+        print(FC.scoreboard(P.load(a.prices)))
     elif a.일 == "인사이트":
         import insights as X
         print(X.approve(_text(a)))
@@ -83,11 +103,13 @@ def main():
             out.append(f"손기자님: {cid} 7거래일 되먹임 {fb:+d} → 그때 떠올린 기억의 중요도에 반영했습니다.")
         for i, frm, to in M.step(a.asof):               # FinMem 하루 걸음(감쇠·층 옮김)
             out.append(f"손기자님: 기억 {i} {frm} 층 → {to}" + (" (원래 코드는 지움, 여기서는 쉼 표시만)" if to == "쉼" else " 층"))
+        import forecast as FC
+        FC.scoreboard(px)                               # Brier·닮음 → 점수판.json(홈페이지가 읽음)
         print("\n\n".join(out) or "손기자님: 오늘은 기간이 찬 예상이 없습니다.")
     elif a.일 == "복기":
         print(F.review(a.번호, _text(a)))
     elif a.일 == "매주":
-        print(F.weekly(a.asof))
+        print(F.weekly(a.asof, P.load(a.prices)))
     elif a.일 == "매월":
         print("\n\n".join(F.monthly(P.load(a.prices), a.asof)) or "손기자님: 교훈 후보를 만들 만큼 쌓인 사건 종류가 아직 없습니다.")
     elif a.일 == "승인":
