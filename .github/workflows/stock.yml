@@ -49,6 +49,7 @@ jobs:
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          PYTHONUNBUFFERED: "1"   # 멈춰도 어디까지 했는지 기록에 바로 남김
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             M="${{ inputs.market }}"
