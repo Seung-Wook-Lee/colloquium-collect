@@ -29,13 +29,23 @@ _ALL = None   # 한 번 실행 안에서는 한 번만 받음
 
 def _names(call, path, head, gen=False):
     """가격 8개 파일(gen=False)과 그 밖의 묶음 파일(gen=True, 이름에 '_g_')을 나눠 고름"""
-    out = call("list", path=path)
+    try:
+        out = call("list", path=path)
+    except Exception as e:  # noqa: BLE001  (아직 없는 달 폴더)
+        print(f"[하루치] {path.split('/')[-1]} 목록 못 읽음 ({type(e).__name__})")
+        return []
     return sorted(f["name"] for f in out.get("files", []) if f["name"].startswith(head) and f["name"].endswith(".parquet")
                   and (("_g_" in f["name"]) == gen))
 
 
 def _folders(call, path):
-    return sorted(f["name"] for f in call("list", path=path).get("folders", []))
+    """하루치 아래 달 폴더(YYYY-MM). 드라이브 창구 list가 폴더 목록을 주지 않아(12/4 자르기 확인: 하루치 0개로 읽힘)
+    2026-12부터 이번 달까지 달 이름을 날짜로 만들어 씀. 폴더 목록을 주면 그것과 합침."""
+    out = call("list", path=path)
+    have = {f["name"] for f in out.get("folders", [])}
+    end = (pd.Timestamp.now(tz="Asia/Seoul") + pd.Timedelta(days=1)).tz_localize(None)
+    have |= {f"{p.year}-{p.month:02d}" for p in pd.period_range("2026-12", end, freq="M")}
+    return sorted(have)
 
 
 def _read(call, path):
