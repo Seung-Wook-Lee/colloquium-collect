@@ -45,15 +45,18 @@ is_kr = lambda t: t.endswith(".KS") or t.endswith(".KQ")
 # ---------------- 드라이브 창구 ----------------
 def drive(action, **kw):
     body = {"token": os.environ["DRIVE_TOKEN"], "action": action, **kw}
-    for i in range(4):
+    for i in range(6):
         try:
             r = requests.post(os.environ["DRIVE_URL"], data=json.dumps(body), timeout=300)
-            out = r.json()
+            try:
+                out = r.json()
+            except ValueError:  # 드라이브가 JSON 대신 오류 화면을 줌 → 앞부분만 기록
+                raise RuntimeError(f"JSON 아님 (상태 {r.status_code}) {r.text[:150]!r}")
             if out.get("ok"):
                 return out
             raise RuntimeError(out.get("error"))
-        except Exception as e:  # 네트워크 오류는 3번 더 시도
-            if i == 3:
+        except Exception as e:  # 네트워크 오류는 5번 더 시도
+            if i == 5:
                 raise
             print(f"[드라이브] {action} 다시 시도 ({e})")
             time.sleep(5 * (i + 1))
