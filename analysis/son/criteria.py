@@ -22,7 +22,7 @@ import pandas as pd
 import prices as P
 import store as S
 
-COLS = ["번호", "카드", "기준", "종류", "종목", "비교", "값", "방향", "기간", "마감", "확률", "상태", "결과", "실제", "채점일", "만든때"]
+COLS = ["번호", "카드", "기준", "종류", "종목", "비교", "값", "방향", "기간", "마감", "확률", "인사이트", "상태", "결과", "실제", "채점일", "만든때"]
 
 
 def _fp():
@@ -72,7 +72,8 @@ def propose(cid, items):
         rows.append({"번호": f"기준-{cid}-{n:02d}", "카드": cid, "기준": it.get("기준", ""), "종류": it.get("종류", "사건"),
                      "종목": (P.resolve(t, cols) or t) if t else "", "비교": it.get("비교", ""), "값": it.get("값", ""),
                      "방향": it.get("방향", c.get("방향", "")), "기간": it.get("기간", ""), "마감": it.get("마감", ""),
-                     "확률": it.get("확률", ""), "상태": "제안", "만든때": S.now()})
+                     "확률": it.get("확률", ""), "인사이트": ", ".join(it["인사이트"]) if isinstance(it.get("인사이트"), list) else it.get("인사이트", ""),
+                     "상태": "제안", "만든때": S.now()})
     save(rows)
     return "[검증 기준 제안] 손보실 곳을 말씀해 주시거나 OK 해 주시면 승인합니다.\n" + table(cid)
 
@@ -100,6 +101,7 @@ def judge(no, text):
             r["채점일"] = S.now()[:10]
             save(rows)
             _to_card(r["카드"])
+            learn(r)
             return f"손기자님: {no}을 '{r['결과']}'으로 적었습니다."
     return f"손기자님: {no} 기준이 없습니다."
 
@@ -165,9 +167,41 @@ def grade(px, asof=None):
         r["결과"], r["상태"], r["채점일"] = ("맞음" if ok else "틀림"), "채점끝", str(asof.date())
         touched.add(r["카드"])
         out.append(f"손기자님: {r['번호']} '{r['기준']}' → {r['결과']} ({r['실제']})")
+        save(rows)
+        out += learn(r)
     save(rows)
     for cid in touched:
         _to_card(cid)
+    return out
+
+
+def learn(r):
+    """채점 결과로 배우기(연구 그대로, 반영은 모두 대표님 승인 뒤)
+      FinMem  : 그 카드와 그때 떠올린 기억의 중요도 맞음 +1 / 틀림 −1 (memory.feedback)
+      ExpeL   : 이 주장에 쓰인 인사이트에 맞음 → 찬성(AGREE +1), 틀림 → 빼기(REMOVE −1) 제안
+      Reflexion: 틀림 → 복기 질문을 대화에 남기고 카드 상태 '복기대기'. 대표님 답은 카드 [복기]로, 다음 1차 글에 떠오름."""
+    import insights as X
+    import interview as I
+    import memory as M
+    out = []
+    try:
+        c = S.get(r["카드"])
+    except KeyError:
+        return out
+    good = r["결과"] == "맞음"
+    M.feedback([c.id] + [x.strip() for x in (c.get("회상카드") or "").split(",") if x.strip()], 1 if good else -1)
+    ins = [x.strip() for x in (r.get("인사이트") or c.get("쓴인사이트") or "").split(",") if x.strip()]
+    ops = [{"연산": "AGREE" if good else "REMOVE", "번호": i, "글": f"{r['번호']} {r['결과']}: {r['기준']}"} for i in ins]
+    if ops:
+        out.append(X.propose(c.id, ops))
+    if not good:
+        q = (f"손기자님: {r['번호']} '{r['기준']}'이(가) 틀렸습니다({r['실제']}).\n"
+             f"[복기] 그때 이유는 '{c.get('이유', '')}'였습니다. 무엇이 달랐는지, 다음에 비슷한 일이 오면 어떻게 볼지 말씀해 주시겠습니까?")
+        I.log(c.id, "손기자님", q)
+        c = S.get(c.id)
+        c["상태"] = "복기대기"
+        c.save()
+        out.append(q)
     return out
 
 
