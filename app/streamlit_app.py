@@ -240,7 +240,7 @@ st.title("Studio Tom & Soo Daily Meeting")
 # 의장 11/30 15:12 "처음 열면 5개 센터가 보이고, 하나를 누르면 그 센터가 보이고, 닫고 다른 걸 누르면 다른 센터"
 SEL = st.session_state.get("center", 0)
 CENTERS = {1: "1. 마켓센터", 2: "2. 밸류센터", 3: "3. 차트센터",
-           4: "4. 수급분석센터", 5: "5. 퀀트센터", 6: "6. 기타 (기준표)"}
+           4: "4. 수급분석센터", 5: "5. 퀀트센터", 6: "6. 기타 (기준표)", 7: "7. News Room"}
 
 
 def _open(n):
@@ -757,6 +757,22 @@ with box(6):   # 의장 11/30: 고른 센터만 보임
             st.markdown(S.table(pd.DataFrame(_rules, columns=["번호", "이름", "기준·계산", "출처"])), unsafe_allow_html=True)
 
 
+with box(7):   # 의장 12/3 "레드브릭스 옆에 News Room" — 손기자님 카드 상자(드라이브 손기자님/상자.zip) 그대로
+    st.markdown("<div id='sec-7' class='anchor'></div>", unsafe_allow_html=True)
+    st.subheader("7. News Room")
+    try:
+        _body = {"token": secret("DRIVE_TOKEN"), "action": "get", "path": "콜로키움 수집데이터/손기자님/상자.zip"}
+        _out = requests.post(secret("DRIVE_URL"), data=json.dumps(_body), timeout=300).json()
+        if _out.get("ok") and _out.get("found"):
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "analysis", "son"))
+            import view as SON_VIEW  # noqa: E402
+            st.markdown(SON_VIEW.page_from_zip(base64.b64decode(_out["data"])), unsafe_allow_html=True)
+        else:
+            st.markdown("<p>손기자님 상자가 아직 드라이브에 없습니다.</p>", unsafe_allow_html=True)
+    except Exception as _e:  # noqa: BLE001
+        st.markdown(f"<p>News Room을 만들지 못했습니다: {_e}</p>", unsafe_allow_html=True)
+
+
 # ---------------- 맨 앞 센터 지도 (의장 11/30: 각 센터의 역할과 주요 결과가 한눈에) ----------------
 def _map():
     """맨 앞 센터 지도: 센터마다 색 칸 하나(역할·큰 숫자·주요 결과 줄), 아래 '열기' (의장 11/30 15:22 디자인)"""
@@ -863,6 +879,7 @@ def _map():
                 st.markdown(html_, unsafe_allow_html=True)
                 st.button("열기", key=f"open_{i}", on_click=_open, args=(i,), width="stretch")
         st.button("6. 기타 · 기준표 열기", key="open_6", on_click=_open, args=(6,), width="stretch")
+        st.button("News Room", key="open_7", on_click=_open, args=(7,), width="stretch")   # 의장 12/3
 
 
 _map()

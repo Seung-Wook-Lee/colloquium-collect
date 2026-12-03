@@ -103,7 +103,7 @@ div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px
 // 회의 화면과 보고서는 content.enc.json에 잠겨 있음(report.yml이 만들 때마다 바뀜).
 // 아래 열쇠는 이 화면 전체가 비밀번호로 잠겨 있어서 비밀번호를 넣은 사람만 볼 수 있음.
 const PRIVATE_JWK = __PRIVATE_JWK__;
-const EN = {1:"Market Center", 2:"Value Center", 3:"Chart Center", 4:"Flow Analysis Center", 5:"Quant Center", 6:"RedBricks"};
+const EN = {1:"Market Center", 2:"Value Center", 3:"Chart Center", 4:"Flow Analysis Center", 5:"Quant Center", 6:"RedBricks", 7:"News Room"};
 const COLOR = {1:"#059669", 2:"#ca8a04", 3:"#dc2626", 4:"#2563eb", 5:"#7c3aed"};
 const PERIOD = {"1개월":1, "3개월":3, "6개월":6, "1년":12, "3년":36, "5년":60, "10년":120, "전체":0};
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -262,6 +262,8 @@ unlock().then(d => {
   links.append(go);
   const six = h.querySelector("div.st-key-open_6");
   if (six) { const bt = six.querySelector("button"); bt.textContent = "RedBricks"; bt.className = "brick"; links.append(bt); six.remove(); }
+  const seven = h.querySelector("div.st-key-open_7");   // 손기자님 News Room (12/3 의장)
+  if (seven) { const bt = seven.querySelector("button"); bt.textContent = "News Room"; links.append(bt); seven.remove(); }
   const cols = h.querySelector(".cols"); (cols || h).after(links);
   // 센터 칸 자체를 누르면 열림('열기' 단추 없앰)
   h.querySelectorAll('div[data-testid="stColumn"]').forEach(col => {
