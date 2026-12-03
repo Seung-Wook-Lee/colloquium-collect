@@ -3,7 +3,8 @@
 - 깃허브 예약은 12/1 아침 뒤로 한 번도 시작되지 않음(실행 기록 0건) → 예약에만 기대지 않는다.
 - 이 시계는 깃허브 실행 하나로 약 5시간 40분 동안 깨어 있으면서 시각을 보고, 끝나기 전에 자기 자신을 다시 실행한다
   (GITHUB_TOKEN으로 workflow_dispatch 실행은 깃허브가 허용함). 사람·AI 손이 필요 없다.
-- 정해진 시각(한국 시각): 아래 JOBS
+- 정해진 시각(한국 시각): 아래 JOBS. 수집이 끝나면 CHAIN이 곧바로 홈페이지(회의 원고 포함)를 만든다.
+- 의장 12/4: 회의 10:00·22:00, 자료·홈페이지·발언과 질문은 09:00·21:00까지, 09:30·21:30부터 대기(바꾸지 않음).
 - 그 시각부터 채우는 시간 안에 이미 그 워크플로가 손 실행으로 시작됐으면 다시 실행하지 않는다.
   stock.yml은 once=true로 실행: 그날 이미 받았으면 한투에 접속하지 않는다(접속 문자 한 번만).
 
@@ -24,21 +25,34 @@ H = {"Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN', '')}", "Accept": 
 # 시장지표(market.yml, 한투 접속 없음)는 하루 세 번: Cboe 풋콜은 뉴욕 장 마감 뒤 늦게 올라오고(07:49엔 없음),
 # FRED 하이일드·10년 금리는 다음 날 뉴욕 오전에 올라옴(12/2 점검) → 09:07과 22:47에 다시 받아 채움.
 JOBS = [
+    ("판정 아침", (0, 1, 2, 3, 4, 5, 6), 7, 17, 60, [("gate.yml", {"dry": "false"})]),   # 주 1번·한 달 2번·분기 T/F (수집 전에)
     ("미국", (1, 2, 3, 4, 5), 7, 47, 180, [("stock.yml", {"market": "us", "dry": "false", "once": "true"}),
                                            ("market.yml", {"dry": "false"})]),
-    ("시장지표 다시", (1, 2, 3, 4, 5), 9, 7, 60, [("market.yml", {"dry": "false"})]),
-    ("판정 아침", (0, 1, 2, 3, 4, 5, 6), 9, 17, 60, [("gate.yml", {"dry": "false"})]),   # 주 1번·한 달 2번·분기 T/F
-    ("판정 밤", (0, 1, 2, 3, 4, 5, 6), 21, 7, 60, [("gate.yml", {"dry": "false"})]),
+    ("시장지표 다시", (1, 2, 3, 4, 5), 8, 17, 30, [("market.yml", {"dry": "false"})]),
+    ("판정 밤", (0, 1, 2, 3, 4, 5, 6), 19, 17, 30, [("gate.yml", {"dry": "false"})]),
     ("한국", (0, 1, 2, 3, 4), 19, 47, 180, [("stock.yml", {"market": "kr", "dry": "false", "once": "true"})]),
-    ("시장지표 밤", (0, 1, 2, 3, 4), 22, 47, 60, [("market.yml", {"dry": "false"})]),
+    ("시장지표 밤", (0, 1, 2, 3, 4), 22, 47, 60, [("market.yml", {"dry": "false"})]),   # 회의 뒤(다음 아침용)
     # 손기자님 채점(의장 12/3): 가격 수집 뒤, 홈페이지 만들기 전 → News Room에 그날 채점이 보임
-    ("손기자님 미국 뒤", (1, 2, 3, 4, 5), 8, 17, 60, [("son.yml", {})]),
-    ("손기자님 한국 뒤", (0, 1, 2, 3, 4), 20, 17, 60, [("son.yml", {})]),
-    # 홈페이지(보고서·회의 화면)를 수집이 끝난 뒤마다 새로 만듦
-    ("홈페이지 미국 뒤", (1, 2, 3, 4, 5), 8, 27, 60, [("report.yml", {"when": "아침"})]),
-    ("홈페이지 시장지표 뒤", (1, 2, 3, 4, 5), 9, 37, 60, [("report.yml", {"when": "아침"})]),
-    ("홈페이지 한국 뒤", (0, 1, 2, 3, 4), 20, 27, 60, [("report.yml", {"when": "저녁"})]),
-    ("홈페이지 밤", (0, 1, 2, 3, 4), 23, 17, 60, [("report.yml", {"when": "저녁"})]),
+    ("손기자님 미국 뒤", (1, 2, 3, 4, 5), 8, 17, 30, [("son.yml", {})]),
+    ("손기자님 한국 뒤", (0, 1, 2, 3, 4), 20, 17, 30, [("son.yml", {})]),
+    # 홈페이지(보고서·회의 화면·회의 원고): 수집이 끝나면 chain()이 곧바로 만듦. 아래 시각은 예비.
+    ("홈페이지 미국 뒤", (1, 2, 3, 4, 5), 8, 27, 30, [("report.yml", {"when": "아침"})]),
+    ("홈페이지 한국 뒤", (0, 1, 2, 3, 4), 20, 27, 30, [("report.yml", {"when": "저녁"})]),
+    ("홈페이지 밤", (0, 1, 2, 3, 4), 23, 17, 60, [("report.yml", {"when": "저녁"})]),   # 회의 뒤(시장지표 밤 반영)
+    # 회의 준비 점검(의장 12/4): 회의 1시간 전(09:00·21:00) 전부 준비, 30분 전(09:30·21:30) 대기 확인.
+    # 안 됐으면 ready.py가 홈페이지를 다시 만들고 실행을 빨간 실패로 남김.
+    ("준비 점검 아침", (1, 2, 3, 4, 5), 9, 0, 20, [("ready.yml", {"when": "아침"})]),
+    ("대기 점검 아침", (1, 2, 3, 4, 5), 9, 30, 20, [("ready.yml", {"when": "아침"})]),
+    ("준비 점검 저녁", (0, 1, 2, 3, 4), 21, 0, 20, [("ready.yml", {"when": "저녁"})]),
+    ("대기 점검 저녁", (0, 1, 2, 3, 4), 21, 30, 20, [("ready.yml", {"when": "저녁"})]),
+]
+
+# 회의(10:00 화~토, 22:00 월~금) 1시간 전까지 홈페이지 완성(의장 12/4).
+# 창 안에서 수집(입력 워크플로)이 끝날 때마다 곧바로 손기자님 채점·홈페이지(report.yml, 회의 원고 포함)를 실행.
+# (이름, 요일, 창 시작 시·분, 창 끝 시·분(회의 30분 전 = 이후 홈페이지를 바꾸지 않음), 입력 워크플로)
+CHAIN = [
+    ("아침", (1, 2, 3, 4, 5), (7, 47), (9, 30), ["stock.yml", "market.yml"]),
+    ("저녁", (0, 1, 2, 3, 4), (19, 47), (21, 30), ["stock.yml"]),
 ]
 
 
@@ -64,6 +78,37 @@ def started_since(wf, since):
     r.raise_for_status()
     runs = [x for x in r.json()["workflow_runs"] if x["conclusion"] != "cancelled"]
     return len(runs) > 0
+
+
+def runs_since(wf, since):
+    r = requests.get(f"{API}/actions/workflows/{wf}/runs", headers=H,
+                     params={"created": f">={since.tz_convert('UTC'):%Y-%m-%dT%H:%M:%SZ}", "per_page": 30}, timeout=30)
+    r.raise_for_status()
+    return [x for x in r.json()["workflow_runs"] if x["conclusion"] != "cancelled"]
+
+
+def chain(t, done):
+    """수집이 끝나면 이어서 손기자님 채점 → 홈페이지(회의 원고 포함). 시각이 아니라 끝난 순서로 잇는다."""
+    for when, days, (h0, m0), (h1, m1), inputs in CHAIN:
+        a, b = t.normalize() + pd.Timedelta(hours=h0, minutes=m0), t.normalize() + pd.Timedelta(hours=h1, minutes=m1)
+        if t.weekday() not in days or not (a <= t < b):
+            continue
+        try:
+            ends = [pd.Timestamp(x["updated_at"]) for wf in inputs for x in runs_since(wf, a) if x["status"] == "completed"]
+            if not ends:
+                continue
+            last = max(ends)
+            key = ("chain", when, str(last))
+            if key in done or runs_since("report.yml", last):
+                done.add(key)
+                continue
+            print(f"[이어서] {when}: 수집 끝 {last.tz_convert('Asia/Seoul'):%H:%M} → 손기자님·홈페이지", flush=True)
+            if not runs_since("son.yml", a):
+                dispatch("son.yml", {})
+            dispatch("report.yml", {"when": when})
+            done.add(key)
+        except Exception as e:  # noqa: BLE001  (다음 바퀴에 다시)
+            print(f"[오류] 이어서 {when}: {e}", flush=True)
 
 
 def dispatch(wf, inputs):
@@ -109,6 +154,7 @@ def main():
     print(f"[시작] {now():%m-%d %H:%M} 한국 시각", flush=True)
     while True:
         tick(done)
+        chain(now(), done)
         if a.once or time.time() >= end:
             break
         time.sleep(60)
