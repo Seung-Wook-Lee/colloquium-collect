@@ -3,8 +3,8 @@
   흐름(대표님 12/3 10:14): 기사 올림 → 클로드 1차 글 → 대표님 의견 → 논의 → 대표님 결론 → 클로드가 결론.json → 카드 → 코드(채점·기억·인사이트)
   python analysis/son/son.py 받기 --file 기사.txt(.hwp·.hwpx) [--date 20261203] [--parent 20261203-01]
         기사 원문을 카드로(논의중) + 층 기억·인사이트를 꺼내 보여 줌(클로드가 1차 글 쓸 재료)
-  python analysis/son/son.py asker검색어 번호 / asker자료 번호 --쪽 제미나이|클로드 --file 자료.json / asker질문 번호 --쪽 제미나이 (또는 --쪽 클로드 --file 질문.json) / asker교차 번호 / asker보기 번호 [--text 기록]
-        asker: 제미나이·클로드 각자 검색 기반 질문 3개씩, 사실마다 상대쪽 자료로 교차 확인(대표님 12/3 15:53)
+  python analysis/son/son.py asker검색어 번호 / asker자료 번호 --쪽 제미나이|클로드 --file 자료.json / asker질문 번호 --쪽 제미나이 (또는 --쪽 클로드 --file 질문.json) / asker보기 번호 [--text 기록]
+        asker: 제미나이·클로드 각자 검색 기반 질문 3개씩, 서로 보지 않고 따로(대표님 12/3 15:53·16:04)
   python analysis/son/son.py 기록 20261203-01 --who 클로드 --file 글.txt     주고받은 글 원문 보관(누가 썼는지 꼬리표)
   python analysis/son/son.py 결론 20261203-01 --file 결론.json               대표님 결론 → 손기자님 판단 한 칸, 채점 시작
   python analysis/son/son.py 받기 --file 기사.txt --분야 "Company News" --이유 "올린 이유"   (대표님 12/3 14:32 순서 ①)
@@ -12,6 +12,7 @@
   python analysis/son/son.py 판정 기준-20261203-01-03 --text 맞음                 사건형 기준 대표님 판정
   python analysis/son/son.py 근거 20261203-01 --file 근거.json               Halawi 2024: 관련도 4 이상만 근거 카드로(층 기억)
   python analysis/son/son.py 헌장 / 헌장제안 --file 헌장.txt / 헌장승인 [--text …]   스타일 헌장(Constitutional AI), 승인본만 씀
+  python analysis/son/son.py 성장 [YYYYMMDD]                                성장 일지: 그날 배운 것·달라진 것(매일에 포함, 홈페이지 News Room)
   python analysis/son/son.py 점수판                                         Brier(기본 확률 대비)·닮음 → 점수판.json
   python analysis/son/son.py 인사이트 --text "1 승인, 2 버림, 3 고침: …"      ExpeL 연산 제안 승인
   python analysis/son/son.py 검토 [--done 20261203-01,…]                    20거래일 채점 끝난 카드 비교 재료(ExpeL)
@@ -49,7 +50,7 @@ def _text(a):
 
 def main():
     ap = argparse.ArgumentParser(description="손기자님")
-    ap.add_argument("일", choices=["받기", "asker검색어", "asker자료", "asker질문", "asker교차", "asker보기", "asker받기", "기록", "결론", "근거", "기준제안", "기준승인", "기준", "판정", "헌장", "헌장제안", "헌장승인", "점수판", "인사이트", "검토", "매일", "복기", "매주", "매월", "승인", "기억", "회상", "보기",
+    ap.add_argument("일", choices=["받기", "asker검색어", "asker자료", "asker질문", "asker보기", "asker받기", "기록", "결론", "근거", "기준제안", "기준승인", "기준", "판정", "헌장", "헌장제안", "헌장승인", "점수판", "성장", "인사이트", "검토", "매일", "복기", "매주", "매월", "승인", "기억", "회상", "보기",
                                      "묶기", "채점반영", "드라이브받기", "드라이브올리기"])
     ap.add_argument("번호", nargs="?")
     ap.add_argument("--file")
@@ -82,10 +83,6 @@ def main():
         import asker as A
         qs = A.set_claude(a.번호, json.load(open(a.file, encoding="utf-8"))) if a.쪽 == "클로드" else A.ask_gemini(a.번호)
         print(f"asker: {a.쪽} 질문 {len(qs or [])}개")
-    elif a.일 == "asker교차":     # 사실마다 상대쪽 자료로 판정 + 숫자 검문
-        import asker as A
-        A.cross(a.번호)
-        print(A.show(a.번호))
     elif a.일 == "asker받기":     # 자동화가 만든 제미나이 쪽 결과(asker_제미나이.json)
         import asker as A
         A.receive(a.번호, json.load(open(a.file, encoding="utf-8")))
@@ -133,6 +130,9 @@ def main():
     elif a.일 == "점수판":
         import forecast as FC
         print(FC.scoreboard(P.load(a.prices)))
+    elif a.일 == "성장":           # 성장 일지(대표님 12/3 16:05) — 번호 없으면 오늘, --date로 날짜
+        import growth as G
+        print(G.report(a.번호 or a.date))
     elif a.일 == "인사이트":
         import insights as X
         print(X.approve(_text(a)))
@@ -157,6 +157,8 @@ def main():
         out += C.grade(px, a.asof)                       # 검증 기준 채점(마감된 것)
         import forecast as FC
         FC.scoreboard(px)                               # Brier·닮음 → 점수판.json(홈페이지가 읽음)
+        import growth as G
+        out.append(G.report())                          # 성장 일지: 오늘 배운 것·달라진 것(홈페이지 News Room)
         print("\n\n".join(out) or "손기자님: 오늘은 기간이 찬 예상이 없습니다.")
     elif a.일 == "복기":
         print(F.review(a.번호, _text(a)))

@@ -25,6 +25,8 @@ INPUT = DIR + "/입력/입력_{n:04d}.zip"
 SKIP = {"벡터.json"}   # 뜻 벡터는 다시 만들 수 있어 묶지 않음
 
 
+OWN_AUTO = os.environ.get("GITHUB_ACTIONS") != "true"   # 성장 일지는 자동화가 주인: 이 방의 입력 묶음에는 넣지 않음
+
 # ---------------- 묶기 ----------------
 def seq():
     fp = S.path("순번.txt")
@@ -42,7 +44,7 @@ def pack():
         for root, _, files in os.walk(S.HOME):
             for f in files:
                 rel = root.replace(S.HOME, "")
-                if f in SKIP or "받는곳" in rel or "올릴것" in rel:
+                if f in SKIP or "받는곳" in rel or "올릴것" in rel or (OWN_AUTO and rel.strip(os.sep).startswith("성장")):
                     continue
                 full = os.path.join(root, f)
                 z.write(full, os.path.relpath(full, S.HOME))
@@ -85,6 +87,9 @@ def scores():
     fp2 = S.path("그날자료.csv")
     if os.path.exists(fp2):
         out["_그날자료"] = open(fp2, encoding="utf-8-sig").read()
+    gd = S.path("성장")                # 성장 일지(growth.py, 자동화가 씀) → 이 방에도 그대로
+    if os.path.isdir(gd):
+        out["_성장"] = {f: open(os.path.join(gd, f), encoding="utf-8").read() for f in os.listdir(gd) if f.endswith((".json", ".txt"))}
     fp = S.path("점수판.json")        # Brier·닮음(forecast.scoreboard)
     if os.path.exists(fp):
         out["_점수판"] = json.load(open(fp, encoding="utf-8"))
@@ -114,6 +119,11 @@ def apply_scores(js):
         C.merge(js["_검증기준"])
     if js.get("_그날자료"):
         open(S.path("그날자료.csv"), "w", encoding="utf-8-sig").write(js["_그날자료"])
+    if js.get("_성장"):
+        gd = S.path("성장")
+        os.makedirs(gd, exist_ok=True)
+        for f, t in js["_성장"].items():
+            open(os.path.join(gd, os.path.basename(f)), "w", encoding="utf-8").write(t)
     if "_점수판" in js:
         json.dump(js["_점수판"], open(S.path("점수판.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for cid, v in js.items():
