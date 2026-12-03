@@ -443,7 +443,9 @@ def foreign_flow(kis, sub, dry, day=None):
     codes = [t.split(".")[0] for t in sub]
     # 기준일 = 이번에 받은 가격의 거래일(11/30: 11/27 밤 수집이 토요일 새벽에 늦게 돌아 새 0줄 — 거래일로 묻도록)
     today = pd.Timestamp(day).strftime("%Y%m%d") if day else pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y%m%d")
-    cols = {"frgn_ntby_tr_pbmn": "외국인", "orgn_ntby_tr_pbmn": "기관", "prsn_ntby_tr_pbmn": "개인", "stck_clpr": "종가"}
+    cols = {"frgn_ntby_tr_pbmn": "외국인", "orgn_ntby_tr_pbmn": "기관", "prsn_ntby_tr_pbmn": "개인", "stck_clpr": "종가",
+            "fund_ntby_tr_pbmn": "연기금"}   # 연기금 = 한투 '기금' 순매수 거래대금(12/3 의장: 개인·기관·외국인·연기금 4주체)
+    no_fund = set(zip(old["날짜"], old["코드"])) if "연기금" not in old else set(zip(*old.loc[old["연기금"].isna(), ["날짜", "코드"]].T.values))
     rows = []
     for code in codes:
         j = kis.get("/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily", "FHPTJ04160001", {
@@ -451,17 +453,47 @@ def foreign_flow(kis, sub, dry, day=None):
             "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""})
         for x in j.get("output2") or []:
             d = x.get("stck_bsop_date")
-            if d and (code not in last.index or d > last[code] or (OVERWRITE and d >= today)):
-                rows.append({"날짜": d, "코드": code, **{v: V.num(x.get(k)) for k, v in cols.items()}})
+            if d and (code not in last.index or d > last[code] or (OVERWRITE and d >= today) or (d, code) in no_fund):
+                rows.append({"날짜": d, "코드": code, **{v: V.num(x.get(k)) for k, v in cols.items()}})   # 연기금 빈 날도 다시 채움
     new = pd.DataFrame(rows)
     print(f"[국내수급] {len(codes)}종목, 새 {len(new)}줄" + (f" ({new['날짜'].min()}~{new['날짜'].max()})" if len(new) else ""))
     if dry or new.empty:
         return
     A = pd.concat([old, new]).drop_duplicates(["날짜", "코드"], keep="last").sort_values(["코드", "날짜"])
-    DAILY.save_gen(call, path, old, A)   # 바뀐 날만 하루치 파일로 (12/3)
+    DAILY.save_gen(call, path, old, A, old_ok=True)   # 바뀐 날만 하루치 파일로 (12/3, 11월 연기금 채운 날도)
 
 
 HOLD = {"005930": "삼성전자", "000660": "SK하이닉스", "278470": "에이피알", "316140": "우리금융지주"}
+
+
+MKT = {"KOSPI": ("0001", "KSP"), "KOSDAQ": ("1001", "KSQ")}
+
+
+def market_flow(kis, dry, day=None):
+    """시장 전체 투자자별 순매수 거래대금(백만원) — 한투 시장별 투자자매매동향(일별) FHPTJ04040000 (12/3 의장: 개인·기관·외국인·연기금).
+    코스피·코스닥 → 드라이브 하루치 가격10년_시장수급(날짜·코드·외국인·기관·개인·연기금). 11/30까지 고정 파일 없이 하루치부터 쌓음."""
+    path = f"{DB_DIR}/가격10년_시장수급.csv.gz"
+    old = DAILY.add_gen(path, pd.DataFrame({c: pd.Series(dtype=str if c in ("날짜", "코드") else float)
+                                            for c in ["날짜", "코드", "외국인", "기관", "개인", "연기금"]}), call)
+    today = pd.Timestamp(day).strftime("%Y%m%d") if day else pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y%m%d")
+    cols = {"frgn_ntby_tr_pbmn": "외국인", "orgn_ntby_tr_pbmn": "기관", "prsn_ntby_tr_pbmn": "개인", "fund_ntby_tr_pbmn": "연기금"}
+    rows = []
+    for code, (iscd, m) in MKT.items():
+        j = kis.get("/uapi/domestic-stock/v1/quotations/inquire-investor-daily-by-market", "FHPTJ04040000", {
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_INPUT_DATE_1": today,
+            "FID_INPUT_ISCD_1": m, "FID_INPUT_DATE_2": today, "FID_INPUT_ISCD_2": iscd})
+        out = j.get("output") or j.get("output1") or []
+        out = [out] if isinstance(out, dict) else out
+        for x in out:
+            d = x.get("stck_bsop_date")
+            if d:
+                rows.append({"날짜": d, "코드": code, **{v: V.num(x.get(k)) for k, v in cols.items()}})
+        print(f"[시장수급] {code} {len(out)}일" + ("" if out else f" 응답 {str(j)[:200]}"))
+    new = pd.DataFrame(rows)
+    if dry or new.empty:
+        return
+    A = pd.concat([old, new]).drop_duplicates(["날짜", "코드"], keep="last").sort_values(["코드", "날짜"])
+    DAILY.save_gen(call, path, old, A, old_ok=True)
 
 
 def foreign_hold(kis, dry, day=None):
@@ -538,6 +570,10 @@ def main():
             foreign_hold(kis, a.dry, day)
         except Exception as e:
             print(f"[국내수급] 못 받음 ({e})")
+        try:
+            market_flow(kis, a.dry, day)
+        except Exception as e:
+            print(f"[시장수급] 못 받음 ({e})")
     val = values(a.market, kis, sub)
     put_daily(day, a.market, "값", VALUES, val, a.dry)
     if not a.value_only:

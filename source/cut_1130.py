@@ -86,6 +86,8 @@ def run_gen():
     ① 사본 ② 12/1부터 줄 → 하루치/YYYY-MM/daily_YYYYMMDD_g_{항목}.parquet(이미 있는 날은 그 파일 값이 이김), 다시 읽어 줄 수 검증
     ③ 맞을 때만 고정 파일을 11/30까지로 잘라 씀, 다시 읽어 검증"""
     for it, (kind, dcol, key) in DAILY.GEN.items():
+        if it == "시장수급":   # 12/3 새로 생긴 것, 고정 파일 없음
+            continue
         n = f"가격10년_{it}.csv.gz"
         raw = get(n)
         DR.call("put", path=f"{ROOT}/사본_20261203/{n}", data=base64.b64encode(raw).decode(), mime="application/x-gzip")

@@ -31,13 +31,14 @@ import grid as GRID  # noqa: E402
 import value as VALUE  # noqa: E402
 import flow_kr as FLOW_KR  # noqa: E402
 import flow_us as FLOW_US  # noqa: E402
+import four as FOUR  # noqa: E402
 import quant as QUANT  # noqa: E402
 
 import style as S  # noqa: E402
 
 # 스트림릿 서버는 한 번 불러온 모듈을 기억해 두므로, 새 코드가 올라오면 바로 쓰도록 매번 다시 불러온다
 import importlib  # noqa: E402
-for _m in (CTA, VOTE, S, CHART, GRID, VALUE, FLOW_KR, FLOW_US, QUANT):
+for _m in (CTA, VOTE, S, CHART, GRID, VALUE, FLOW_KR, FLOW_US, FOUR, QUANT):
     importlib.reload(_m)
 
 st.set_page_config(page_title="Studio Tom & Soo Daily Meeting", layout="wide")
@@ -729,11 +730,21 @@ with box(4):   # 의장 11/30: 고른 센터만 보임
     st.markdown("<div id='sec-4' class='anchor'></div>", unsafe_allow_html=True)
     st.subheader("4. 수급분석센터")
     st.markdown("<div class='role'>역할: 누가 사고 파는가 — 한국(외국인·기관·개인)과 미국(공매도)을 나눠서</div>", unsafe_allow_html=True)
+    # 4-1 한국 4주체 순매수 (12/3 의장: 개인은 팔고 기관·외국인은 사는 모습 + 연기금, 맨 위)
+    with st.container(border=True, key="card_4-0"):
+        st.markdown("<div class='hd'><span class='no'>4-1. 개인 · 기관 · 외국인 · 연기금 순매수 (한국)</span></div>", unsafe_allow_html=True)
+        try:
+            import drive as _DR
+            _MF = _DR.DAILY.add_gen("가격10년_시장수급", pd.DataFrame({c: pd.Series(dtype=str if c in ("날짜", "코드") else float)
+                                    for c in ["날짜", "코드", "외국인", "기관", "개인", "연기금"]}), _DR.call)
+            st.markdown(FOUR.table(_MF, opt(load_flow), KR), unsafe_allow_html=True)
+        except Exception as _e:  # noqa: BLE001
+            st.markdown(f"<div class='warn'>4주체 표를 만들지 못했습니다: {_e}</div>", unsafe_allow_html=True)
     ETF_ = opt(lambda: load_long("가격10년_ETF좌수일별", dtype={"코드": str}))
     FK = opt(lambda: FLOW_KR.table(load_flow(), P, V_, ETF_, [t for t, _ in KR]))
     FU = opt(lambda: FLOW_US.table(load_long("가격10년_공매도"), V_, ETF_, [t for t, _ in US]))
     with st.container(border=True, key="card_4-1"):
-        st.markdown("<div class='hd'><span class='no'>4-1. 한국 수급</span></div>", unsafe_allow_html=True)
+        st.markdown("<div class='hd'><span class='no'>4-2. 한국 수급</span></div>", unsafe_allow_html=True)
         if FK is None:
             st.markdown("<div class='warn'>국내수급 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
         else:
@@ -743,7 +754,7 @@ with box(4):   # 의장 11/30: 고른 센터만 보임
                       {"FLOW03": 0, "FLOW05": 2}, color=("FLOW01", "FLOW02", "FLOW04", "FLOW06"),
                       note="20거래일 순매수 합 ÷ 20일 거래대금(%) · 가격10년_국내수급(한투) · FLOW07 공매도는 자료 없음")
     with st.container(border=True, key="card_4-2"):
-        st.markdown("<div class='hd'><span class='no'>4-2. 미국 수급</span></div>", unsafe_allow_html=True)
+        st.markdown("<div class='hd'><span class='no'>4-3. 미국 수급</span></div>", unsafe_allow_html=True)
         if FU is None:
             st.markdown("<div class='warn'>공매도 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
         else:
