@@ -1,0 +1,46 @@
+# asker 제미나이 쪽 (analysis/son/asker_gemini.py) — 대표님 12/3 15:55 "클로드는 클로드대로, 제미나이는 제미나이대로 따로"
+# 기사가 올라오면 이 방에서 손으로 실행(입력: 카드 번호·기사·올린 이유). 제미나이가 혼자 검색해 질문 3개 → 결과 파일(asker-번호)
+name: asker 제미나이
+
+on:
+  workflow_dispatch:
+    inputs:
+      cid:
+        description: 카드 번호
+        required: true
+      why:
+        description: 올린 이유
+        required: false
+        default: ""
+      article:
+        description: 기사 원문
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  asker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - name: 제미나이 검색·질문
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ARTICLE: ${{ inputs.article }}
+          WHY: ${{ inputs.why }}
+          CID: ${{ inputs.cid }}
+        run: |
+          printf '%s' "$ARTICLE" > article.txt
+          python analysis/son/asker_gemini.py --article article.txt --why "$WHY" --out "asker_${CID}.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asker-${{ inputs.cid }}
+          path: asker_*.json
+          if-no-files-found: warn
