@@ -9,7 +9,10 @@
 """
 import re
 
+import bricks as B
+import combine as CB
 import llm
+import memory as M
 import prices as P
 import recall as R
 import store as S
@@ -111,11 +114,26 @@ IMPORTANCE = ("다음 뉴스가 주식시장에 얼마나 중요한지 1~10으�
               "(Generative Agents 2023의 중요도 질문을 시장 뉴스로 옮김) JSON {\"중요도\": 숫자}")
 
 
-def own_view(article, cols):
-    """손기자님 자기 예상: 대표님 의견을 보기 전에, 기사 본문만 읽고 적는다. 대표님 예상과 따로 채점."""
-    js = llm.ask_json(f"너는 손기자님이다. 아래 기사 본문만 읽고(다른 사람 의견 없이) 네 예상을 적어라. "
+def _memories_text(mems):
+    out = []
+    for layer, sc, sim, o in mems:
+        line = f"[{layer} 층 {o.id}] {o.get('날짜', '')} {o.get('제목', '')}"
+        if o.get("층") in ("인사이트", "교훈"):
+            line += f" — {o.body.strip()[:400]}"
+        else:
+            line += f" / 대표님 판단: {o.get('관련', '')} {o.get('방향', '')}, 이유 {o.get('대표님이유', '')}"
+            if o.get("결과"):
+                line += f" / 결과: {o['결과']}"
+        out.append(line)
+    return "\n".join(out) or "(떠오르는 기억 없음)"
+
+
+def own_view(article, cols, mems=None):
+    """손기자님 자기 예상: 대표님 의견을 보기 전에, 기사 본문 + 층 기억(FinMem처럼 회상한 기억으로 결정)만 읽고 적는다. 대표님 예상과 따로 채점."""
+    js = llm.ask_json(f"너는 손기자님이다. 아래 기사 본문과 네 기억만 읽고(대표님 의견 없이) 네 예상을 적어라. "
                       f"관련=영향을 가장 크게 받을 종목 1~3개(이 티커 중에서만 {cols}), 방향=그 종목들이 지수보다 '오름'/'내림'/'관련' 중 하나, "
-                      f"이유=한 줄(다나까체). JSON {{\"관련\": [...], \"방향\": \"...\", \"이유\": \"...\"}}\n\n기사:\n{article[:6000]}",
+                      f"이유=한 줄(다나까체). JSON {{\"관련\": [...], \"방향\": \"...\", \"이유\": \"...\"}}\n\n"
+                      f"네 기억:\n{_memories_text(mems or [])}\n\n기사:\n{article[:6000]}",
                       system=PERSONA)
     if not isinstance(js, dict):
         return {}
@@ -127,18 +145,11 @@ def own_view(article, cols):
 def intake(text, date8, parent=None, sample=False):
     a = read_article(text, date8)
     article, _ = split_opinion(text)
-    mine = own_view(article, list(P.names().keys()))
-    imp = llm.ask_json(IMPORTANCE + f"\n\n뉴스:\n{article[:3000]}")
-    try:
-        imp = int(round(float((imp or {}).get("중요도"))))
-    except (TypeError, ValueError):
-        imp = ""
     cid = S.branch_id(parent) if parent else S.new_id(date8)
     c = S.Card({"번호": cid, "층": "뉴스", "상태": "질문중", "날짜": a["날짜"], "제목": a["제목"], "출처": a["출처"],
                 "사건종류": a["사건종류"], "관련": _norm_tickers(a["관련"]), "방향": a["방향"], "기간": a["기간"],
                 "대표님이유": a["대표님이유"], "지켜볼점": a["지켜볼점"], "기준일": a["기준일"], "가지": parent or "",
-                "견본": "예(클로드가 만든 시험용, 대표님 판단 아님)" if sample else "", "만든때": S.now(),
-                "중요도": imp, **mine})
+                "견본": "예(클로드가 만든 시험용, 대표님 판단 아님)" if sample else "", "만든때": S.now()})
     c.set_section("사실", "\n".join(f"- {f}" for f in a["_사실"]))
     if a["_의견"]:
         c.set_section("의견", "\n".join(f"- {o}" for o in a["_의견"]))
@@ -152,17 +163,42 @@ def intake(text, date8, parent=None, sample=False):
     if c.get("관련") and c.get("방향") and c.get("대표님이유"):
         c["상태"] = "검증대기"   # 꼭 필요한 세 칸이 차면 채점 시작(연결·생각 질문은 답이 없어도 됨)
     c.save()
+    mems = M.query(c)                       # FinMem: 층마다 위 3개 회상
+    M.add(c)                                # 그다음 얕은 층에 넣음
+    c.update(own_view(article, list(P.names().keys()), mems))
+    c["회상카드"] = ", ".join(o.id for _, _, _, o in mems)
+    c.save()
+    c._mems = mems
     if parent:
         S.link(parent, cid, "이어짐", "가지 번호로 이어 붙임")
     qs = questions(c, a)
     save_questions(cid, qs)
-    text_ = render(c, qs)
+    text_ = render(c, qs, mems)
     _log(cid, "손기자님", text_)
-    op = text_.split("[손기자님 의견]\n", 1)[-1].split("\n\n[여쭙겠습니다]")[0].split("\n\n[관리 제안]")[0]
     c = S.get(cid)
-    c.set_section("손기자님 의견", op)   # 홈페이지 News Room에 그대로 보임
+    for name in ("손기자님 의견", "인사이트 후보", "레드브릭스 차트", "두 예상 합치기"):
+        part = text_.split(f"[{name}]", 1)
+        if len(part) == 2:
+            c.set_section(name, part[1].split("\n\n[", 1)[0].strip("\n"))   # 홈페이지 News Room에 그대로 보임
     c.save()
     return c, qs
+
+
+def refresh(cid):
+    """이미 있는 카드의 손기자님 의견·인사이트 후보·레드브릭스 차트·두 예상 합치기를 다시 씀(대표님 판단·손기자님 예상은 그대로)."""
+    c = S.get(cid)
+    mems = M.query(c)
+    M.add(c)
+    if not c.get("회상카드"):
+        c["회상카드"] = ", ".join(o.id for _, _, _, o in mems)
+    text_ = render(c, [], mems)
+    for name in ("손기자님 의견", "인사이트 후보", "레드브릭스 차트", "두 예상 합치기"):
+        part = text_.split(f"[{name}]", 1)
+        if len(part) == 2:
+            c.set_section(name, part[1].split("\n\n[", 1)[0].strip("\n"))
+    c.save()
+    _log(cid, "손기자님", text_)
+    return text_
 
 
 def _norm_tickers(v):
@@ -190,10 +226,12 @@ def questions(c, a):
         cand = ", ".join(a["_종류후보"][:3]) or "없음"
         qs.append(("사건종류", f"사건 종류는 제 후보({cand}) 가운데 하나로 적으려 합니다"
                               + (f" (이미 있는 입구 카드: {', '.join(known)})" if known else "") + ". 이 말로 적어도 되겠습니까?"))
-    sims = R.similar(c, k=3)
+    sims = getattr(c, "_mems", None) or M.query(c)
     done = {o for o, _, _ in S.neighbors(c.id)}
     asked = 0
-    for score, base, o in sims:
+    for _layer, score, base, o in sims:
+        if o.get("층") in ("인사이트", "교훈"):
+            continue
         if o.id in done or asked >= 2:
             continue
         asked += 1
@@ -212,36 +250,46 @@ def questions(c, a):
     return qs
 
 
-def opinion(c):
-    """손기자님 의견 = 코드가 계산한 회상 + 하락 횟수. 문장은 고정 틀."""
+def _checked(c):
+    m = re.search(r"\[확인 결과[^\]]*\]\n(.*?)(?=\n\[[^\]]+\]\n|\Z)", c.body, re.S)
+    return m.group(1) if m else "(없음)"
+
+
+def opinion(c, mems):
+    """손기자님 의견 = 대표님 의견과 주고받는 글(제미나이). 숫자는 카드·기억·레드브릭스에 있는 것만.
+    끝에 인사이트 후보 1~2개 → 대표님이 승인한 것만 되돌아보기 층(인사이트 카드)에 저장."""
+    mine = c.section("대표님 의견(원문 그대로)") or f"관련 {c.get('관련', '')}, 방향 {c.get('방향', '')}, 이유 {c.get('대표님이유', '')}"
+    js = llm.ask_json(
+        "너는 손기자님이다. 대표님 의견을 읽고 대표님과 의견을 주고받는다. 듣기 좋은 말 대신 실제로 도움 되는 말. "
+        "아래에 주어진 사실·확인 결과·기억·레드브릭스 숫자만 쓰고 숫자를 새로 만들지 마라. 숫자는 아라비아 숫자 그대로(예: −24.88%), "
+        "기관·회사 이름은 받은 글 표기 그대로(예: LSEG). 다나까체. "
+        "JSON {\"찬성\": [\"대표님 의견을 받쳐 주는 근거 1~2개\"], \"반대\": [\"대표님 의견과 다르게 볼 근거 1~2개\"], "
+        "\"놓친점\": [\"대표님 의견에 없는데 볼 만한 것 1개\"], \"되묻기\": \"대표님께 되묻는 질문 하나('~라고 봐도 되겠습니까?' 꼴)\", "
+        "\"인사이트\": [\"다음에 비슷한 뉴스가 오면 쓸 수 있는 한 줄 교훈 후보 1~2개\"]}\n\n"
+        f"제목: {c.get('제목')}\n사실:\n{c.section('사실')}\n\n대표님 의견:\n{mine[:3000]}\n\n"
+        f"확인 결과:\n{_checked(c)[:2500]}\n\n"
+        f"손기자님 기억(층 기억에서 회상):\n{_memories_text(mems)}\n\n레드브릭스 차트:\n{getattr(c, '_bricks', '')}",
+        system=PERSONA)
+    if not isinstance(js, dict):
+        return "(제미나이가 답하지 않아 의견을 쓰지 못했습니다)", []
     lines = []
-    sims = R.similar(c, k=3)
-    if sims:
-        lines.append("제가 볼 때는 예전 일이 떠오릅니다.")
-        for score, base, o in sims:
-            lines.append(f"  · {o.get('날짜', '')} {o.get('제목', '')} ({o.id}번 카드, 뜻이 비슷한 정도 {base:.2f}"
-                         + (", 같은 사건 종류" if set(S.kinds(o)) & set(S.kinds(c)) else "") + ")")
-            if o.get("결과"):
-                lines.append(f"    그때 결과: {o['결과']}")
-            if o.section("복기"):
-                lines.append(f"    그때 대표님 복기: {o.section('복기').splitlines()[0]}")
-    else:
-        lines.append("비슷한 옛 카드가 아직 없습니다. 이 카드가 첫 사례가 됩니다.")
-    kinds = set(S.kinds(c)) | {k for _, _, o in sims for k in S.kinds(o)}
-    for L in S.cards("교훈"):
-        if L.get("상태") == "승인" and L.get("사건종류") in kinds:
-            ev = ", ".join(o for o, rel, _ in S.neighbors(L.id) if rel == "근거")
-            lines.append(f"  [승인된 교훈 {L.id}] {L.section('교훈 초안')}")
-            lines.append(f"    숫자: {L.section('숫자(코드 계산)')} / 근거 카드: {ev}")
-    try:
-        px = P.load(_PRICES[0])
-        for idx in ("^GSPC", "^KS11"):
-            if idx in px:
-                txt, _ = R.drawdown_story(px, idx, asof=c.get("기준일") or c.get("날짜"))
-                lines.append(txt)
-    except Exception as e:  # noqa: BLE001
-        lines.append(f"  (가격 자료를 읽지 못해 하락 횟수는 건너뜀: {e})")
-    return "\n".join(lines)
+    for key, title in (("찬성", "대표님 의견에 힘을 싣는 점"), ("반대", "제가 다르게 보는 점"), ("놓친점", "더 볼 만한 점")):
+        items = js.get(key) or []
+        if isinstance(items, str):
+            items = [items]
+        if items:
+            lines.append(f"{title}:")
+            lines += [f"  · {x}" for x in items]
+    if js.get("되묻기"):
+        q = re.sub(r"보십니까\?\s*$", "봐도 되겠습니까?", js["되묻기"].strip())
+        q = re.sub(r"(합니까|하십니까|될까요)\?\s*$", "는지 말씀해 주실 수 있겠습니까?", q)
+        lines.append(f"되묻기: {q}")
+    if mems:
+        lines.append("떠올린 기억: " + ", ".join(f"{o.id}({layer} 층)" for layer, _, _, o in mems))
+    ins = js.get("인사이트") or []
+    if isinstance(ins, str):
+        ins = [ins]
+    return "\n".join(lines), ins[:2]
 
 
 _PRICES = [None]   # son.py 가 --prices 로 바꿈
@@ -257,7 +305,7 @@ def plan(c):
             f"틀리면 대표님께 복기를 여쭙겠습니다. 이렇게 해도 되겠습니까?")
 
 
-def render(c, qs):
+def render(c, qs, mems=None):
     out = [f"손기자님: '{c.get('제목')}' 기사를 {c.id}번 카드로 받았습니다.", "", "[제가 읽은 사실]", c.section("사실"), ""]
     if c.get("관련") or c.get("방향") or c.get("대표님이유"):
         names = P.names()
@@ -270,12 +318,25 @@ def render(c, qs):
     if c.get("손기자님관련"):
         names = P.names()
         rel = ", ".join(names.get(t.strip(), t.strip()) for t in c["손기자님관련"].split(",") if t.strip())
-        out += ["[손기자님 자기 예상] (대표님 의견을 보기 전, 기사만 읽고 적음 — 따로 채점)",
-                f"관련: {rel} / 방향: {c.get('손기자님방향')} / 이유: {c.get('손기자님이유', '')}",
-                f"중요도: {c.get('중요도', '')} / 10", ""]
+        out += ["[손기자님 자기 예상] (대표님 의견을 보기 전, 기사와 층 기억만 읽고 적음 — 따로 채점)",
+                f"관련: {rel} / 방향: {c.get('손기자님방향')} / 이유: {c.get('손기자님이유', '')}", ""]
     if c.section("확인 요청"):
         out += ["[대표님이 확인을 부탁하신 것]", c.section("확인 요청"), ""]
-    out += ["[손기자님 의견]", opinion(c), ""]
+    mems = mems if mems is not None else M.query(c)
+    try:
+        c._bricks = B.section(c, _PRICES[0], c.get("기준일") or None)
+    except Exception as e:  # noqa: BLE001
+        c._bricks = f"  (레드브릭스 차트를 계산하지 못함: {e})"
+    op, ins = opinion(c, mems)
+    out += ["[손기자님 의견]", op, ""]
+    if ins:
+        out += ["[인사이트 후보] 승인하실 번호를 말씀해 주시면 되돌아보기 층에 저장합니다. 승인 전에는 쓰지 않습니다."]
+        out += [f"인사이트 후보 {i}: {x}" for i, x in enumerate(ins, 1)] + [""]
+    out += ["[레드브릭스 차트] (analysis/chart/chart.py 그대로, AI 없음)", c._bricks, ""]
+    try:
+        out += ["[두 예상 합치기] (Bates·Granger 1969)", CB.combined(P.load(_PRICES[0]), c), ""]
+    except Exception as e:  # noqa: BLE001
+        out += ["[두 예상 합치기] (Bates·Granger 1969)", f"  (계산하지 못함: {e})", ""]
     if qs:
         out.append("[여쭙겠습니다] 번호로 답해 주시면 됩니다.")
         out += [f"{i}) {q}" for i, (_, q) in enumerate(qs, 1)]

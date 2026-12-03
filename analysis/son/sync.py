@@ -69,22 +69,33 @@ def scores():
     """카드별 채점 결과만(작게)."""
     out = {}
     for c in S.cards():
-        out[c.id] = {k: c.get(k, "") for k in ("층", "상태", "결과", "손기자님결과")}
+        out[c.id] = {k: c.get(k, "") for k in ("층", "상태", "결과", "손기자님결과", "되먹임")}
         out[c.id]["결과글"] = c.section("결과")
         out[c.id]["손기자님결과글"] = c.section("손기자님 예상 결과")
         out[c.id]["복기질문"] = c.get("상태") == "복기대기"
+    import memory as M
+    out["_기억"] = M.load()          # FinMem 층 기억 상태(감쇠·층 옮김·되먹임)는 자동화가 계산
     return out
 
 
 def apply_scores(js):
     """이 방에서: 자동화가 올린 채점.json 을 내 상자 카드에 반영(대표님 답·연결은 그대로 둠)."""
     n = 0
+    if "_기억" in js:
+        import memory as M
+        mine = M.load()
+        for i, r in js["_기억"].get("기억", {}).items():   # 자동화가 계산한 점수로 바꾸되, 이 방에서 새로 넣은 기억은 그대로
+            mine["기억"][i] = r
+        mine["마지막걸음"] = js["_기억"].get("마지막걸음", mine.get("마지막걸음", ""))
+        M.save(mine)
     for cid, v in js.items():
+        if cid.startswith("_"):
+            continue
         try:
             c = S.get(cid)
         except KeyError:
             continue
-        for k in ("상태", "결과", "손기자님결과"):
+        for k in ("상태", "결과", "손기자님결과", "되먹임"):
             if v.get(k):
                 c[k] = v[k]
         if v.get("결과글"):

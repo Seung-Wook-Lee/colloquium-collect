@@ -147,7 +147,42 @@ def approve(lid, text=""):
     if text:
         L.set_section("대표님 고침", text)
     L.save()
-    return f"손기자님: 교훈 후보({lid})를 깊은 층(승인된 교훈)에 올렸습니다. 이제 '{L.get('사건종류')}' 뉴스가 오면 이 교훈과 근거 카드를 함께 말씀드리겠습니다."
+    import memory as M
+    M.add(L, "되돌아보기")
+    return f"손기자님: 교훈 후보({lid})를 되돌아보기 층(승인된 교훈)에 올렸습니다. 이제 '{L.get('사건종류')}' 뉴스가 오면 이 교훈과 근거 카드를 함께 말씀드리겠습니다."
+
+
+def insight(cid, text):
+    """손기자님 인사이트 후보 → 대표님 '1 승인, 2 버림' → 승인한 것만 인사이트 카드(되돌아보기 층). 버린 것은 지우지 않고 '버림'으로 적어 둠."""
+    import re
+    import memory as M
+    c = S.get(cid)
+    cands = dict((int(m.group(1)), m.group(2).strip()) for m in re.finditer(r"인사이트 후보 (\d+): (.+)", c.section("인사이트 후보") or ""))
+    if not cands:
+        return f"손기자님: {cid}번 카드에 인사이트 후보가 없습니다."
+    said, log = [], []
+    for n, body in cands.items():
+        m = re.search(rf"{n}\s*[).번]?\s*(승인|버림|고침\s*[:：]?\s*(.+?)(?=,\s*\d|$))", text)
+        if not m:
+            continue
+        if m.group(1) == "버림":
+            log.append(f"인사이트 후보 {n}: 버림 ({S.now()})")
+            said.append(f"{n}번은 쓰지 않겠습니다.")
+            continue
+        final = m.group(2).strip() if m.group(2) else body
+        ids = [int(x.id.split("-")[1]) for x in S.cards("인사이트")]
+        iid = f"인사이트-{1 + max(ids or [0]):03d}"
+        L = S.Card({"번호": iid, "층": "인사이트", "상태": "승인", "날짜": c.get("날짜", ""), "제목": final[:40], "사건종류": c.get("사건종류", ""),
+                    "관련": c.get("관련", ""), "만든때": S.now()}, body=f"[인사이트]\n{final}\n\n[처음 후보(손기자님)]\n{body}\n")
+        L.save()
+        S.link(iid, cid, "근거", "대표님과 주고받은 뒤 승인")
+        M.add(L, "되돌아보기")
+        log.append(f"인사이트 후보 {n}: 승인 → {iid} ({S.now()})")
+        said.append(f"{n}번을 {iid}로 되돌아보기 층에 저장했습니다.")
+    if log:
+        c.set_section("인사이트 결정", "\n".join(filter(None, [c.section("인사이트 결정"), *log])))
+        c.save()
+    return "손기자님: " + (" ".join(said) or "승인·버림을 읽지 못했습니다. '1 승인, 2 버림'처럼 적어 주실 수 있겠습니까?")
 
 
 def _save(kind, asof, text):
