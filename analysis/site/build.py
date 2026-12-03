@@ -23,6 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "analysis", "report"))
+import html  # noqa: E402
+import re  # noqa: E402
+
 import fake_st  # noqa: E402
 import site_pack  # noqa: E402  (보고서 그림 묶기·잠그기)
 
@@ -102,6 +105,49 @@ UI_HOOK = ("<style id='ui-css'>{css}</style>"
            "<img alt='' hidden src='data:image/png;base64,AA' onerror=\"if(typeof D!=='undefined'&&D.ui)new Function(D.ui.js)()\">")
 
 
+def script(when):
+    """회의 원고(센터별 짧은 발언·질문, analysis/meeting.py)를 만들어 out/회의원고.md로 남기고 홈페이지용 HTML로 돌려줌.
+    의장 12/4: 회의 1시간 전(09:00·21:00)까지 홈페이지에 전부, 발언·질문까지 준비."""
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "analysis"))
+        import meeting as MEET
+        md = MEET.script(when)
+    except Exception:  # noqa: BLE001  (원고가 실패해도 홈페이지는 올림)
+        traceback.print_exc()
+        md = "**회의 원고를 만들지 못했습니다** (실행 기록 확인)"
+    print("===== 회의 원고 =====\n" + md + "\n===== 회의 원고 끝 =====")
+    try:
+        open(os.path.join(sys.argv[1], "회의원고.md"), "w", encoding="utf-8").write(md)
+    except Exception:  # noqa: BLE001
+        pass
+    b = lambda t: re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(t))   # noqa: E731
+    out, rows = [], []
+    for ln in md.splitlines() + [""]:
+        if ln.startswith("|"):
+            if not set(ln) <= set("|-: "):
+                rows.append([c.strip() for c in ln.strip("|").split("|")])
+            continue
+        if rows:
+            out.append("<table class='ms-t'>" + "".join(
+                "<tr>" + "".join(f"<{'th' if i == 0 else 'td'}>{b(c)}</{'th' if i == 0 else 'td'}>" for c in r) + "</tr>"
+                for i, r in enumerate(rows)) + "</table>")
+            rows = []
+        if ln.startswith("- 질문:"):
+            out.append(f"<div class='ms-q'>{b(ln[2:])}</div>")
+        elif ln.startswith("  - "):
+            out.append(f"<div class='ms-l ms-l2'>{b(ln[4:])}</div>")
+        elif ln.startswith("- "):
+            out.append(f"<div class='ms-l'>{b(ln[2:])}</div>")
+        elif ln.strip():
+            out.append(f"<div class='ms-h'>{b(ln)}</div>")
+    css = ("<style>.ms{border:2px solid #1f2937;border-radius:10px;padding:14px 18px;margin:10px 0 18px;"
+           "font-size:1.15em;line-height:1.8}.ms summary{font-weight:700;font-size:1.2em;cursor:pointer}"
+           ".ms-h{font-weight:700;margin-top:12px}.ms-l{margin-left:1em}.ms-l2{margin-left:2.2em}"
+           ".ms-q{margin:4px 0 4px 1em;padding:4px 10px;background:#fff7e6;border-left:4px solid #f59e0b}"
+           ".ms-t{border-collapse:collapse;margin:6px 0}.ms-t th,.ms-t td{border:1px solid #d1d5db;padding:4px 10px}</style>")
+    return css + "<details class='ms' open><summary>Meeting Script · 센터별 발언과 질문</summary>" + "".join(out) + "</details>"
+
+
 def ui():
     rd = lambda f: open(os.path.join(ROOT, "site_src", f), encoding="utf-8").read()
     return {"css": rd("ui.css"), "js": rd("ui.js")}
@@ -112,7 +158,10 @@ if __name__ == "__main__":
     rep = site_pack.pack(out_dir) if os.path.isdir(out_dir) else {"when": "", "made": "", "centers": []}
     kst = dt.datetime.utcnow() + dt.timedelta(hours=9)
     payload = {"made": f"{kst:%Y-%m-%d %H:%M}", "meeting": meeting(), "reports": rep, "ui": ui()}
-    payload["meeting"]["home"] = UI_HOOK.replace("{css}", payload["ui"]["css"]) + payload["meeting"]["home"]
+    when = (rep.get("when") or "").split(" ")[-1] if isinstance(rep, dict) else ""
+    when = when if when in ("아침", "저녁") else ("아침" if kst.hour < 15 else "저녁")
+    payload["meeting"]["home"] = (UI_HOOK.replace("{css}", payload["ui"]["css"]) + script(when)
+                                  + payload["meeting"]["home"])
     raw = gzip.compress(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())
     os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
     json.dump(site_pack.lock_bytes(raw, os.path.join(ROOT, "site", "pubkey.pem")), open(dst, "w"))

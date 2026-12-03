@@ -1,0 +1,30 @@
+# 회의 준비 점검 (source/clock/ready.py) — 의장 12/4 "자료는 9시·21시까지 홈페이지에, 30분 전에는 모두 대기"
+# 수집 시계(clock.py)가 09:00·09:30(화~토), 21:00·21:30(월~금) 한국 시각에 실행. 안 됐으면 홈페이지를 다시 만들고 빨간 실패로 남김.
+name: 회의 준비 점검
+
+on:
+  workflow_dispatch:
+    inputs:
+      when:
+        description: "아침 또는 저녁"
+        required: true
+        default: 아침
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  ready:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests
+      - name: 점검
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python source/clock/ready.py --when "${{ inputs.when }}"

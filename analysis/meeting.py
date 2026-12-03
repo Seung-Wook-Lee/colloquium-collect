@@ -2,8 +2,9 @@
 
 - 계산은 모두 analysis/ 코드(스트림릿과 같은 코드)로만. AI가 고르거나 해석하지 않는다.
 - 숫자는 %가 아니라 '바닥권 기준 몇 개'(의장 11/30). 종목 추천 문장 없음, 값만.
-- 실행: 워크플로 meeting.yml (아침 10시 화~토, 밤 10시 월~금, 손으로도). 결과는 실행 기록(로그)에 남고,
-  회의 창(스튜디오 톰앤수 회의)은 그 출력을 그대로 옮겨 올린다.
+- 센터마다 짧은 발언(값)과 의장께 드릴 질문(정해진 규칙으로만 만듦)을 함께 쓴다(의장 12/4 "짧은 발언 및 질문 준비").
+- 회의(10시·22시) 1시간 전까지: 홈페이지를 만드는 report.yml이 이 원고도 함께 만들어 홈페이지 첫 화면 맨 위에 올린다
+  (analysis/site/build.py → script()). meeting.yml은 손으로 다시 볼 때만.
 
 실행: DRIVE_URL=… DRIVE_TOKEN=… python analysis/meeting.py [--when 아침|저녁]
 """
@@ -25,9 +26,14 @@ import value as VALUE  # noqa: E402
 import vote as VOTE  # noqa: E402
 from watchlist import KR, US  # noqa: E402
 
-LINK = "https://colloquium-tom.streamlit.app"
+LINK = "https://seung-wook-lee.github.io/colloquium-collect/"
 NAME = dict(US + KR)
 STALE_DAYS = 4   # 마지막 값이 이 날수(달력)보다 오래되면 '자료 멈춤'으로 알림
+
+
+def ask(q):
+    """의장께 드릴 질문 한 줄(규칙으로만 만듦, AI 판단 없음)"""
+    return f"- 질문: {q}"
 
 
 def opt(f):
@@ -42,6 +48,10 @@ def sg(v, d=1):
     return f"{v:+.{d}f}".replace("-", "−")
 
 
+def nm1(t):
+    return NAME.get(t, t)
+
+
 def names(s, fmt=lambda v: sg(v)):
     return ", ".join(f"{NAME.get(t, t)} {fmt(v)}" for t, v in s.items())
 
@@ -51,15 +61,24 @@ def market(m, P, V, F):
     us, kr = VOTE.table(m, P, V, E), VOTE.table_kr(m, P, F, V)
     rn = {no: nm for no, nm, _ in VOTE.RULES}
     out = ["**1. 마켓센터: 바닥 가능성**", "", "| 시장 | 날짜 | 바닥권 기준 | 전 거래일 | 켜진 기준 |", "|---|---|---|---|---|"]
+    qs = []
     for nm, t in (("미국", us), ("한국", kr)):
         t = t.dropna(subset=["켜진 수"])
         z, p = t.iloc[-1], t.iloc[-2]
-        on = [c for c in t.columns if c.startswith("MI") and z[c] == 1]
+        mi = [c for c in t.columns if c.startswith("MI")]
+        on = [c for c in mi if z[c] == 1]
         out.append(f"| {nm} | {t.index[-1]:%m-%d} | {int(z['켜진 수'])}개 / {int(z['자료 수'])}개 | {int(p['켜진 수'])}개 | "
                    + ", ".join(f"{c} {rn.get(c, '')}" for c in on) + " |")
+        new = [c for c in mi if z[c] == 1 and p[c] != 1]
+        off = [c for c in mi if p[c] == 1 and z[c] != 1]
+        if new or off:
+            qs.append(f"{nm} " + " · ".join(x for x in (("새로 켜진 기준 " + ", ".join(new)) if new else "",
+                                                        ("꺼진 기준 " + ", ".join(off)) if off else "") if x))
+    out.append("")
     g = VOTE.values(m, P, V).get("MI12", pd.Series(dtype=float)).dropna()
     if len(g) and g.iloc[-1] >= 130:
         out.append(f"- 경고: 코스피 50일 이격도 {g.iloc[-1]:.1f}, 130 도착")
+    out.append(ask("; ".join(qs) + ". 근거 그래프를 보고드려도 되겠습니까?") if qs else "- 바뀐 기준 없음")
     return out
 
 
@@ -68,7 +87,9 @@ def valuation(P):
     k = VALUE.rel_kr(P, [t for t, _ in KR])["V12 3달"].dropna().sort_values()
     return ["**2. 밸류센터: 상대 강도 V12(3달, %포인트, 미국 = 나스닥100 지수 · 한국 = 코스피 대비)**",
             f"- 미국 약함: {names(r.head(3))}", f"- 한국 약함: {names(k.head(3))}",
-            f"- 미국 강함: {names(r.tail(3).iloc[::-1])}", f"- 한국 강함: {names(k.tail(3).iloc[::-1])}"]
+            f"- 미국 강함: {names(r.tail(3).iloc[::-1])}", f"- 한국 강함: {names(k.tail(3).iloc[::-1])}",
+            ask(f"가장 약한 {NAME.get(r.index[0], r.index[0])}(미국)·{NAME.get(k.index[0], k.index[0])}(한국)의 "
+                "밸류 판정을 보고드려도 되겠습니까?")]
 
 
 def charts(P, H, L, V):
@@ -79,7 +100,9 @@ def charts(P, H, L, V):
             f"- 5개월선 위: 미국 {int((u['C06'] > 0).sum())}개 / {int(u['C06'].notna().sum())}개, "
             f"한국 {int((k['C06'] > 0).sum())}개 / {int(k['C06'].notna().sum())}개",
             f"- 52주 고가에 가장 가까움(%): {names(both['C07'].dropna().sort_values().tail(3).iloc[::-1])}",
-            f"- 5개월선 아래 가장 깊음(%): {names(both['C06'].dropna().sort_values().head(3))}"]
+            f"- 5개월선 아래 가장 깊음(%): {names(both['C06'].dropna().sort_values().head(3))}",
+            ask(f"52주 고가에 가장 가까운 {nm1(both['C07'].dropna().idxmax())}와 5개월선 아래 가장 깊은 "
+                f"{nm1(both['C06'].dropna().idxmin())}의 그래프를 보고드려도 되겠습니까?")]
 
 
 def flows(P, V):
@@ -95,6 +118,9 @@ def flows(P, V):
     if u is not None and "FLOW01" in u:
         c = u["FLOW01"].dropna().sort_values().tail(3).iloc[::-1]
         out.append(f"- 미국 공매도 커버일수 큰 종목: {names(c, lambda v: f'{v:.1f}일')}")
+    if len(f):
+        out.append(ask(f"외국인이 가장 많이 산 {NAME.get(f.index[-1], f.index[-1])}와 가장 많이 판 "
+                       f"{NAME.get(f.index[0], f.index[0])}의 수급 표를 보고드려도 되겠습니까?"))
     return out
 
 
@@ -104,7 +130,9 @@ def quant(P):
     return ["**5. 퀀트센터: Q01 S&P 500 주봉 이동평균 묶음**",
             f"- 이번 주({T.index[-1]:%m-%d}): {int(z['단계'])}. {z['단계 이름']} · S&P 500 {z['S&P 500']:,.1f} · "
             f"가장 위 선 대비 {sg(z['가장 위 선 대비%'])}% · 오르는 선 {int(z['오르는 선'])}/6",
-            f"- 지난주({T.index[-2]:%m-%d}): {int(p['단계'])}. {p['단계 이름']}"] + q02_lines(P)
+            f"- 지난주({T.index[-2]:%m-%d}): {int(p['단계'])}. {p['단계 이름']}"] + q02_lines(P) + (
+        [ask(f"S&P 500 단계가 {p['단계 이름']}에서 {z['단계 이름']}로 바뀌었습니다. 근거를 보고드려도 되겠습니까?")]
+        if int(z["단계"]) != int(p["단계"]) else [])
 
 
 def q02_lines(P):
@@ -133,7 +161,8 @@ def stale(m, P, F):
         d = pd.to_datetime(F["날짜"].astype(str)).max()
         if (now - d).days > STALE_DAYS:
             late.append(f"국내수급 {d:%m-%d}")
-    return ["**자료 점검**", "- 멈춘 자료: " + ", ".join(late)] if late else ["**자료 점검**", "- 멈춘 자료 없음"]
+    return (["**자료 점검**", "- 멈춘 자료: " + ", ".join(late), ask("멈춘 자료를 다시 받아도 되겠습니까?")] if late
+            else ["**자료 점검**", "- 멈춘 자료 없음"])
 
 
 def fresh(when, m, P, F):
@@ -154,29 +183,32 @@ def fresh(when, m, P, F):
     return not miss, want, miss
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--when", default="")
-    a = ap.parse_args()
+def script(when=""):
+    """회의 원고(마크다운 글) 하나를 만들어 돌려줌. 홈페이지(build.py)와 meeting.yml이 함께 씀."""
     m, P = DR.wide("가격10년_시장지표"), DR.wide("가격10년_종가")
     H, L, V = DR.wide("가격10년_고가"), DR.wide("가격10년_저가"), DR.wide("가격10년_거래량")
     F = opt(lambda: DR.long("가격10년_국내수급", dtype={"코드": str, "날짜": str}))
     now = pd.Timestamp.now(tz="Asia/Seoul")
-    when = a.when or ("아침" if now.hour < 15 else "저녁")
+    when = when or ("아침" if now.hour < 15 else "저녁")
     ok, want, miss = fresh(when, m, P, F)
     if not ok:   # 새 자료가 없으면 원고를 만들지 않음: 센터 칸을 모두 비움
-        print("\n\n".join([
+        return "\n\n".join([
             f"**{when} 회의: 새 자료가 들어오지 않아 원고를 만들지 않았습니다 ({now:%m월 %d일})**\n"
             f"- 기다리는 자료 날짜: {want:%m-%d}\n- " + "\n- ".join(miss)]
             + [f"**{t}**\n(비어 있음: 새 자료 없음)" for t in
-               ("1. 마켓센터", "2. 밸류센터", "3. 차트센터", "4. 수급분석센터", "5. 퀀트센터")]))
-        return
-    parts = [[f"**{when} 회의가 준비되었습니다 ({now:%m월 %d일})**", f"스트림릿: {LINK}"]]
+               ("1. 마켓센터", "2. 밸류센터", "3. 차트센터", "4. 수급분석센터", "5. 퀀트센터")])
+    parts = [[f"**{when} 회의가 준비되었습니다 ({now:%m월 %d일} {now:%H:%M} 만듦)**", f"홈페이지: {LINK}"]]
     for f in (lambda: market(m, P, V, F), lambda: valuation(P), lambda: charts(P, H, L, V),
               lambda: flows(P, V), lambda: quant(P), lambda: stale(m, P, F)):
         r = opt(f)
         parts.append(r if r else ["(이 센터 계산 실패: 실행 기록 확인)"])
-    print("\n\n".join("\n".join(p) for p in parts))
+    return "\n\n".join("\n".join(p) for p in parts)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--when", default="")
+    print(script(ap.parse_args().when))
 
 
 if __name__ == "__main__":
