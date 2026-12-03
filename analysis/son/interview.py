@@ -137,10 +137,15 @@ def conclude(cid, js, csv_path=None):
         c.set_section("사실", "\n".join(f"- {x}" for x in js["사실"]))
     if js.get("논의 요약"):
         c.set_section("논의 요약(클로드 정리, 원문은 대화/" + cid + ".txt)", js["논의 요약"])
+    later = "(드라이브 가격 표를 열 수 없어 자동화가 다음 실행 때 기준일 값으로 채움)"
     try:
         c.set_section("레드브릭스 차트", B.section(c, csv_path, c.get("기준일") or None))
-    except Exception as e:  # noqa: BLE001
-        c.set_section("레드브릭스 차트", f"  (계산하지 못함: {e})")
+    except Exception:  # noqa: BLE001
+        c.set_section("레드브릭스 차트", later)
+    try:
+        B.record_day(c, csv_path, c.get("기준일") or None)      # 그날 자료(대표님 12/3 12:35)
+    except Exception:  # noqa: BLE001
+        pass
     missing = [k for k in ("관련", "방향", "이유") if not c.get(k)]
     c["상태"] = "검증대기" if not missing else "논의중"
     c.save()
@@ -166,7 +171,7 @@ def show(c):
         out.append(f"확률: {c['확률']} ({c.get('확률근거', '')})")
     if c.get("닮음"):
         out.append(f"닮음: {c['닮음']}")
-    for sec in ("사실", "레드브릭스 차트"):
+    for sec in ("사실", "레드브릭스 차트", "그날 자료"):
         if c.section(sec):
             out += [f"[{sec}]", c.section(sec)]
     return "\n".join(out)

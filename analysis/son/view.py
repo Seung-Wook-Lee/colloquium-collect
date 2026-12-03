@@ -184,7 +184,7 @@ def _article(c):
         out.append("<div class='lbl'>근거 자료 (Halawi 2024, 관련도 4 이상)</div><pre>" + _e("\n".join(
             f"{e.get('제목')} · {e.get('출처')} {e.get('날짜')} · 관련도 {e.get('관련도')}/6 · {e.get('근거종류')}\n  {e.section('요약')[:160]}"
             for e in ev)) + "</pre>")
-    for sec in ("결과", "복기", "사실", "레드브릭스 차트"):
+    for sec in ("결과", "복기", "사실", "레드브릭스 차트", "그날 자료"):
         if c.section(sec):
             out.append(f"<div class='lbl'>{_e(sec)}</div><pre>{_e(c.section(sec))}</pre>")
     rel = S.neighbors(c.id)

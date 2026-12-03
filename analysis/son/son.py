@@ -103,6 +103,9 @@ def main():
             out.append(f"손기자님: {cid} 7거래일 되먹임 {fb:+d} → 그때 떠올린 기억의 중요도에 반영했습니다.")
         for i, frm, to in M.step(a.asof):               # FinMem 하루 걸음(감쇠·층 옮김)
             out.append(f"손기자님: 기억 {i} {frm} 층 → {to}" + (" (원래 코드는 지움, 여기서는 쉼 표시만)" if to == "쉼" else " 층"))
+        import bricks as B
+        for cid in B.backfill(a.prices):               # 이 방에서 못 채운 레드브릭스·그날 자료
+            out.append(f"손기자님: {cid} 레드브릭스·그날 자료를 기준일 값으로 채웠습니다.")
         import forecast as FC
         FC.scoreboard(px)                               # Brier·닮음 → 점수판.json(홈페이지가 읽음)
         print("\n\n".join(out) or "손기자님: 오늘은 기간이 찬 예상이 없습니다.")
