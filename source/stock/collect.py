@@ -360,6 +360,7 @@ def etf_units(market, day, dry):
     - 수집일 = 이번에 받은 가격의 거래일(YYYYMMDD). 같은 날·같은 코드 줄은 새 값으로."""
     path = f"{DB_DIR}/가격10년_ETF좌수일별.csv.gz"
     old = pd.read_csv(io.BytesIO(drive_get(path)), compression="gzip", dtype={"수집일": str, "코드": str})
+    old = DAILY.add_gen(path, old, call)   # 11/30까지 고정 + 하루치 (12/3)
     meta = old.sort_values("수집일").drop_duplicates("코드", keep="last").set_index("코드")
     meta = meta[(meta["시장"] == "한국") == (market == "kr")]
     d8 = pd.Timestamp(day).strftime("%Y%m%d")
@@ -387,8 +388,7 @@ def etf_units(market, day, dry):
     if dry or new.empty:
         return
     A = pd.concat([old, new]).drop_duplicates(["수집일", "코드"], keep="last").sort_values(["코드", "수집일"])
-    drive_put(path, gzip.compress(A.to_csv(index=False).encode("utf-8"), mtime=0), "application/x-gzip")
-    print("[ETF좌수] 드라이브에 씀")
+    DAILY.save_gen(call, path, old, A)   # 바뀐 날만 하루치 파일로 (12/3, 고정 파일은 쓰지 않음)
 
 
 def market_funds(kis, dry):
@@ -410,6 +410,8 @@ def market_funds(kis, dry):
     df = pd.read_csv(io.BytesIO(drive_get(path)), compression="gzip", index_col=0)
     name = df.index.name
     df.index = df.index.astype(str)
+    df = DAILY.add_gen(path, df, call)   # 11/30까지 고정 + 하루치 (12/3)
+    before = df.copy()
     for i, col in enumerate(("신용잔고", "고객예탁금")):
         if col not in df.columns:
             df[col] = float("nan")
@@ -424,11 +426,7 @@ def market_funds(kis, dry):
     df.index.name = name
     if dry:
         return
-    buf = io.BytesIO()
-    with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as g:
-        g.write(df.to_csv().encode("utf-8"))
-    drive_put(path, buf.getvalue(), "application/x-gzip")
-    print("[증시자금] 드라이브에 씀")
+    DAILY.save_gen(call, path, before, df)   # 바뀐 날만 하루치 파일로 (12/3)
 
 
 def foreign_flow(kis, sub, dry, day=None):
@@ -437,6 +435,7 @@ def foreign_flow(kis, sub, dry, day=None):
     한국 유니버스 전부, 종목마다 마지막 날짜 다음 날부터 덧붙인다. 장 마감(15:40) 뒤라 밤 8시에 받는다."""
     path = f"{DB_DIR}/가격10년_국내수급.csv.gz"
     old = pd.read_csv(io.BytesIO(drive_get(path)), compression="gzip", dtype={"코드": str, "날짜": str})
+    old = DAILY.add_gen(path, old, call)   # 11/30까지 고정 + 하루치 (12/3)
     old["코드"] = old["코드"].str.zfill(6)
     old = old.drop_duplicates(["날짜", "코드"], keep="last")
     last = old.groupby("코드")["날짜"].max()
@@ -459,8 +458,7 @@ def foreign_flow(kis, sub, dry, day=None):
     if dry or new.empty:
         return
     A = pd.concat([old, new]).drop_duplicates(["날짜", "코드"], keep="last").sort_values(["코드", "날짜"])
-    drive_put(path, gzip.compress(A.to_csv(index=False).encode("utf-8"), mtime=0), "application/x-gzip")
-    print("[국내수급] 드라이브에 씀")
+    DAILY.save_gen(call, path, old, A)   # 바뀐 날만 하루치 파일로 (12/3)
 
 
 HOLD = {"005930": "삼성전자", "000660": "SK하이닉스", "278470": "에이피알", "316140": "우리금융지주"}
@@ -474,6 +472,7 @@ def foreign_hold(kis, dry, day=None):
         old = pd.read_csv(io.BytesIO(drive_get(path)), compression="gzip", dtype={"코드": str, "날짜": str})
     except Exception:  # noqa: BLE001  (첫 실행: 파일 없음)
         old = pd.DataFrame(columns=["날짜", "코드", "이름", "외국인보유율"])
+    old = DAILY.add_gen(path, old, call)   # 11/30까지 고정 + 하루치 (12/3)
     today = pd.Timestamp(day).strftime("%Y%m%d") if day else pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y%m%d")
     rows = []
     for code, nm in HOLD.items():
@@ -487,8 +486,7 @@ def foreign_hold(kis, dry, day=None):
     if dry or new.empty:
         return
     A = pd.concat([old, new]).drop_duplicates(["날짜", "코드"], keep="last").sort_values(["코드", "날짜"])
-    drive_put(path, gzip.compress(A.to_csv(index=False).encode("utf-8"), mtime=0), "application/x-gzip")
-    print("[외국인보유율] 드라이브에 씀")
+    DAILY.save_gen(call, path, old, A)   # 바뀐 날만 하루치 파일로 (12/3)
 
 
 def last_day(market):

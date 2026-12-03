@@ -21,3 +21,4 @@ if __name__ == "__main__":
     today = pd.Timestamp.now(tz="Asia/Seoul").tz_localize(None).normalize()
     print(f"[월·연 합치기] 오늘 {today:%Y-%m-%d}")
     DAILY.roll(DR.call, today, a.dry)
+    DAILY.roll_gen(DR.call, today, a.dry)   # 시장지표·국내수급·공매도·ETF좌수일별·외국인보유율 (12/3)

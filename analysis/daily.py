@@ -9,6 +9,11 @@
 읽을 때: 고정 + 연 + 월 + 하루치를 한 번에 합침. 같은 칸은 나중 것(하루치 > 월 > 연 > 고정)이 이김.
 
 call(action, **kw) → 드라이브 응답 dict (list·get·put·trash)
+
+그 밖의 매일 갱신 파일(GEN: 시장지표·국내수급·공매도·ETF좌수일별·외국인보유율, 12/3 의장) — 줄 모양(칸)이 파일마다 달라
+원래 칸 그대로 둔다: 하루치/YYYY-MM/daily_YYYYMMDD_g_{항목}.parquet(그날 줄 전부), 월/month_YYYYMM_g_{항목}.parquet,
+연/year_YYYY_g_{항목}.parquet. 고정 파일(11/30까지)은 쓰지 않는다. 읽기 = read_gen(고정 + 연 + 월 + 하루치, 같은 열쇠는 나중 것).
+쓰기 = save_gen(바뀐 날의 하루치 파일만 올림). 합치기 = roll(가격 8개와 같은 날짜 판정).
 """
 import base64
 import io
@@ -22,9 +27,11 @@ COLS = ["날짜", "항목", "코드", "값"]
 _ALL = None   # 한 번 실행 안에서는 한 번만 받음
 
 
-def _names(call, path, head):
+def _names(call, path, head, gen=False):
+    """가격 8개 파일(gen=False)과 그 밖의 묶음 파일(gen=True, 이름에 '_g_')을 나눠 고름"""
     out = call("list", path=path)
-    return sorted(f["name"] for f in out.get("files", []) if f["name"].startswith(head) and f["name"].endswith(".parquet"))
+    return sorted(f["name"] for f in out.get("files", []) if f["name"].startswith(head) and f["name"].endswith(".parquet")
+                  and (("_g_" in f["name"]) == gen))
 
 
 def _folders(call, path):
@@ -81,6 +88,8 @@ def frame(call):
 def add(name, df, call):
     """고정 파일 표(날짜 × 종목) + 그 항목의 연·월·하루치 값. name = '가격10년_종가' 등."""
     item = name.split("/")[-1].replace(".csv.gz", "").replace("가격10년_", "")
+    if item in GEN:
+        return add_gen(name, df, call)
     if item not in ITEMS:
         return df
     try:
@@ -146,3 +155,166 @@ def roll(call, today, dry=False):
         have = target.split("/")[-1] in _names(call, YEAR, "year_")
         _merge(call, target, ([target] if have else []) + [f"{MON}/{n}" for n in months if n[6:10] == y], dry)
     print("[합치기] 끝")
+
+
+# ---------------- 그 밖의 매일 갱신 파일 (원래 칸 그대로) ----------------
+CUT = "2026-11-30"   # 고정 파일 마지막 날 (12/3 의장)
+GEN = {   # 항목: (모양, 날짜 칸, 열쇠 칸). wide = 날짜 × 칸 표(첫 칸이 날짜), long = 줄 형식
+    "시장지표": ("wide", None, None),
+    "국내수급": ("long", "날짜", ["날짜", "코드"]),
+    "공매도": ("long", "결제일", ["결제일", "ticker"]),
+    "ETF좌수일별": ("long", "수집일", ["수집일", "코드"]),
+    "외국인보유율": ("long", "날짜", ["날짜", "코드"]),
+}
+_GEN = {}   # 한 번 실행 안에서 항목별로 한 번만 받음
+
+
+def gen_item(name):
+    it = name.split("/")[-1].replace(".csv.gz", "").replace("가격10년_", "")
+    return it if it in GEN else None
+
+
+def _day(v):
+    """'20261203', '2026-12-03', Timestamp → '2026-12-03'"""
+    s = str(v)[:10]
+    return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) >= 8 and s[:8].isdigit() else s
+
+
+def _gen_parts(call, it):
+    if it in _GEN:
+        return _GEN[it]
+    tag = f"_g_{it}.parquet"
+    paths = [f"{YEAR}/{n}" for n in _names(call, YEAR, "year_", True) if n.endswith(tag)]
+    paths += [f"{MON}/{n}" for n in _names(call, MON, "month_", True) if n.endswith(tag)]
+    for ym in _folders(call, DAY):
+        paths += [f"{DAY}/{ym}/{n}" for n in _names(call, f"{DAY}/{ym}", "daily_", True) if n.endswith(tag)]
+    parts = [p for p in (_read(call, x) for x in paths) if p is not None and len(p)]
+    _GEN[it] = pd.concat(parts, ignore_index=True) if parts else None
+    print(f"[하루치] {it}: 파일 {len(paths)}개 → {0 if _GEN[it] is None else len(_GEN[it])}줄")
+    return _GEN[it]
+
+
+def _like(x, df):
+    """x의 칸 자료형을 df(고정 파일을 읽은 표)에 맞춤"""
+    for c in x.columns:
+        if c in df.columns:
+            if pd.api.types.is_numeric_dtype(df[c]) and len(df[c].dropna()):
+                x[c] = pd.to_numeric(x[c], errors="coerce")
+            elif not pd.api.types.is_numeric_dtype(df[c]):
+                x[c] = x[c].where(x[c].isna(), x[c].astype(str))
+    return x
+
+
+def add_gen(name, df, call):
+    """고정 파일 표 df + 연·월·하루치 (같은 날·같은 열쇠는 나중 것). wide는 df.index가 날짜."""
+    it = gen_item(name)
+    if it is None:
+        return df
+    try:
+        x = _gen_parts(call, it)
+    except Exception as e:  # noqa: BLE001
+        print(f"[하루치] {it} 못 읽음 → 고정 파일만 씀 ({e})")
+        return df
+    if x is None:
+        return df
+    kind, dcol, key = GEN[it]
+    x = x.copy()
+    if kind == "wide":
+        x = x.set_index(x.columns[0])
+        x.index = pd.to_datetime(x.index) if isinstance(df.index, pd.DatetimeIndex) else x.index.astype(str)
+        x.index.name = df.index.name
+        x = _like(x, df)
+        out = pd.concat([df, x])
+        out = out.groupby(level=0, sort=True).last()   # 같은 날은 나중 값(빈칸은 앞 값 유지)
+        return out[list(df.columns) + [c for c in out.columns if c not in df.columns]]
+    x = _like(x, df)
+    out = pd.concat([df, x], ignore_index=True)
+    return out.drop_duplicates(key, keep="last").reset_index(drop=True)
+
+
+def save_gen(call, name, before, after, dry=False):
+    """수집기가 만든 전체 표(after)와 읽어 온 표(before)를 비교해, 11/30 뒤 바뀐 날만 하루치 파일로 올림(그날 줄 전부).
+    고정 파일은 쓰지 않는다. 11/30까지 날짜가 바뀌었으면 알리기만 함."""
+    it = gen_item(name)
+    kind, dcol, key = GEN[it]
+
+    def by_day(t):
+        if t is None or len(t) == 0:
+            return {}
+        t = t.reset_index() if kind == "wide" else t
+        c = t.columns[0] if kind == "wide" else dcol
+        d = t[c].map(_day)
+        return {k: g for k, g in t.groupby(d)}
+
+    b, a = by_day(before), by_day(after)
+    same = lambda x, y: x is not None and len(x) == len(y) and x.astype(str).sort_values(list(x.columns)).reset_index(drop=True).equals(
+        y.astype(str).sort_values(list(y.columns)).reset_index(drop=True))
+    changed = [d for d in sorted(a) if not same(b.get(d), a[d])]
+    old = [d for d in changed if d <= CUT]
+    new = [d for d in changed if d > CUT]
+    if old:
+        print(f"[하루치] {it}: 11/30까지 날짜 {len(old)}일이 달라졌지만 고정 파일은 쓰지 않음 ({old[:3]}…)")
+    for d in new:
+        g = a[d]
+        if kind == "wide":
+            g = g.rename(columns={g.columns[0]: "날짜"})
+        path = f"{DAY}/{d[:7]}/daily_{d.replace('-', '')}_g_{it}.parquet"
+        if dry:
+            print(f"[하루치] (시험) {path.split('/')[-1]} {len(g)}줄")
+            continue
+        buf = io.BytesIO()
+        g = g.copy()
+        for c in g.columns:
+            if not pd.api.types.is_numeric_dtype(g[c]):   # 글자 칸은 글자로(빈칸은 빈칸 그대로)
+                g[c] = g[c].where(g[c].isna(), g[c].astype(str))
+        g.to_parquet(buf, index=False)
+        call("put", path=path, data=base64.b64encode(buf.getvalue()).decode(), mime="application/octet-stream")
+        print(f"[하루치] {path.split('/')[-1]} {len(g)}줄 올림")
+    _GEN.pop(it, None)
+    return new
+
+
+def roll_gen(call, today, dry=False):
+    """GEN 파일 합치기: 끝난 달 하루치 → 월, 끝난 해 월 → 연. 다시 읽어 줄 수·날짜가 맞을 때만 원본 지움."""
+    today = pd.Timestamp(today)
+    cur = today.strftime("%Y-%m")
+
+    def merge(target, sources, it):
+        kind, dcol, key = GEN[it]
+        parts = [p for p in (_read(call, x) for x in sources) if p is not None]
+        df = pd.concat(parts, ignore_index=True)
+        k = ([df.columns[0]] if kind == "wide" else key)
+        df = df.drop_duplicates(k, keep="last").reset_index(drop=True)
+        days = set(df[df.columns[0] if kind == "wide" else dcol].map(_day))
+        print(f"[합치기] {target.split('/')[-1]}: 파일 {len(sources)}개 → {len(df)}줄, {len(days)}일")
+        if dry:
+            return
+        buf = io.BytesIO()
+        df.to_parquet(buf, index=False)
+        call("put", path=target, data=base64.b64encode(buf.getvalue()).decode(), mime="application/octet-stream")
+        back = _read(call, target)
+        ok = back is not None and len(back) == len(df) and set(back[back.columns[0] if kind == "wide" else dcol].map(_day)) == days
+        if not ok:
+            print(f"[합치기] {target.split('/')[-1]} 다시 읽은 값이 맞지 않음 → 원본은 지우지 않음")
+            return
+        for x in sources:
+            if x != target:
+                call("trash", path=x)
+
+    for it in GEN:
+        tag = f"_g_{it}.parquet"
+        for ym in _folders(call, DAY):
+            if ym >= cur:
+                continue
+            days = [f"{DAY}/{ym}/{n}" for n in _names(call, f"{DAY}/{ym}", "daily_", True) if n.endswith(tag)]
+            if days:
+                tgt = f"{MON}/month_{ym.replace('-', '')}{tag}"
+                have = tgt.split("/")[-1] in _names(call, MON, "month_", True)
+                merge(tgt, ([tgt] if have else []) + days, it)
+        months = [n for n in _names(call, MON, "month_", True) if n.endswith(tag)]
+        for y in sorted({n[6:10] for n in months}):
+            if int(y) >= today.year:
+                continue
+            tgt = f"{YEAR}/year_{y}{tag}"
+            have = tgt.split("/")[-1] in _names(call, YEAR, "year_", True)
+            merge(tgt, ([tgt] if have else []) + [f"{MON}/{n}" for n in months if n[6:10] == y], it)

@@ -1,6 +1,7 @@
 """일회용(12/3 의장): 10년치 가격 파일을 2026-11-30까지만 남기고, 12/1부터 줄은 하루치 파일로 옮김. 끝나면 이 파일·워크플로 삭제.
 --list : 1_data 의 .csv.gz 파일 전부 이름·줄 수·마지막 날짜·12/1부터 줄 수 표
 --trash: 안 쓰는 가격10년_ 파일 7개 지움(휴지통)
+--run-gen: 그 밖의 매일 갱신 5개(시장지표·국내수급·공매도·ETF좌수일별·외국인보유율), 같은 방식(원래 칸 그대로)
 --run  : 가격 8개(시가·고가·저가·종가·거래량·PER·EPS·PEG)만
          ① 사본(1_data/사본_20261203/) ② 12/1부터 줄 → 하루치/2026-12/daily_YYYYMMDD_all_옮김.parquet, 다시 읽어 검증
          ③ 검증이 모두 맞을 때만 10년치 파일을 11/30까지로 잘라 씀, 다시 읽어 검증
@@ -80,6 +81,46 @@ def run():
     print(f"[확인] 합쳐 읽은 종가 마지막 날 {w.index[-1]:%Y-%m-%d}, 12/1~ 줄 {(w.index > CUT).sum()}")
 
 
+def run_gen():
+    """시장지표·국내수급·공매도·ETF좌수일별·외국인보유율(12/3 의장 14개 중 가격 8개 밖, 유니버스는 날짜 자료가 아니라 뺌):
+    ① 사본 ② 12/1부터 줄 → 하루치/YYYY-MM/daily_YYYYMMDD_g_{항목}.parquet(이미 있는 날은 그 파일 값이 이김), 다시 읽어 줄 수 검증
+    ③ 맞을 때만 고정 파일을 11/30까지로 잘라 씀, 다시 읽어 검증"""
+    for it, (kind, dcol, key) in DAILY.GEN.items():
+        n = f"가격10년_{it}.csv.gz"
+        raw = get(n)
+        DR.call("put", path=f"{ROOT}/사본_20261203/{n}", data=base64.b64encode(raw).decode(), mime="application/x-gzip")
+        if kind == "wide":
+            df = pd.read_csv(io.BytesIO(raw), compression="gzip", index_col=0)
+            df.index = df.index.astype(str)
+            d = pd.Series(df.index.map(DAILY._day), index=df.index)
+        else:
+            df = pd.read_csv(io.BytesIO(raw), compression="gzip", dtype=str, low_memory=False)
+            d = df[dcol].map(DAILY._day)
+        late, keep = df[(d > CUT).values], df[(d <= CUT).values]
+        print(f"[{it}] 사본 씀, 전체 {len(df)}줄, 남길 줄 {len(keep)}, 옮길 줄 {len(late)} ({sorted(set(d[d > CUT]))})")
+        if len(late):
+            empty = df.iloc[0:0]
+            have = DAILY.add_gen(n, empty, DR.call)          # 이미 올라간 하루치(수집기가 새 구조로 쓴 것)
+            after = DAILY.add_gen(n, late, DR.call)           # 고정 파일 12/1~ 줄 + 하루치(하루치가 이김)
+            DAILY.save_gen(DR.call, n, have, after)
+            back = DAILY.add_gen(n, empty, DR.call)
+            bd = (pd.Series(back.index.map(DAILY._day)) if kind == "wide" else back[dcol].map(DAILY._day))
+            ad = (pd.Series(after.index.map(DAILY._day)) if kind == "wide" else after[dcol].map(DAILY._day))
+            if len(back) < len(after) or set(ad[ad > CUT]) - set(bd):
+                raise SystemExit(f"[{it}] 하루치 검증이 틀림({len(back)} < {len(after)}) → 고정 파일은 자르지 않음")
+            print(f"[{it}] 하루치 다시 읽기 맞음: {len(back)}줄")
+        if len(late) == 0 and d.max() <= CUT:
+            print(f"[{it}] 12/1부터 줄 없음 → 고정 파일 그대로")
+            continue
+        body = keep.to_csv() if kind == "wide" else keep.to_csv(index=False)
+        DR.call("put", path=f"{ROOT}/{n}", data=base64.b64encode(gzip.compress(body.encode("utf-8"), mtime=0)).decode(),
+                mime="application/x-gzip")
+        chk = pd.read_csv(io.BytesIO(get(n)), compression="gzip", index_col=0 if kind == "wide" else None, dtype=None if kind == "wide" else str)
+        print(f"[{it}] 자름: {len(df)}→{len(chk)}줄 (예상 {len(keep)})")
+        if len(chk) != len(keep):
+            raise SystemExit(f"[{it}] 자른 파일 줄 수가 다름 → 사본_20261203에서 되돌릴 것")
+
+
 GONE = ["조합시험", "정제", "공부후보", "공부승인", "주가뉴스후보", "블록점수", "블록성적"]   # 12/3 의장 삭제 허락(코드에서 읽는 곳 없음)
 
 
@@ -96,4 +137,4 @@ def trash():
 
 
 if __name__ == "__main__":
-    {"--list": listing, "--run": run, "--trash": trash}[sys.argv[1]]()
+    {"--list": listing, "--run": run, "--run-gen": run_gen, "--trash": trash}[sys.argv[1]]()

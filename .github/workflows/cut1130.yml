@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "list(표만) · trash(안 쓰는 7개 지움) · run(자르기)"
+        description: "list(표만) · trash(안 쓰는 7개 지움) · run(가격 8개 자르기) · run-gen(그 밖의 5개 자르기)"
         required: true
         default: list
 

@@ -15,7 +15,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stock"))
-from fill_one import FINRA, F, put, read  # noqa: E402
+from fill_one import FINRA, F, read  # noqa: E402
+from collect import call  # noqa: E402  (드라이브 창구)
+import daily as DAILY  # noqa: E402
 
 
 def ask(tickers, start):
@@ -45,7 +47,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
-    H = read("가격10년_공매도")
+    H = DAILY.add_gen("가격10년_공매도", read("가격10년_공매도"), call)   # 11/30까지 고정 + 하루치 (12/3)
     last = H.groupby("ticker")["결제일"].max()
     start = (pd.Timestamp(last.min()) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     sym = {t.replace("-", "."): t for t in last.index}
@@ -59,7 +61,7 @@ def main():
     new = new[new["ticker"].isin(last.index)].astype(str)
     print(f"[공매도] {start} 뒤 {len(new)}줄, 결제일 {sorted(new['결제일'].unique())}, 종목 {new['ticker'].nunique()}개")
     A = pd.concat([H, new], ignore_index=True).drop_duplicates(["결제일", "ticker"], keep="last").sort_values(["ticker", "결제일"])
-    put("가격10년_공매도", A, a.dry)
+    DAILY.save_gen(call, "가격10년_공매도", H, A, a.dry)   # 바뀐 결제일만 하루치 파일로 (12/3)
 
 
 if __name__ == "__main__":
