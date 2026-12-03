@@ -761,9 +761,16 @@ with box(7):   # 의장 12/3 "레드브릭스 옆에 News Room" — 손기자님
     st.markdown("<div id='sec-7' class='anchor'></div>", unsafe_allow_html=True)
     st.subheader("7. News Room")
     try:
-        _body = {"token": secret("DRIVE_TOKEN"), "action": "get", "path": "콜로키움 수집데이터/손기자님/상자.zip"}
-        _out = requests.post(secret("DRIVE_URL"), data=json.dumps(_body), timeout=300).json()
-        if _out.get("ok") and _out.get("found"):
+        def _get(p):
+            _o = requests.post(secret("DRIVE_URL"), data=json.dumps({"token": secret("DRIVE_TOKEN"), "action": "get", "path": p}),
+                               timeout=300).json()
+            return _o if _o.get("ok") and _o.get("found") else None
+        _out = _get("콜로키움 수집데이터/손기자님/상자.zip")
+        if _out is None:   # 첫 채점 전: 이 방이 올린 입력 묶음 중 가장 새것
+            _n = 1
+            while (_x := _get(f"콜로키움 수집데이터/손기자님/입력/입력_{_n:04d}.zip")) is not None and _n < 200:
+                _out, _n = _x, _n + 1
+        if _out is not None:
             sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "analysis", "son"))
             import view as SON_VIEW  # noqa: E402
             st.markdown(SON_VIEW.page_from_zip(base64.b64decode(_out["data"])), unsafe_allow_html=True)
