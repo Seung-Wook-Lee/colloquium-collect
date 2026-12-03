@@ -32,8 +32,8 @@ CSS = """<style>
 .nr h4{font-size:1.25rem;margin:22px 0 8px}
 .nr .hero{display:flex;gap:20px;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,#7a2f20,#a0412d 60%,#c8664f);
  color:#fff;border-radius:18px;padding:20px 22px}
-.nr .face{width:92px;height:92px;border-radius:50%;background:#fff3;display:flex;align-items:center;justify-content:center;
- font-size:2.6rem;font-weight:800;border:3px solid #fff8}
+.nr .face{width:132px;height:150px;flex:none;display:flex;align-items:center;justify-content:center;
+ }
 .nr .lv{font-size:0.95rem;opacity:.9}.nr .nm{font-size:1.7rem;font-weight:800;margin:2px 0}
 .nr .xp{background:#ffffff40;border-radius:999px;height:14px;width:min(420px,70vw);overflow:hidden;margin-top:6px}
 .nr .xp i{display:block;height:100%;background:#ffe7a3}
@@ -45,6 +45,9 @@ CSS = """<style>
 .nr .badge{border-radius:14px;padding:12px 14px;border:2px solid var(--brick);background:#fff}
 .nr .badge.lock{border:2px dashed #cbd5e1;color:#94a3b8;background:#f8fafc}
 .nr .badge .t{font-weight:800}.nr .badge .s{font-size:.9rem;color:#6b7280}
+.nr .grow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.nr .grow .g{border-radius:14px;padding:8px;text-align:center;background:#a0412d22;opacity:.45}.nr .grow .g.on{background:#a0412d;color:#fff;opacity:1}
+.nr .grow .g.on .note{color:#ffe7d6}.nr .grow svg{width:100px;height:114px}
 .nr .stages{display:flex;gap:8px;flex-wrap:wrap}.nr .stg{flex:1 1 200px;border-radius:12px;padding:10px 12px;background:#f3f4f6;color:#6b7280}
 .nr .stg.on{background:var(--brick);color:#fff;font-weight:700}
 .nr .quest{border-left:4px solid var(--brick);padding:4px 12px;margin:8px 0;background:#fff}
@@ -55,6 +58,43 @@ CSS = """<style>
 .nr pre{white-space:pre-wrap;font-family:inherit;margin:4px 0 10px;background:#f9fafb;border-radius:8px;padding:8px 12px}
 .nr .lbl{font-weight:700;margin-top:8px}.nr .note{color:#6b7280;font-size:.92rem}
 </style>"""
+
+
+def avatar(lv):
+    """손기자님 캐릭터(SVG). 레벨이 오르면 장비가 늘어남: 0 수습(메모장) → 1 기자 모자·PRESS → 3 넥타이 → 5 금 만년필, 별 = 레벨."""
+    hat = ("<path d='M28 52 Q66 30 104 52 L96 56 Q66 44 36 56Z' fill='#3b2a24'/>"
+           "<path d='M40 50 Q42 22 66 22 Q90 22 92 50Z' fill='#4a342c'/>"
+           "<rect x='41' y='42' width='50' height='8' fill='#a0412d'/>"
+           "<rect x='56' y='40' width='20' height='11' rx='2' fill='#fff7e6'/>"
+           "<text x='66' y='48.5' font-size='6.5' text-anchor='middle' font-family='Arial' font-weight='700' fill='#a0412d'>PRESS</text>") if lv >= 1 else \
+          "<path d='M42 58 Q44 30 66 30 Q88 30 90 58 Q84 44 66 42 Q48 44 42 58Z' fill='#2b211d'/>"
+    tie = "<path d='M66 112 L60 122 L66 146 L72 122Z' fill='#a0412d'/>" if lv >= 3 else ""
+    pen = "#d4a62a" if lv >= 5 else "#1f2937"
+    stars = "".join(f"<text x='{18 + i * 14}' y='16' font-size='13' fill='#ffe7a3'>★</text>" for i in range(min(lv, 7)))
+    return ("<svg viewBox='0 0 132 150' width='132' height='150' role='img' aria-label='손기자님'>"
+            "<circle cx='66' cy='84' r='62' fill='#ffffff22'/>"
+            # 몸(트렌치코트)
+            "<path d='M22 150 Q24 112 66 106 Q108 112 110 150Z' fill='#d8c3a5'/>"
+            "<path d='M66 106 L50 150 L36 150 Q38 118 52 110Z' fill='#c7ad8a'/><path d='M66 106 L82 150 L96 150 Q94 118 80 110Z' fill='#c7ad8a'/>"
+            "<path d='M58 108 L66 118 L74 108Z' fill='#fff'/>" + tie +
+            # 얼굴
+            "<rect x='58' y='92' width='16' height='16' rx='6' fill='#f1c9a5'/>"
+            "<ellipse cx='66' cy='72' rx='24' ry='27' fill='#f6d5b5'/>"
+            "<ellipse cx='42' cy='74' rx='4' ry='6' fill='#f1c9a5'/><ellipse cx='90' cy='74' rx='4' ry='6' fill='#f1c9a5'/>"
+            # 안경·눈·입
+            "<circle cx='56' cy='72' r='8' fill='none' stroke='#2b211d' stroke-width='2.2'/>"
+            "<circle cx='77' cy='72' r='8' fill='none' stroke='#2b211d' stroke-width='2.2'/>"
+            "<line x1='64' y1='72' x2='69' y2='72' stroke='#2b211d' stroke-width='2.2'/>"
+            "<circle cx='56' cy='73' r='2.2' fill='#2b211d'/><circle cx='77' cy='73' r='2.2' fill='#2b211d'/>"
+            "<path d='M58 87 Q66 93 74 87' fill='none' stroke='#8a4b3a' stroke-width='2.2' stroke-linecap='round'/>"
+            "<path d='M50 62 Q56 59 62 62' stroke='#2b211d' stroke-width='2' fill='none'/><path d='M71 62 Q77 59 83 62' stroke='#2b211d' stroke-width='2' fill='none'/>"
+            + hat +
+            # 수첩과 펜
+            "<rect x='86' y='118' width='26' height='30' rx='3' fill='#fff7e6' stroke='#a0412d' stroke-width='2'/>"
+            "<line x1='90' y1='127' x2='108' y2='127' stroke='#c7ad8a' stroke-width='1.5'/><line x1='90' y1='133' x2='108' y2='133' stroke='#c7ad8a' stroke-width='1.5'/>"
+            "<line x1='90' y1='139' x2='102' y2='139' stroke='#c7ad8a' stroke-width='1.5'/>"
+            f"<line x1='78' y1='146' x2='96' y2='120' stroke='{pen}' stroke-width='4' stroke-linecap='round'/>"
+            + stars + "</svg>")
 
 
 def _e(x):
@@ -106,7 +146,7 @@ def page():
     mem = s["mem"]
     stage = 2 if s["insights"] else 1
     out = [CSS, "<div class='nr'>",
-           "<div class='hero'><div class='face'>孫</div><div>"
+           f"<div class='hero'><div class='face'>{avatar(s['lv'])}</div><div>"
            f"<div class='lv'>레벨 {s['lv']} · {_e(s['title'])}</div><div class='nm'>손기자님</div>"
            f"<div class='lv'>채점이 끝난 사례 {s['graded']}장"
            + (f" · 다음 레벨({_e(LEVELS[s['lv'] + 1][1])})까지 {s['next'] - s['graded']}장" if s["next"] is not None else "") + "</div>"
@@ -124,6 +164,9 @@ def page():
            "</div>",
            "<h4>진화 단계</h4><div class='stages'>"
            + "".join(f"<div class='stg{' on' if i < stage else ''}'>{_e(x)}</div>" for i, x in enumerate(STAGES)) + "</div>",
+           "<h4>자라는 모습</h4><div class='grow'>"
+           + "".join(f"<div class='g{' on' if s['lv'] >= l else ''}'>{avatar(l)}<div>레벨 {l}+ · {_e(LEVELS[l][1])}<br><span class='note'>{_e(w)}</span></div></div>"
+                     for l, w in ((0, "메모장"), (1, "기자 모자·PRESS"), (3, "넥타이"), (5, "금 만년필"))) + "</div>",
            "<h4>공부한 것 (배지)</h4><div class='badges'>"
            + "".join(f"<div class='badge{'' if ok else ' lock'}'><div class='t'>{'🏅' if ok else '🔒'} {_e(n)}</div>"
                      f"<div class='s'>{_e(src)}{(' · ' + _e(d)) if d else ''}</div><div>{_e(what)}</div></div>"
