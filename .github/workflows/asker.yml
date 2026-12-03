@@ -38,6 +38,9 @@ jobs:
         run: |
           printf '%s' "$ARTICLE" > article.txt
           python analysis/son/asker_gemini.py --article article.txt --why "$WHY" --out "asker_${CID}.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 결과를 기록에 찍기(이 방은 결과 파일 내려받기가 막혀 기록으로 읽음)
+        if: always()
+        run: python -c "import base64,glob; s=base64.b64encode(open(glob.glob('asker_*.json')[0],'rb').read()).decode(); [print('ASK%05d ' % (i // 8000) + s[i:i + 8000]) for i in range(0, len(s), 8000)]"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
