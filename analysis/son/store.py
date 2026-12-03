@@ -22,6 +22,10 @@ LAYERS = {"뉴스": "뉴스", "사례": "사례", "교훈": "교훈", "인사이
 FIELDS = ["번호", "층", "상태", "날짜", "분야", "제목", "출처", "사건종류", "관련", "방향", "기간",
           "기준일", "이유", "지켜볼점", "가격목표", "확률", "확률근거", "쓴인사이트", "닮음", "점수", "결과", "가지", "회상카드", "되먹임", "견본", "만든때"]
 LINK_COLS = ["보낸카드", "받는카드", "관계", "이유", "날짜"]
+# 사람이 읽는 앞부분(대표님 12/3 12:39 "원문과 토의 원문을 앞에 두고, 바로 그 뒤에 채점 결과"). 나머지 칸은 뒤에.
+FRONT_HEAD = ["번호", "날짜", "제목"]
+FRONT_SECTIONS = ["기사 원문", "토의 원문", "결과", "복기"]
+TAIL = "\n===== 손기자님 칸(AI·코드가 적음) =====\n"
 
 
 def path(*p):
@@ -52,10 +56,18 @@ class Card(dict):
     def id(self):
         return self["번호"]
 
+    def sections(self):
+        return re.findall(r"(?ms)^\[([^\]\n]+)\]\n(.*?)(?=^\[[^\]\n]+\]\n|\Z)", self.body)
+
     def text(self):
-        head = [f"{k}: {self[k]}" for k in FIELDS if self.get(k) not in (None, "")]
-        head += [f"{k}: {v}" for k, v in self.items() if k not in FIELDS and v not in (None, "")]
-        return "\n".join(head) + "\n---\n" + self.body.strip() + "\n"
+        """앞: 번호·날짜·제목 → 기사 원문 → 토의 원문 → 채점 결과 → 복기. 뒤: 나머지 단락과 머리 칸."""
+        front = [f"{k}: {self[k]}" for k in FRONT_HEAD if self.get(k) not in (None, "")]
+        secs = self.sections()
+        order = [s for n in FRONT_SECTIONS for s in secs if s[0] == n] + [s for s in secs if s[0] not in FRONT_SECTIONS]
+        body = "\n".join(f"[{n}]\n{t.strip()}\n" for n, t in order)
+        rest = [f"{k}: {self[k]}" for k in FIELDS if k not in FRONT_HEAD and self.get(k) not in (None, "")]
+        rest += [f"{k}: {v}" for k, v in self.items() if k not in FIELDS and v not in (None, "")]
+        return "\n".join(front) + "\n---\n" + body.strip() + "\n" + TAIL + "\n".join(rest) + "\n"
 
     def file(self):
         return path("카드", self["층"], f"{self.id}.txt")
@@ -85,7 +97,10 @@ class Card(dict):
 def read(fp):
     raw = open(fp, encoding="utf-8").read()
     head, _, body = raw.partition("\n---\n")
-    c = Card(body=body)
+    if TAIL in "\n" + body:                     # 새 모양: 머리 칸 대부분이 맨 뒤
+        body, _, tail = ("\n" + body).rpartition(TAIL)
+        head += "\n" + tail
+    c = Card(body=body.lstrip("\n"))
     for line in head.splitlines():
         if ": " in line:
             k, v = line.split(": ", 1)

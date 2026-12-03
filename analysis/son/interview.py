@@ -104,8 +104,33 @@ FIRST_DRAFT = """[1차 글 순서]
 # ---------------- 2. 기록 ----------------
 def log(cid, who, text):
     S.ensure()
-    with open(S.path("대화", f"{cid}.txt"), "a", encoding="utf-8") as f:
+    fp = S.path("대화", f"{cid}.txt")
+    with open(fp, "a", encoding="utf-8") as f:
         f.write(f"===== {S.now()} {who}\n{text.strip()}\n\n")
+    try:
+        c = S.get(cid)
+    except KeyError:
+        return
+    c.set_section("토의 원문", discussion(open(fp, encoding="utf-8").read()))
+    c.save()
+
+
+SKIP_WHO = ("대표님(기사)", "클로드(결론 정리)", "손기자님")   # 기사 원문은 따로 있고, 결론 정리·옛 제미나이 글은 기계용
+
+
+def discussion(raw):
+    """대화 파일 → 토의 원문(클로드 글·대표님 글만, 원문 그대로). 단락 머리처럼 보이는 줄은 〈〉로."""
+    out = []
+    for blk in re.split(r"(?m)^===== ", raw):
+        if not blk.strip():
+            continue
+        head, _, txt = blk.partition("\n")
+        who = head.split(" ", 2)[-1] if head.count(" ") >= 2 else head
+        if who in SKIP_WHO:
+            continue
+        txt = re.sub(r"(?m)^\[([^\]\n]+)\]\s*$", r"〈\1〉", txt.strip())
+        out.append(f"── {head.strip()}\n{txt}")
+    return "\n\n".join(out)
 
 
 # ---------------- 3. 결론 ----------------
