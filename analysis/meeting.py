@@ -125,25 +125,22 @@ def flows(P, V):
 
 
 def quant(P):
-    T = QUANT.q01(P["^GSPC"])
-    z, p = T.iloc[-1], T.iloc[-2]
-    return ["**5. 퀀트센터: Q01 S&P 500 주봉 이동평균 묶음**",
-            f"- 이번 주({T.index[-1]:%m-%d}): {int(z['단계'])}. {z['단계 이름']} · S&P 500 {z['S&P 500']:,.1f} · "
-            f"가장 위 선 대비 {sg(z['가장 위 선 대비%'])}% · 오르는 선 {int(z['오르는 선'])}/6",
-            f"- 지난주({T.index[-2]:%m-%d}): {int(p['단계'])}. {p['단계 이름']}"] + q02_lines(P) + (
-        [ask(f"S&P 500 단계가 {p['단계 이름']}에서 {z['단계 이름']}로 바뀌었습니다. 근거를 보고드려도 되겠습니까?")]
-        if int(z["단계"]) != int(p["단계"]) else [])
-
-
-def q02_lines(P):
-    try:
-        Q = QUANT.q02(P, DR.wide("가격10년_저가"))
-    except Exception:  # noqa: BLE001
-        return ["- Q02 RSI 강세 다이버전스: 자료 없음"]
-    if Q.empty:
-        return ["- Q02 RSI 강세 다이버전스 (최근 5거래일): 없음"]
-    return ["- Q02 RSI 강세 다이버전스 (최근 5거래일): " +
-            " · ".join(f"{NAME.get(r['종목'], r['종목'])}({r['켜진 날']:%m-%d})" for _, r in Q.iterrows())]
+    """5. 퀀트센터: 22개 모델 판정(드라이브 2_quant/퀀트판정.csv, analysis/quant/run.py가 만듦). 모델끼리 합치지 않음."""
+    T, V = QUANT.read(DR.call, "퀀트판정.csv"), QUANT.read(DR.call, "퀀트검증.csv")
+    if T is None or T.empty:
+        return ["**5. 퀀트센터: 22개 모델**", "- 오늘 판정 자료 없음"]
+    w = T[T["종목"].isin(list(NAME))]
+    c = w.groupby("종목")["판정"].agg(lambda x: f"매수 {(x == '매수').sum()} · 매도 {(x == '매도').sum()}")
+    k = w.groupby("종목")["판정"].agg(lambda x: (x == "매수").sum() - (x == "매도").sum()).sort_values(ascending=False)
+    ok = V[V["통과"] == "통과"] if V is not None and len(V) else None
+    out = [f"**5. 퀀트센터: 22개 모델 (구현 {len(QUANT.DONE)}개, 기준일 {T['기준일'].max()})**",
+           "- 매수 판정이 많은 종목: " + " · ".join(f"{NAME.get(t, t)}({c[t]})" for t in k.index[:3]),
+           "- 매도 판정이 많은 종목: " + " · ".join(f"{NAME.get(t, t)}({c[t]})" for t in k.index[::-1][:3]),
+           "- 2019년 이후 검증 통과: " + (" · ".join(f"{r['모델']} {QUANT.NAME[r['모델']]}({r['시장']})" for _, r in ok.iterrows())
+                                     if ok is not None and len(ok) else ("없음" if V is not None else "검증 전"))]
+    if len(k):
+        out.append(ask(f"{NAME.get(k.index[0], k.index[0])}의 모델별 판정과 근거를 보고드려도 되겠습니까?"))
+    return out
 
 
 def stale(m, P, F):

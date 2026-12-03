@@ -49,8 +49,8 @@ CENTERS = [
      "종목별 상태(과매도·강함 등)", [(n, a, b, c) for n, a, b, c in CH.RULES]),
     (4, "수급센터", "", "누가 사고 누가 파는가 (한국·미국 따로)", "한국 FLOW01~07 · 미국 FLOW01~05",
      "종목별 값", [("한국 " + n, a, b, c) for n, a, b, c in FK.RULES] + [("미국 " + n, a, b, c) for n, a, b, c in FU.RULES]),
-    (5, "퀀트센터", "", "투자 전략", "Q01",
-     "단계(1~5)", [(n, a, b, c) for n, a, b, c in QU.RULES]),
+    (5, "퀀트센터", "", "투자 전략 (22개 모델이 따로 판정)", "Q01~Q22",
+     "종목별 매수·중립·매도", [(n, a, b, c) for n, a, b, c in QU.RULES]),
 ]
 
 

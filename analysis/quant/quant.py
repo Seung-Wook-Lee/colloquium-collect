@@ -1,117 +1,403 @@
-"""5. 퀀트센터 — 하루에 하나씩 (의장 11/29). 미국만(한국 종목은 퀀트 안 함).
+"""5. 퀀트센터 — 22개 모델이 종목마다 따로 판정(매수·중립·매도). 서로 합치지 않음 (대표 12/4 "22개의 독립적인 평가").
 
-Q01 S&P 500 주봉 이동평균 묶음 상태 (의장 11/30 허락)
-- 의장이 주신 그래프 'S&P 500 PEAKING PROCESS 1999-2000'·'S&P 500 SAME CHART TODAY'를 숫자로.
-- 묶음 = 원래 그래프의 50·55·60·65·70·75주 이동평균(+ 110주선은 값만). 기울기 = 4주 전 대비.
-- 단계 이름은 그래프에 적힌 글 그대로:
-  1 FULL BORE BULLISH            : 주가가 묶음(6개) 위, 6개 모두 상승
-  2 PRICE HOVERS NEAR MA CLUSTER : 주가가 묶음 안(가장 낮은 선 ~ 가장 높은 선 사이)
-  3 SLICE THROUGH MA CLUSTER     : 이번 주에 묶음 아래로 내려감(지난주는 아래가 아니었음)
-  4 SLOPE ROLLS OVER WITH PRICE BELOW : 묶음 아래, 일부 선 하락
-  5 FULL BORE BEARISH            : 묶음 아래, 6개 모두 하락
-  그 밖(묶음 위인데 일부 선 하락, 묶음 아래인데 6개 모두 상승)은 '해당 단계 없음'.
-드라이브 가격10년_종가의 ^GSPC만 읽는다.
+이전 Q01(S&P 500 주봉 묶음)·Q02(RSI 강세 다이버전스)는 대표 12/4 지시로 지움.
 
-Q02 RSI 강세 다이버전스 (12/2 대표 "RSI는 퀀트 센터에 넣어", Murphy, Technical Analysis of the Financial Markets, 1999)
-- 오늘 저가가 3~20거래일 전 저점보다 낮은데, 오늘 RSI(14)는 그 저점 날 RSI보다 높음. 그 저점 날 RSI ≤ 35일 때만.
-- 저가(장중)로 봄. 유니버스 종목 전부(지수 '^' 칸 빼고). 같은 규칙을 analysis/market_index/check_divergence.py가 10년 검사.
-- 12/2 확인: 블룸에너지 11/24·11/25(저가 136.88), 팔란티어 11/20 켜짐.
+모델 번호 = Q01~Q22 (회의 창에서 정한 순서). 논문에 적힌 정의를 그대로 코드로 옮긴 것만 '구현'이고,
+딥러닝·강화학습처럼 따로 학습이 필요한 모델은 '준비 중'(공개 코드 주소를 함께 적음).
+
+자료: 드라이브 가격10년_종가·시가·EPS (11/30까지 고정 파일 + 하루치, analysis/drive.py). 한 실행에 파일마다 한 번만 받음.
+시장 나누기: .KS·.KQ = 한국(기준 TIGER 200 102110.KS, 없으면 ^KS11), .T = 일본(^N225), 나머지 = 미국(SPYM, 없으면 ^GSPC).
+판정 방식:
+- 횡단면(CS) 모델: 같은 시장 안 순위 상위 1/3 = 매수, 하위 1/3 = 매도, 가운데 = 중립 (논문의 3분위 포트폴리오).
+- 시계열(TS) 모델: 논문의 부호 규칙(예: 12개월 수익률 > 0 = 매수).
+검증(validate): 2019-01 ~ 마지막 달, 달마다 마지막 거래일 점수와 다음 21거래일 '기준 대비 초과수익'의 순위 상관(IC, Spearman).
+통과 = IC 평균의 t값 ≥ 2 그리고 적중률(매수 뒤 초과수익 > 0, 매도 뒤 < 0) > 50%. 시장별로 따로.
 """
+import numpy as np
 import pandas as pd
 
-RULES = [  # (번호, 이름, 기준, 출처)
-    ("Q01", "S&P 500 주봉 이동평균 묶음 상태",
-     "50·55·60·65·70·75주선 묶음 위·안·아래와 4주 기울기 → 그래프에 적힌 다섯 단계",
-     "제공 그래프(S&P 500 PEAKING PROCESS 1999-2000, SAME CHART TODAY)"),
-    ("Q02", "RSI 강세 다이버전스",
-     "오늘 저가 < 3~20거래일 전 저점, 오늘 RSI(14) > 그 저점 날 RSI, 그 저점 날 RSI ≤ 35",
-     "Murphy, Technical Analysis of the Financial Markets, 1999"),
+OOS = "2019-01-01"
+H = 21   # 다음 21거래일(약 한 달)
+BENCH = {"한국": ["102110.KS", "^KS11"], "미국": ["SPYM", "^GSPC"], "일본": ["1306.T", "^N225"]}
+
+# (번호, 이름, 기준·계산, 출처, 구현 여부, 방식)
+MODELS = [
+    ("Q01", "Momentum Transformer", "어텐션 신경망으로 추세 포지션 학습", "Wood·Roberts·Zohren 2022, github.com/kieranjwood/trading-momentum-transformer (MIT)", False, ""),
+    ("Q02", "시계열 모멘텀(TSMOM)", "지난 12개월 수익률 > 0 매수, < 0 매도. 점수 = 12개월 수익률 ÷ 연 변동성", "Moskowitz·Ooi·Pedersen 2012, JFE", True, "TS"),
+    ("Q03", "동적 모멘텀", "12-1개월 모멘텀 순위 × 가중치(약세장·시장 분산으로 예측한 모멘텀 기대수익 ÷ 모멘텀 분산). 가중치가 음수면 순위를 뒤집음", "Daniel·Moskowitz 2016, JFE", True, "CS"),
+    ("Q04", "차트 그림 CNN", "20일 가격·거래량 그림을 CNN으로 읽어 오를 확률", "Jiang·Kelly·Xiu 2023, JF; github.com/lich99/Stock_CNN", False, ""),
+    ("Q05", "Kronos", "가격 봉을 토큰으로 읽는 사전학습 모델로 다음 가격 예측", "Shi 외 2025, github.com/shiyu-coder/Kronos (MIT)", False, ""),
+    ("Q06", "통계적 점프 모델", "하방 편차·소르티노 비율(반감기 5·10·21일)로 강세·약세 국면 구분. 강세 = 매수, 약세 = 매도", "Shu·Yu·Mulvey 2024, jumpmodels 패키지(Apache-2.0)", True, "TS"),
+    ("Q07", "수익률 계절성", "같은 달의 지난 10년 평균 수익률 − 다른 달 평균", "Keloharju·Linnainmaa·Nyberg 2016, JF", True, "CS"),
+    ("Q08", "변동성 조절", "비중 = (1 ÷ 지난달 실현분산) ÷ 그 값의 3년 평균. 1 이상 매수, 1 미만 매도", "Moreira·Muir 2017, JF", True, "TS"),
+    ("Q09", "MAX(복권 주식)", "지난 21거래일 하루 최대 수익률이 낮을수록 좋음", "Bali·Cakici·Whitelaw 2011, JFE", True, "CS"),
+    ("Q10", "Frog-in-the-pan", "12-1개월 수익률 순위와 정보 불연속성 ID = 부호(수익률) × (하락일 비율 − 상승일 비율). ID 하위 절반에서 수익률 상위 1/3 매수, 하위 1/3 매도", "Da·Gurun·Warachka 2014, RFS", True, "CS"),
+    ("Q11", "밤사이 수익률", "지난 12개월 밤사이(전일 종가→시가) 수익률 합", "Lou·Polk·Skouras 2019, JFE", True, "CS"),
+    ("Q12", "이익 모멘텀(SUE)", "(EPS − 1년 전 EPS) ÷ 그 변화의 2년 표준편차", "Novy-Marx 2015, NBER w20984", True, "CS"),
+    ("Q13", "DoubleEnsemble", "LightGBM 여러 개를 표본·특성 골라 쌓은 앙상블", "Zhang 외 2020, ICDM; microsoft/qlib (MIT)", False, ""),
+    ("Q14", "MASTER", "종목 안·종목 사이 어텐션 + 시장 정보 문", "Li 외 2024, AAAI; github.com/SJTU-DMTai/MASTER", False, ""),
+    ("Q15", "StockMixer", "MLP로 지표·시간·종목을 섞음", "Fan·Shen 2024, AAAI; github.com/SJTU-DMTai/StockMixer", False, ""),
+    ("Q16", "Adv-ALSTM", "어텐션 LSTM + 적대적 학습으로 오를지 내릴지", "Feng 외 2019, IJCAI; github.com/fulifeng/Adv-ALSTM", False, ""),
+    ("Q17", "THGNN", "시간·관계 그래프 신경망", "Xiang 외 2022, CIKM; github.com/finint/THGNN", False, ""),
+    ("Q18", "BAB(낮은 베타)", "베타 = 5년 상관(3일 수익률) × 1년 변동성 비율, 0.6×베타 + 0.4로 줄임. 낮을수록 좋음", "Frazzini·Pedersen 2014, JFE", True, "CS"),
+    ("Q19", "AlphaGen", "강화학습으로 알파 공식 묶음 생성", "Yu 외 2023, KDD; github.com/RL-MLDM/alphagen", False, ""),
+    ("Q20", "FinRL", "강화학습 매매 에이전트", "Liu 외 2020, github.com/AI4Finance-Foundation/FinRL (MIT)", False, ""),
+    ("Q21", "JPX 도쿄증권 예측 대회", "1등 코드 공개 안 됨 → 대체 필요(공개된 상위 해법 중 선택)", "Kaggle JPX Tokyo Stock Exchange Prediction 2022", False, ""),
+    ("Q22", "M6 대회 투자 1등", "AutoTS 자동 시계열 모델 묶음", "Catlin, M6 Financial Forecasting 2023; github.com/winedarksea/AutoTS (MIT)", False, ""),
 ]
-CLUSTER = (50, 55, 60, 65, 70, 75)
-SLOPE_WEEKS = 4
-STAGES = {1: "FULL BORE BULLISH", 2: "PRICE HOVERS NEAR MA CLUSTER", 3: "SLICE THROUGH MA CLUSTER",
-          4: "SLOPE ROLLS OVER WITH PRICE BELOW", 5: "FULL BORE BEARISH", 0: "해당 단계 없음"}
+RULES = [(n, a, b, c) for n, a, b, c, _, _ in MODELS]   # 6. 기타 기준표용
+NAME = {m[0]: m[1] for m in MODELS}
+DONE = [m[0] for m in MODELS if m[4]]
 
 
-def weekly(s):
-    """일봉 → 주봉 종가. 마지막 칸 이름은 실제 마지막 거래일."""
-    s = s.dropna()
-    w = s.resample("W-FRI").last()
-    w.index = s.groupby(s.index.to_period("W-FRI")).apply(lambda x: x.index[-1]).values
-    return w
+def market(t):
+    t = str(t)
+    if t.endswith((".KS", ".KQ")):
+        return "한국"
+    if t.endswith(".T"):
+        return "일본"
+    return "미국"
 
 
-def q01(close):
-    """^GSPC 일봉 → 주마다 표 (주가, 선 7개, 위치, 오르는 선 수, 단계)"""
-    w = weekly(close)
-    M = pd.DataFrame({f"{p}주선": w.rolling(p).mean() for p in CLUSTER + (110,)})
-    cl = M[[f"{p}주선" for p in CLUSTER]]
-    hi, lo = cl.max(axis=1), cl.min(axis=1)
-    pos = pd.Series("안", index=w.index).mask(w > hi, "위").mask(w < lo, "아래").where(cl.notna().all(axis=1))
-    up = (cl > cl.shift(SLOPE_WEEKS)).sum(axis=1).where(cl.shift(SLOPE_WEEKS).notna().all(axis=1))
-    st = pd.Series(0, index=w.index)
-    st[(pos == "위") & (up == len(CLUSTER))] = 1
-    st[pos == "안"] = 2
-    st[(pos == "아래") & (pos.shift(1) != "아래")] = 3
-    st[(pos == "아래") & (pos.shift(1) == "아래") & (up < len(CLUSTER))] = 4
-    st[(pos == "아래") & (pos.shift(1) == "아래") & (up == 0)] = 5
-    T = pd.DataFrame({"S&P 500": w}).join(M)
-    T["위치"] = pos
-    T["오르는 선"] = up
-    T["단계"] = st.where(pos.notna() & up.notna())
-    T["단계 이름"] = T["단계"].map(STAGES)
-    T["가장 위 선 대비%"] = (w / hi - 1) * 100
-    T["가장 아래 선 대비%"] = (w / lo - 1) * 100
-    return T.dropna(subset=["단계"])
+def bench(C, mk):
+    for b in BENCH[mk]:
+        if b in C and C[b].dropna().size > 500:
+            return C[b]
+    return None
 
 
-def rsi(c, n=14):
-    d = c.diff()
-    up = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
-    dn = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
-    return 100 - 100 / (1 + up / dn)
+def stocks(C):
+    return [c for c in C.columns if not str(c).startswith("^")]
 
 
-def q02_one(c, l):
-    """한 종목 → 날마다 켜짐(True/False)"""
-    import numpy as np
-    c = c.dropna()
-    l = l.reindex(c.index)
-    r = rsi(c).values
-    lv = l.values
-    out = np.zeros(len(c), dtype=bool)
-    for i in range(21, len(c)):
-        w = lv[i - 20:i - 2]                 # 3~20거래일 전
-        if np.isnan(w).all() or np.isnan(lv[i]):
+def cs_rank(S, cols):
+    """시장 안 순위(0~1). 같은 날 3종목 이상일 때만."""
+    X = S[cols]
+    R = X.rank(axis=1, pct=True)
+    return R.where(X.notna().sum(axis=1) >= 3, axis=0)
+
+
+def terciles(R):
+    J = pd.DataFrame(0.0, index=R.index, columns=R.columns)
+    J[R >= 2 / 3] = 1
+    J[R <= 1 / 3] = -1
+    return J.where(R.notna())
+
+
+# ---------------- 모델 점수 (높을수록 좋음) ----------------
+def q02(C, ret, **_):
+    r12 = C / C.shift(252) - 1
+    vol = ret.ewm(com=60, min_periods=60).std() * np.sqrt(252)
+    S = r12 / vol
+    J = np.sign(r12).where(r12.notna())
+    return S, J, r12 * 100, "12개월 수익률 {:+.1f}%"
+
+
+def q03(C, ret, mk, B, **_):
+    mom = C.shift(21) / C.shift(252) - 1
+    S, J, W_ = [], [], []
+    for m, cols in mk.items():
+        R = cs_rank(mom, cols)
+        lag = R.shift(1)
+        wml = ret[cols].where(lag >= 0.7).mean(axis=1) - ret[cols].where(lag <= 0.3).mean(axis=1)
+        b = B[m]
+        if b is None:
             continue
-        j = i - 20 + int(np.nanargmin(w))
-        out[i] = lv[i] < lv[j] and r[j] <= 35 and r[i] > r[j]
-    return pd.Series(out, index=c.index)
+        br = b.pct_change(fill_method=None)
+        me = C.index.to_series().groupby(C.index.to_period("M")).max()
+        bear = (b / b.shift(504) - 1 < 0).astype(float).reindex(me.values)
+        var_m = (br.rolling(126).var() * 252).reindex(me.values)
+        x = (bear * var_m).values
+        y = wml.groupby(C.index.to_period("M")).sum().shift(-1).values   # 다음 달 WML
+        wvar = (wml.rolling(126).var() * 21).reindex(me.values).values
+        w = np.full(len(me), np.nan)
+        for i in range(36, len(me)):   # 그 달까지 알던 것만으로 회귀(확장 창)
+            xs, ys = x[:i], y[:i]
+            ok = ~np.isnan(xs) & ~np.isnan(ys)
+            if ok.sum() < 36 or np.isnan(x[i]) or not wvar[i]:
+                continue
+            g1, g0 = np.polyfit(xs[ok], ys[ok], 1)
+            w[i] = (g0 + g1 * x[i]) / wvar[i]
+        wd = pd.Series(w, index=me.values).reindex(C.index).ffill()
+        sgn = np.sign(wd)
+        Rs = (R - 0.5).mul(sgn, axis=0)
+        S.append(Rs)
+        J.append(terciles(Rs + 0.5))
+        W_.append(pd.DataFrame({c: wd for c in cols}))
+    return pd.concat(S, axis=1), pd.concat(J, axis=1), pd.concat(W_, axis=1), "동적 가중치 {:+.2f}"
 
 
-def q02(C, L, days=5):
-    """유니버스 → 최근 days 거래일 안에 켜진 종목 표 (종목, 켜진 날, 그날 저가, RSI)"""
-    rows = []
+def q06(C, ret, **_):
+    from jumpmodels.jump import JumpModel
+    from jumpmodels.preprocess import DataClipperStd, StandardScalerPD
+    S = pd.DataFrame(index=C.index, columns=C.columns, dtype=float)
     for t in C.columns:
-        if t.startswith("^") or t not in L:
+        r = np.log(C[t]).diff().dropna()
+        if len(r) < 600:
             continue
-        c = C[t].dropna()
-        if len(c) < 60:
+        f = {}
+        for h in (5, 10, 21):
+            m = r.ewm(halflife=h).mean()
+            dd = np.sqrt((r.clip(upper=0) ** 2).ewm(halflife=h).mean())
+            f[f"r{h}"], f[f"d{h}"], f[f"s{h}"] = m, np.log(dd), m / dd
+        X = pd.DataFrame(f).replace([np.inf, -np.inf], np.nan).iloc[21:].dropna()
+        tr = X.loc[:pd.Timestamp(OOS) - pd.Timedelta(days=1)]
+        if len(tr) < 750:          # 2019년 전 자료가 3년이 안 되면 앞 절반으로 학습(그 뒤만 판정)
+            tr = X.iloc[:len(X) // 2]
+        try:
+            cl, sc = DataClipperStd(mul=3.0), StandardScalerPD()
+            jm = JumpModel(n_components=2, jump_penalty=50.0)
+            jm.fit(sc.fit_transform(cl.fit_transform(tr)), r.reindex(tr.index), sort_by="cumret")
+            lab = pd.Series(jm.predict_online(sc.transform(cl.transform(X))), index=X.index)
+        except Exception as e:  # noqa: BLE001
+            print(f"[Q06] {t} 학습 못함 ({type(e).__name__})")
             continue
-        on = q02_one(c.iloc[-80:], L[t])
-        hit = on[on].index[on[on].index >= c.index[-days]] if on.any() else []
-        if len(hit):
-            d = hit[-1]
-            rows.append({"종목": t, "켜진 날": d, "저가": L[t].get(d), "RSI": rsi(c).get(d)})
-    return pd.DataFrame(rows).sort_values("켜진 날", ascending=False) if rows else pd.DataFrame(columns=["종목", "켜진 날", "저가", "RSI"])
+        mu = r.reindex(tr.index).groupby(lab.reindex(tr.index)).mean()   # 학습 기간 평균 수익률 높은 국면 = 강세
+        bull = mu.idxmax()
+        S.loc[lab.index[lab.index > tr.index[-1]], t] = np.where(lab[lab.index > tr.index[-1]] == bull, 1.0, -1.0)
+    return S, S.copy(), S, "{:+.0f} (1 = 강세 국면, −1 = 약세 국면)"
 
 
-if __name__ == "__main__":
-    import os
-    import sys
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    import drive as DR
-    T = q01(DR.wide("가격10년_종가")["^GSPC"])
-    pd.set_option("display.width", 250)
-    print(T.tail(10).round(1).to_string())
-    print(T["단계 이름"].value_counts().to_string())
+def q07(C, **_):
+    me = C.groupby(C.index.to_period("M")).last()
+    R = me / me.shift(1) - 1                     # 달 수익률, 인덱스 = 그 달
+    same = pd.concat([R.shift(12 * k) for k in range(1, 11)]).groupby(level=0).mean()
+    allm = pd.concat([R.shift(j) for j in range(2, 121) if j % 12]).groupby(level=0).mean()
+    cnt = pd.concat([R.shift(12 * k).notna() for k in range(1, 11)]).groupby(level=0).sum()
+    Sm = (same - allm).where(cnt >= 3)
+    tgt = (C.index + pd.offsets.BDay(10)).to_period("M")   # 앞으로 열흘 뒤가 속한 달을 맞힘
+    S = Sm.reindex(tgt)
+    S.index = C.index
+    return S, None, S * 100, "그 달 평균 − 다른 달 평균 {:+.2f}%p"
+
+
+def q08(C, ret, **_):
+    inv = 1 / ret.rolling(21, min_periods=15).var()
+    w = inv / inv.rolling(756, min_periods=252).mean()
+    J = pd.DataFrame(np.where(w >= 1, 1.0, -1.0), index=w.index, columns=w.columns).where(w.notna())
+    return np.log(w), J, w, "비중 {:.2f}배"
+
+
+def q09(C, ret, **_):
+    mx = ret.rolling(21, min_periods=15).max()
+    return -mx, None, mx * 100, "21일 중 최대 하루 수익률 {:.1f}%"
+
+
+def q10(C, ret, mk, **_):
+    pret = C.shift(21) / C.shift(252) - 1
+    r = ret.shift(21)
+    pos = (r > 0).astype(float).where(r.notna()).rolling(231, min_periods=180).mean()
+    neg = (r < 0).astype(float).where(r.notna()).rolling(231, min_periods=180).mean()
+    ID = np.sign(pret) * (neg - pos)
+    S, J = [], []
+    for _m, cols in mk.items():
+        RP, RI = cs_rank(pret, cols), cs_rank(ID, cols)
+        cont = (RI <= 0.5).astype(float).where(RI.notna())
+        S.append((RP - 0.5) * cont)
+        j = terciles(RP) * cont
+        J.append(j)
+    return pd.concat(S, axis=1), pd.concat(J, axis=1), ID, "정보 불연속성 ID {:+.2f}"
+
+
+def q11(C, O, **_):
+    on = np.log(O / C.shift(1)).replace([np.inf, -np.inf], np.nan)
+    s = on.rolling(252, min_periods=200).sum()
+    return s, None, s * 100, "12개월 밤사이 수익률 합 {:+.1f}%"
+
+
+def q12(C, E, **_):
+    if E is None:
+        return None
+    E = E.reindex(C.index).ffill()
+    dE = E - E.shift(252)
+    sd = dE.rolling(504, min_periods=252).std()
+    S = (dE / sd).replace([np.inf, -np.inf], np.nan)
+    return S, None, S, "SUE {:+.2f}"
+
+
+def q18(C, ret, mk, B, **_):
+    S = []
+    lr = np.log(C).diff()
+    for m, cols in mk.items():
+        b = B[m]
+        if b is None:
+            continue
+        lb = np.log(b).diff()
+        r3, b3 = lr[cols].rolling(3).sum(), lb.rolling(3).sum()
+        rho = r3.rolling(1260, min_periods=750).corr(b3)
+        sr = lr[cols].rolling(252, min_periods=120).std()
+        sm = lb.rolling(252, min_periods=120).std()
+        beta = 0.6 * rho * sr.div(sm, axis=0) + 0.4
+        S.append(beta)
+    beta = pd.concat(S, axis=1)
+    return -beta, None, beta, "베타 {:.2f}"
+
+
+FUNCS = {"Q02": q02, "Q03": q03, "Q06": q06, "Q07": q07, "Q08": q08, "Q09": q09, "Q10": q10, "Q11": q11, "Q12": q12, "Q18": q18}
+
+
+def run(C, O=None, E=None, only=None):
+    """모든 구현 모델 → {번호: (점수, 판정 +1/0/−1, 근거 값, 근거 틀)}. 날짜 × 종목."""
+    C = C.sort_index()
+    cols = stocks(C)
+    mk = {}
+    for t in cols:
+        mk.setdefault(market(t), []).append(t)
+    B = {m: bench(C, m) for m in mk}
+    X = C[cols]
+    ret = X.pct_change(fill_method=None)
+    O = O.reindex(index=X.index, columns=cols) if O is not None else None
+    E = E.reindex(columns=cols) if E is not None else None
+    out = {}
+    for q, f in FUNCS.items():
+        if only and q not in only:
+            continue
+        if q == "Q11" and O is None:
+            continue
+        try:
+            r = f(C=X, ret=ret, mk=mk, B=B, O=O, E=E)
+        except Exception as e:  # noqa: BLE001
+            print(f"[퀀트] {q} 계산 못함: {type(e).__name__} {e}")
+            continue
+        if r is None:
+            continue
+        S, J, V, tpl = r
+        if J is None:
+            J = pd.concat([terciles(cs_rank(S, c)) for c in mk.values()], axis=1)
+        out[q] = (S.reindex(columns=cols), J.reindex(columns=cols), V.reindex(columns=cols), tpl)
+        print(f"[퀀트] {q} {NAME[q]}: 종목 {int(S.iloc[-1].notna().sum())}개 판정")
+    return out, mk, B
+
+
+def today(out, C, tickers=None):
+    """종목별 마지막 거래일 판정 표: 종목, 시장, 기준일, 모델, 판정, 점수, 근거"""
+    rows = []
+    for t in (tickers or stocks(C)):
+        if t not in C:
+            continue
+        s = C[t].dropna()
+        if s.empty:
+            continue
+        d = s.index[-1]
+        for q, (S, J, V, tpl) in out.items():
+            j, sc, v = J.at[d, t], S.at[d, t], V.at[d, t]
+            if pd.isna(j):
+                continue
+            rows.append({"종목": t, "시장": market(t), "기준일": f"{d:%Y-%m-%d}", "모델": q,
+                         "판정": {1: "매수", 0: "중립", -1: "매도"}[int(j)],
+                         "점수": round(float(sc), 4) if pd.notna(sc) else None,
+                         "근거": tpl.format(v) if pd.notna(v) else ""})
+    return pd.DataFrame(rows)
+
+
+def validate(out, mk, B, C):
+    """2019~ 달마다: 점수와 다음 21거래일 초과수익의 순위 상관(IC), 적중률. 시장별."""
+    C = C.sort_index()
+    rows = []
+    me = C.index.to_series().groupby(C.index.to_period("M")).max()
+    me = me[(me >= OOS) & (me <= C.index[-1 - H])].values
+    for m, cols in mk.items():
+        b = B[m]
+        if b is None:
+            continue
+        cols = [c for c in cols if c not in BENCH[m]]   # 기준 자신은 초과수익이 늘 0이라 뺌
+        fwd = C[cols].shift(-H) / C[cols] - 1
+        fb = b.shift(-H) / b - 1
+        ex = fwd.sub(fb, axis=0)
+        for q, (S, J, _V, _t) in out.items():
+            ics, hit, n = [], 0, 0
+            for d in me:
+                s, e, j = S.loc[d, cols], ex.loc[d], J.loc[d, cols]
+                ok = s.notna() & e.notna()
+                if ok.sum() >= 5 and s[ok].nunique() > 1:
+                    ics.append(s[ok].rank().corr(e[ok].rank()))
+                jj = j[ok & j.notna() & (j != 0)]
+                hit += int(((jj > 0) & (e[jj.index] > 0)).sum() + ((jj < 0) & (e[jj.index] < 0)).sum())
+                n += len(jj)
+            ics = pd.Series(ics).dropna()
+            t = float(ics.mean() / ics.std() * np.sqrt(len(ics))) if len(ics) > 2 and ics.std() > 0 else np.nan
+            hr = hit / n * 100 if n else np.nan
+            rows.append({"모델": q, "시장": m, "달 수": len(ics), "IC 평균": round(float(ics.mean()), 4) if len(ics) else None,
+                         "IC t값": round(t, 2) if pd.notna(t) else None, "판정 수": n,
+                         "적중률%": round(hr, 1) if pd.notna(hr) else None,
+                         "통과": "통과" if (pd.notna(t) and t >= 2 and pd.notna(hr) and hr > 50) else "불통과"})
+    return pd.DataFrame(rows)
+
+
+# ---------------- 홈페이지·보고서용 ----------------
+DIR = "콜로키움 수집데이터/2_quant"
+
+
+def read(call, name):
+    """드라이브 2_quant 파일(퀀트판정.csv·퀀트검증.csv) → 표. 없으면 None."""
+    import base64
+    import io
+    out = call("get", path=f"{DIR}/{name}")
+    if not out.get("found"):
+        return None
+    return pd.read_csv(io.BytesIO(base64.b64decode(out["data"])), encoding="utf-8-sig", dtype={"종목": str})
+
+
+CSS = ("<style>.qt{border-collapse:collapse;font-size:.9em;margin:6px 0 14px;width:100%}"
+       ".qt th,.qt td{border:1px solid #e5e7eb;padding:4px 3px;text-align:center;white-space:nowrap}"
+       ".qt th{background:#f9fafb;font-weight:700}.qt td.nm{text-align:left;font-weight:700;padding-left:8px}"
+       ".qt .b{background:#fee2e2;color:#b91c1c;font-weight:700}.qt .s{background:#dbeafe;color:#1d4ed8;font-weight:700}"
+       ".qt .n{color:#6b7280}.qt .x{color:#d1d5db}.qt .pass{color:#047857;font-size:.8em}.qt .fail{color:#9ca3af;font-size:.8em}"
+       ".qt .cnt{font-weight:700}.qt td.l{text-align:left;white-space:normal}</style>")
+
+
+def _pass(V, q, mk):
+    if V is None or V.empty:
+        return ""
+    r = V[(V["모델"] == q) & (V["시장"] == mk)]
+    return r["통과"].iloc[0] if len(r) else ""
+
+
+def html_stocks(T, V, names, mk):
+    """한 시장 관심 종목 × 22개 모델 판정 표. 칸 머리 = 모델 번호 + 검증 통과/불통과."""
+    import html as H_
+    head = "<th>종목</th>" + "".join(
+        f"<th title='{H_.escape(n)}'>{q[1:]}<br><span class='{'pass' if _pass(V, q, mk) == '통과' else 'fail'}'>"
+        f"{_pass(V, q, mk) or ('준비 중' if not d else '검증 전')}</span></th>" for q, n, _a, _b, d, _m in MODELS
+    ) + "<th>매수</th><th>매도</th>"
+    rows = []
+    for t, nm in names:
+        g = T[T["종목"] == t].set_index("모델") if T is not None else pd.DataFrame()
+        cells, nb, ns = [], 0, 0
+        for q, n, _a, _b, done, _m in MODELS:
+            if not done:
+                cells.append("<td class='x'>—</td>")
+            elif q in g.index:
+                j, why = g.at[q, "판정"], g.at[q, "근거"]
+                cls = {"매수": "b", "매도": "s"}.get(j, "n")
+                nb += j == "매수"
+                ns += j == "매도"
+                cells.append(f"<td class='{cls}' title='{H_.escape(NAME[q] + ': ' + str(why))}'>{j}</td>")
+            else:
+                cells.append("<td class='x'>자료 없음</td>")
+        rows.append(f"<tr><td class='nm'>{H_.escape(nm)}</td>{''.join(cells)}"
+                    f"<td class='cnt b'>{nb}</td><td class='cnt s'>{ns}</td></tr>")
+    return CSS + f"<table class='qt'><tr>{head}</tr>{''.join(rows)}</table>"
+
+
+def html_models(V):
+    """22개 모델 목록과 2019년 이후 검증 결과(시장별 IC t값·적중률·통과)."""
+    import html as H_
+    head = ("<tr><th>번호</th><th>모델</th><th>기준·계산</th><th>출처</th><th>구현</th>"
+            "<th>미국 IC t값</th><th>미국 적중률</th><th>미국</th><th>한국 IC t값</th><th>한국 적중률</th><th>한국</th></tr>")
+    rows = []
+    for q, n, rule, src, done, kind in MODELS:
+        cs = []
+        for mk in ("미국", "한국"):
+            r = V[(V["모델"] == q) & (V["시장"] == mk)] if V is not None and not V.empty else pd.DataFrame()
+            if len(r):
+                r = r.iloc[0]
+                cs += [f"{r['IC t값']:.2f}" if pd.notna(r["IC t값"]) else "",
+                       f"{r['적중률%']:.1f}%" if pd.notna(r["적중률%"]) else "",
+                       f"<span class='{'pass' if r['통과'] == '통과' else 'fail'}'>{r['통과']}</span>"]
+            else:
+                cs += ["", "", ""]
+        rows.append(f"<tr><td>{q}</td><td class='nm'>{H_.escape(n)}</td><td class='l'>{H_.escape(rule)}</td>"
+                    f"<td class='l'>{H_.escape(src)}</td><td>{'구현' + (' · ' + kind if kind else '') if done else '준비 중'}</td>"
+                    + "".join(f"<td>{c}</td>" for c in cs) + "</tr>")
+    return CSS + f"<table class='qt'>{head}{''.join(rows)}</table>"

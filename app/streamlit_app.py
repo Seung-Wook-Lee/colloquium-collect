@@ -766,45 +766,28 @@ with box(4):   # 의장 11/30: 고른 센터만 보임
 
 
 with box(5):   # 의장 11/30: 고른 센터만 보임
-    # 5. 퀀트센터 — 하루에 하나씩(의장 11/29), 미국만
+    # 5. 퀀트센터 — 22개 모델이 종목마다 따로 판정 (대표 12/4, analysis/quant/quant.py)
     st.markdown("<div id='sec-5' class='anchor'></div>", unsafe_allow_html=True)
     st.subheader("5. 퀀트센터")
-    st.markdown("<div class='role'>역할: 투자전략 — 의장 그래프를 숫자 신호로, 하루에 하나씩(미국만)</div>", unsafe_allow_html=True)
-    Q1 = opt(lambda: QUANT.q01(P["^GSPC"]))
-    Q2 = opt(lambda: QUANT.q02(P, L_)) if L_ is not None else None
-    with st.container(border=True, key="card_5-2"):
-        st.markdown("<div class='hd'><span class='no'>Q02. RSI 강세 다이버전스 (최근 5거래일, 유니버스)</span></div>", unsafe_allow_html=True)
-        st.markdown("<div class='note'>오늘 저가가 3~20거래일 전 저점보다 낮은데 RSI(14)는 그 저점 날보다 높음, 그 저점 날 RSI ≤ 35 "
-                    "(Murphy, 1999). 저가(장중) 기준</div>", unsafe_allow_html=True)
-        if Q2 is None or Q2.empty:
-            st.markdown("<div class='note'>최근 5거래일 켜진 종목 없음</div>", unsafe_allow_html=True)
-        else:
-            q = Q2.copy()
-            q["종목"] = q["종목"].map(lambda t: dict(US + KR).get(t, t))
-            q["켜진 날"] = pd.to_datetime(q["켜진 날"]).dt.strftime("%m-%d")
-            q["저가"] = q["저가"].map(lambda x: f"{x:,.2f}")
-            q["RSI"] = q["RSI"].map(lambda x: f"{x:.1f}")
-            st.markdown(S.table(q[["종목", "켜진 날", "저가", "RSI"]]), unsafe_allow_html=True)
-    with st.container(border=True, key="card_5-1"):
-        st.markdown("<div class='hd'><span class='no'>Q01. S&P 500 주봉 이동평균 묶음 상태</span></div>", unsafe_allow_html=True)
-        if Q1 is None or Q1.empty:
-            st.markdown("<div class='warn'>S&P 500 자료를 읽지 못했습니다</div>", unsafe_allow_html=True)
-        else:
-            z = Q1.iloc[-1]
-            st.markdown(f"<div class='mkt-h'>{int(z['단계'])}. {z['단계 이름']}</div>", unsafe_allow_html=True)
-            st.markdown("<div class='note'>묶음 = 50·55·60·65·70·75주 이동평균, 기울기 = 4주 전 대비. 단계 이름은 의장 제공 그래프에 적힌 글 그대로 "
-                        "(1 묶음 위·6개 모두 상승 / 2 묶음 안 / 3 이번 주 묶음 아래로 뚫음 / 4 아래·일부 선 하락 / 5 아래·6개 모두 하락)</div>",
+    st.markdown("<div class='role'>역할: 투자전략 — 22개 모델이 종목마다 따로 매수·중립·매도를 냄(합치지 않음)</div>", unsafe_allow_html=True)
+    import drive as _DR
+    QT = opt(lambda: QUANT.read(_DR.call, "퀀트판정.csv"))
+    QV = opt(lambda: QUANT.read(_DR.call, "퀀트검증.csv"))
+    _qday = QT["기준일"].max() if QT is not None and len(QT) else "자료 없음"
+    for _k, _mk, _names in (("card_5-1", "미국", US), ("card_5-2", "한국", KR)):
+        with st.container(border=True, key=_k):
+            st.markdown(f"<div class='hd'><span class='no'>5-{_k[-1]}. {_mk} 관심 종목 × 22개 모델 판정 (기준일 {_qday})</span></div>",
                         unsafe_allow_html=True)
-            q = Q1.tail(8).iloc[::-1].reset_index().rename(columns={"index": "주"})
-            q["주"] = pd.to_datetime(q["주"]).dt.strftime("%m-%d")
-            for c in ["S&P 500", "50주선", "75주선", "110주선"]:
-                q[c] = q[c].map(lambda x: f"{x:,.1f}")
-            for c in ["가장 위 선 대비%", "가장 아래 선 대비%"]:
-                q[c] = q[c].map(lambda x: f"{x:+.1f}".replace("-", "−"))
-            q["오르는 선"] = q["오르는 선"].map(lambda x: f"{int(x)}/6")
-            q["단계"] = q["단계"].astype(int).astype(str) + ". " + q["단계 이름"]
-            cols = ["주", "S&P 500", "50주선", "75주선", "110주선", "위치", "오르는 선", "가장 위 선 대비%", "가장 아래 선 대비%", "단계"]
-            st.markdown(S.table(q[cols], color_cols=("가장 위 선 대비%", "가장 아래 선 대비%")), unsafe_allow_html=True)
+            st.markdown("<div class='note'>칸 머리 = 모델 번호와 2019년 이후 검증 결과(통과·불통과). 빨강 = 매수, 파랑 = 매도. "
+                        "칸에 마우스를 올리면 근거 한 줄. 횡단면 모델은 같은 시장 안 순위 상위 1/3 매수·하위 1/3 매도</div>",
+                        unsafe_allow_html=True)
+            st.markdown(QUANT.html_stocks(QT, QV, _names, _mk), unsafe_allow_html=True)
+    with st.container(border=True, key="card_5-3"):
+        st.markdown("<div class='hd'><span class='no'>5-3. 22개 모델과 검증 (2019년 이후, 달마다 다음 21거래일 기준 대비 초과수익)</span></div>",
+                    unsafe_allow_html=True)
+        st.markdown("<div class='note'>통과 = IC(순위 상관) 평균의 t값 2 이상 그리고 적중률 50% 초과, 시장별로 따로. "
+                    "불통과 모델도 지우지 않고 판정은 그대로 보임. 기준 지수: 미국 SPYM, 한국 TIGER 200</div>", unsafe_allow_html=True)
+        st.markdown(QUANT.html_models(QV), unsafe_allow_html=True)
 
 with box(6):   # 의장 11/30: 고른 센터만 보임
     # ---------------- 맨 아래: MI 기준 ----------------
@@ -821,7 +804,7 @@ with box(6):   # 의장 11/30: 고른 센터만 보임
     for _key, _title, _rules in (("card_v_rules", "밸류 V01~V13 기준", VALUE.RULES), ("card_c_rules", "차트 C01~C13 기준", CHART.RULES),
                                  ("card_fk_rules", "한국 수급 FLOW01~FLOW07 기준", FLOW_KR.RULES),
                                  ("card_fu_rules", "미국 수급 FLOW01~FLOW05 기준", FLOW_US.RULES),
-                                 ("card_q_rules", "퀀트 Q01~ 기준", QUANT.RULES)):
+                                 ("card_q_rules", "퀀트 Q01~Q22 기준", QUANT.RULES)):
         with st.container(border=True, key=_key):
             st.markdown(f"<div class='hd'><span class='no'>{_title}</span></div>", unsafe_allow_html=True)
             st.markdown(S.table(pd.DataFrame(_rules, columns=["번호", "이름", "기준·계산", "출처"])), unsafe_allow_html=True)
@@ -945,16 +928,16 @@ def _map():
              f"{int((f > 0).sum())}<small>/{len(f)}</small>", f"한국 외국인 순매수 종목 수 ({day})", rows)
     except Exception:
         card(4, "수급분석센터", "누가 사고 파는가", "—", "자료 없음", [])
-    # 5. 퀀트
+    # 5. 퀀트 (22개 모델, 대표 12/4)
     try:
-        z = Q1.iloc[-1]
-        card(5, "퀀트센터", "투자전략 (미국)", f"{int(z['단계'])}<small>단계</small>",
-             f"Q01 S&P 500 주봉 이동평균 묶음 ({Q1.index[-1]:%m-%d})",
-             [("이번 주", f"<b>{z['단계 이름']}</b>"), ("가장 위 선 대비", f"{sg(z['가장 위 선 대비%'])}%"),
-              ("오르는 선", f"{int(z['오르는 선'])}/6"), ("지난주", Q1['단계 이름'].iloc[-2]),
-              ("Q02 RSI 강세 다이버전스 (최근 5거래일)",
-               "<br>".join(f"<b>{nm.get(r['종목'], r['종목'])}</b> {pd.Timestamp(r['켜진 날']):%m/%d}" for _, r in Q2.head(6).iterrows())
-               if Q2 is not None and not Q2.empty else "없음")])
+        _w = QT[QT["종목"].isin([t for t, _ in US + KR])]
+        _c = _w.groupby("종목")["판정"].agg(lambda x: (x == "매수").sum() - (x == "매도").sum()).sort_values(ascending=False)
+        _np = int((QV["통과"] == "통과").sum()) if QV is not None and len(QV) else 0
+        card(5, "퀀트센터", "투자전략 · 22개 모델 따로 판정", f"{len(QUANT.DONE)}<small>/22</small>",
+             f"구현된 모델 수 (기준일 {QT['기준일'].max()})",
+             [("매수 판정이 가장 많은 종목", "<br>".join(f"<b>{nm.get(t, t)}</b> 매수−매도 {v:+d}" for t, v in _c.head(3).items())),
+              ("매도 판정이 가장 많은 종목", "<br>".join(f"<b>{nm.get(t, t)}</b> 매수−매도 {v:+d}" for t, v in _c.tail(3)[::-1].items())),
+              ("검증 통과 (모델·시장)", f"{_np}개" if QV is not None else "검증 전")])
     except Exception:
         card(5, "퀀트센터", "투자전략", "—", "자료 없음", [])
     with MAP.container():
