@@ -1,5 +1,6 @@
 """일회용(12/3 의장): 10년치 가격 파일을 2026-11-30까지만 남기고, 12/1부터 줄은 하루치 파일로 옮김. 끝나면 이 파일·워크플로 삭제.
 --list : 1_data 의 .csv.gz 파일 전부 이름·줄 수·마지막 날짜·12/1부터 줄 수 표
+--trash: 안 쓰는 가격10년_ 파일 7개 지움(휴지통)
 --run  : 가격 8개(시가·고가·저가·종가·거래량·PER·EPS·PEG)만
          ① 사본(1_data/사본_20261203/) ② 12/1부터 줄 → 하루치/2026-12/daily_YYYYMMDD_all_옮김.parquet, 다시 읽어 검증
          ③ 검증이 모두 맞을 때만 10년치 파일을 11/30까지로 잘라 씀, 다시 읽어 검증
@@ -79,5 +80,20 @@ def run():
     print(f"[확인] 합쳐 읽은 종가 마지막 날 {w.index[-1]:%Y-%m-%d}, 12/1~ 줄 {(w.index > CUT).sum()}")
 
 
+GONE = ["조합시험", "정제", "공부후보", "공부승인", "주가뉴스후보", "블록점수", "블록성적"]   # 12/3 의장 삭제 허락(코드에서 읽는 곳 없음)
+
+
+def trash():
+    files = DR.call("list", path=ROOT)["files"]
+    print("| 파일 | 크기 | 결과 |\n|---|---|---|")
+    for g in GONE:
+        hit = [f for f in files if f["name"].split(".")[0] == f"가격10년_{g}"]
+        if not hit:
+            print(f"| 가격10년_{g} | | 드라이브에 없음 |")
+        for f in hit:
+            out = DR.call("trash", path=f"{ROOT}/{f['name']}")
+            print(f"| {f['name']} | {f.get('size', 0) / 1e6:.1f}MB | 지움 {out.get('trashed', '?')}개 |")
+
+
 if __name__ == "__main__":
-    listing() if "--list" in sys.argv else run()
+    {"--list": listing, "--run": run, "--trash": trash}[sys.argv[1]]()
