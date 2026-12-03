@@ -64,10 +64,9 @@ div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px
 .links button:hover { filter:brightness(0.96); }
 .links button.brick { background:#a0412d; border-color:#a0412d; color:#fff; }   /* 벽돌색 (12/3 의장) */
 /* ---- 회의장: 여백, 센터 단추, 한 보고서씩 ---- */
-#meet .in { max-width:1120px; margin:0 auto; }
-.sheets { display:grid; grid-template-columns:repeat(2, minmax(0, 520px)); justify-content:center; gap:26px; }
-.sheets.one { grid-template-columns:minmax(0, 520px); }
-@media (max-width: 1000px) { .sheets { grid-template-columns:minmax(0, 560px) !important; } }
+/* 보고서는 한 장씩 화면 폭 가득 크게 (12/3 의장 "좁아서 안 보임") */
+#meet .in { max-width:1500px; margin:0 auto; }
+.sheets { display:grid; grid-template-columns:minmax(0, 1fr); gap:30px; }
 #home .cols { align-items:stretch; }
 #home .c .head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 #home .c .head .mini { flex:none; font-size:0.7rem; font-weight:700; letter-spacing:0.02em; color:#fff; padding:3px 10px;
@@ -84,9 +83,14 @@ div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px
   background:#fff; font-size:0.9rem; font-weight:600; color:#334155; }
 .pills button i { width:9px; height:9px; border-radius:50%; display:inline-block; }
 .pills button.sel { background:#0f172a; border-color:#0f172a; color:#fff; }
+.pills .grp { display:flex; align-items:stretch; }
+.pills .grp > button:first-child { border-radius:999px 0 0 999px; }
+.pills .grp > button.win { border-radius:0 999px 999px 0; border-left:none; padding:8px 12px; font-size:0.85rem; }
+.pills .grp > button.win.sel { border-left:1px solid #334155; }
+.allwin { padding:8px 16px; border-radius:999px; border:1px solid #cbd5e1; background:#fff; font-weight:700; color:#0f172a; font-size:0.9rem; }
 .sheet { background:#fff; border-radius:14px; box-shadow:0 4px 24px rgba(15,23,42,.08); padding:16px; margin:0; }
 .sheet img { display:block; width:100%; height:auto; }
-.sheet .pg { text-align:center; font-size:0.75rem; color:#94a3b8; margin-top:10px; }
+.sheet .pg { text-align:center; font-size:0.95rem; color:#94a3b8; margin-top:10px; }
 .nav2 { display:flex; justify-content:space-between; gap:10px; margin:28px 0 30px; }
 .nav2 button { padding:10px 18px; border-radius:999px; border:1px solid #e5e7eb; background:#fff; font-weight:600; color:#334155; }
 .nav2 button:disabled { visibility:hidden; }
@@ -225,11 +229,20 @@ function openMeet(i) {
   const s = document.createElement("span"); s.className = "msg"; s.textContent = r.when ? `${r.when} 보고서 · 만든 시각 ${r.made}` : "보고서가 아직 없습니다.";
   hd.append(h, s);
   const pills = document.createElement("div"); pills.className = "pills";
+  // 센터마다 새 창(↗): 여러 센터를 창을 나란히 띄워 동시에 봄 (12/3 의장)
+  const win = k => window.open(location.pathname + "#m" + k, "tomsoo_m" + k);
   cs.forEach((c, k) => {
+    const g = document.createElement("span"); g.className = "grp";
     const p = document.createElement("button"); if (k === REP) p.className = "sel";
     const dot = document.createElement("i"); dot.style.background = COLOR[c.no] || "#64748b";
-    p.append(dot, document.createTextNode(EN[c.no] || c.name)); p.onclick = () => openMeet(k); pills.append(p);
+    p.append(dot, document.createTextNode(EN[c.no] || c.name)); p.onclick = () => openMeet(k);
+    const w = document.createElement("button"); w.className = "win" + (k === REP ? " sel" : ""); w.textContent = "새 창";
+    w.title = "이 센터를 새 창으로 띄움"; w.onclick = () => win(k);
+    g.append(p, w); pills.append(g);
   });
+  const all = document.createElement("button"); all.className = "allwin"; all.textContent = "다섯 센터 모두 새 창으로";
+  all.onclick = () => cs.forEach((c, k) => win(k));
+  pills.append(all);
   inn.append(hd, pills);
   const c = cs[REP];
   const grid = document.createElement("div"); grid.className = "sheets" + (c && c.pages.length === 1 ? " one" : "");
@@ -247,7 +260,7 @@ function openMeet(i) {
   nav.append(prev, next); inn.append(nav);
   m.append(top, inn);
   show("meet");
-  try { history.replaceState(null, "", "#meet"); } catch (_) {}
+  try { history.replaceState(null, "", "#m" + REP); } catch (_) {}
 }
 
 unlock().then(d => {
@@ -281,7 +294,7 @@ unlock().then(d => {
   });
   document.body.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openCenter(+b.dataset.open); });
   const hs = location.hash;
-  if (hs === "#meet") openMeet(0); else if (/^#c\d$/.test(hs)) openCenter(+hs[2]);
+  if (hs === "#meet") openMeet(0); else if (/^#m\d$/.test(hs)) openMeet(+hs[2]); else if (/^#c\d$/.test(hs)) openCenter(+hs[2]);
 }).catch(err => {
   document.getElementById("home").innerHTML = "<p class='msg'>자료를 열지 못했습니다. 잠시 뒤 다시 열어 주십시오.</p>";
   console.error(err);
