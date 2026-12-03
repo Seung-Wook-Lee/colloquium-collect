@@ -62,6 +62,10 @@ div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px
 .sheets.one { grid-template-columns:minmax(0, 520px); }
 @media (max-width: 1000px) { .sheets { grid-template-columns:minmax(0, 560px) !important; } }
 #home .cols { align-items:stretch; }
+#home .c .head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#home .c .head .mini { flex:none; font-size:0.7rem; font-weight:700; letter-spacing:0.02em; color:#fff; padding:3px 10px;
+  border-radius:999px; border:1px solid rgba(255,255,255,.75); background:rgba(255,255,255,.14); }
+#home .c[data-open]:hover .head .mini { background:#fff; color:#0f172a; }
 #home .c[data-open] { cursor:pointer; transition:transform .12s ease, box-shadow .12s ease; }
 #home .c[data-open]:hover, #home .c[data-open]:focus-visible { transform:translateY(-3px); box-shadow:0 10px 26px rgba(15,23,42,.14) !important; outline:none; }
 #home div[data-testid="stColumn"] { display:flex; flex-direction:column; }
@@ -92,6 +96,7 @@ div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px
 // 회의 화면과 보고서는 content.enc.json에 잠겨 있음(report.yml이 만들 때마다 바뀜).
 // 아래 열쇠는 이 화면 전체가 비밀번호로 잠겨 있어서 비밀번호를 넣은 사람만 볼 수 있음.
 const PRIVATE_JWK = __PRIVATE_JWK__;
+const EN = {1:"Market Center", 2:"Value Center", 3:"Chart Center", 4:"Flow Analysis Center", 5:"Quant Center", 6:"RedBricks"};
 const COLOR = {1:"#059669", 2:"#ca8a04", 3:"#dc2626", 4:"#2563eb", 5:"#7c3aed"};
 const PERIOD = {"1개월":1, "3개월":3, "6개월":6, "1년":12, "3년":36, "5년":60, "10년":120, "전체":0};
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -193,6 +198,7 @@ function openCenter(n) {
   const body = document.createElement("div");
   body.innerHTML = D.meeting.sections[n] || "<p class='msg'>이 센터 화면을 만들지 못했습니다.</p>";
   const bot = document.createElement("div"); bot.className = "bar"; bot.append(close());
+  const h3 = body.querySelector("h3"); if (h3 && EN[n]) h3.textContent = `${n}. ${EN[n]}`;
   c.append(top, body, bot);
   show("center");
   charts(body);
@@ -208,14 +214,14 @@ function openMeet(i) {
   top.append(b);
   const inn = document.createElement("div"); inn.className = "in";
   const hd = document.createElement("div"); hd.className = "hd2";
-  const h = document.createElement("h2"); h.textContent = "회의장";
+  const h = document.createElement("h2"); h.textContent = "Meeting Room";
   const s = document.createElement("span"); s.className = "msg"; s.textContent = r.when ? `${r.when} 보고서 · 만든 시각 ${r.made}` : "보고서가 아직 없습니다.";
   hd.append(h, s);
   const pills = document.createElement("div"); pills.className = "pills";
   cs.forEach((c, k) => {
     const p = document.createElement("button"); if (k === REP) p.className = "sel";
     const dot = document.createElement("i"); dot.style.background = COLOR[c.no] || "#64748b";
-    p.append(dot, document.createTextNode(c.name)); p.onclick = () => openMeet(k); pills.append(p);
+    p.append(dot, document.createTextNode(EN[c.no] || c.name)); p.onclick = () => openMeet(k); pills.append(p);
   });
   inn.append(hd, pills);
   const c = cs[REP];
@@ -224,13 +230,13 @@ function openMeet(i) {
   if (c) c.pages.forEach((g, k) => {
     const sh = document.createElement("div"); sh.className = "sheet";
     const im = document.createElement("img"); im.alt = `${c.name} ${k + 1}쪽`; im.src = "data:image/png;base64," + g;
-    const pg = document.createElement("div"); pg.className = "pg"; pg.textContent = `${c.no}. ${c.name} · ${k + 1} / ${c.pages.length}쪽`;
+    const pg = document.createElement("div"); pg.className = "pg"; pg.textContent = `${c.no}. ${EN[c.no] || c.name} · ${k + 1} / ${c.pages.length}`;
     sh.append(im, pg); grid.append(sh);
   });
   const nav = document.createElement("div"); nav.className = "nav2";
   const prev = document.createElement("button"), next = document.createElement("button");
-  prev.textContent = cs[REP - 1] ? `← ${cs[REP - 1].name}` : ""; prev.disabled = !cs[REP - 1]; prev.onclick = () => openMeet(REP - 1);
-  next.textContent = cs[REP + 1] ? `${cs[REP + 1].name} →` : ""; next.disabled = !cs[REP + 1]; next.onclick = () => openMeet(REP + 1);
+  prev.textContent = cs[REP - 1] ? `← ${EN[cs[REP - 1].no] || cs[REP - 1].name}` : ""; prev.disabled = !cs[REP - 1]; prev.onclick = () => openMeet(REP - 1);
+  next.textContent = cs[REP + 1] ? `${EN[cs[REP + 1].no] || cs[REP + 1].name} →` : ""; next.disabled = !cs[REP + 1]; next.onclick = () => openMeet(REP + 1);
   nav.append(prev, next); inn.append(nav);
   m.append(top, inn);
   show("meet");
@@ -245,10 +251,10 @@ unlock().then(d => {
   const made = document.createElement("div"); made.className = "made"; made.textContent = `만든 시각 ${d.made}` + (d.meeting.error ? ` · ${d.meeting.error}` : "");
   (title || h.firstChild).after(made);
   const links = document.createElement("div"); links.className = "links";
-  const go = document.createElement("button"); go.className = "main"; go.textContent = "회의장"; go.onclick = () => openMeet();
+  const go = document.createElement("button"); go.className = "main"; go.textContent = "Meeting Room"; go.onclick = () => openMeet();
   links.append(go);
   const six = h.querySelector("div.st-key-open_6");
-  if (six) { const bt = six.querySelector("button"); bt.textContent = "기준표"; links.append(bt); six.remove(); }
+  if (six) { const bt = six.querySelector("button"); bt.textContent = "RedBricks"; links.append(bt); six.remove(); }
   const cols = h.querySelector(".cols"); (cols || h).after(links);
   // 센터 칸 자체를 누르면 열림('열기' 단추 없앰)
   h.querySelectorAll('div[data-testid="stColumn"]').forEach(col => {
@@ -257,6 +263,11 @@ unlock().then(d => {
     const n = ob.querySelector("button").dataset.open;
     c.dataset.open = n; c.setAttribute("role", "button"); c.tabIndex = 0; c.title = "눌러서 열기";
     c.onkeydown = e => { if (e.key === "Enter") openCenter(+n); };
+    const t = c.querySelector(".head .t");
+    if (t) {
+      t.textContent = `${n}. ${EN[n] || t.textContent}`;
+      const mb = document.createElement("span"); mb.className = "mini"; mb.textContent = "Open"; t.after(mb);
+    }
     ob.remove();
   });
   document.body.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openCenter(+b.dataset.open); });
