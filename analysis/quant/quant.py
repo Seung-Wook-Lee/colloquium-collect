@@ -106,10 +106,10 @@ def q03(C, ret, mk, B, **_):
         br = b.pct_change(fill_method=None)
         me = C.index.to_series().groupby(C.index.to_period("M")).max()
         bear = (b / b.shift(504) - 1 < 0).astype(float).reindex(me.values)
-        var_m = (br.rolling(126).var() * 252).reindex(me.values)
+        var_m = (br.rolling(126, min_periods=100).var() * 252).reindex(me.values)
         x = (bear * var_m).values
         y = wml.groupby(C.index.to_period("M")).sum().shift(-1).values   # 다음 달 WML
-        wvar = (wml.rolling(126).var() * 21).reindex(me.values).values
+        wvar = (wml.rolling(126, min_periods=100).var() * 21).reindex(me.values).values
         w = np.full(len(me), np.nan)
         for i in range(36, len(me)):   # 그 달까지 알던 것만으로 회귀(확장 창)
             xs, ys = x[:i], y[:i]
@@ -237,35 +237,42 @@ FUNCS = {"Q02": q02, "Q03": q03, "Q06": q06, "Q07": q07, "Q08": q08, "Q09": q09,
 
 
 def run(C, O=None, E=None, only=None):
-    """모든 구현 모델 → {번호: (점수, 판정 +1/0/−1, 근거 값, 근거 틀)}. 날짜 × 종목."""
+    """모든 구현 모델 → {번호: (점수, 판정 +1/0/−1, 근거 값, 근거 틀)}. 날짜 × 종목.
+    시장마다 그 시장이 열린 날만으로 따로 계산(한국·미국 휴장일이 섞여 252줄이 1년이 아니게 되는 것을 막음, 12/4)."""
     C = C.sort_index()
     cols = stocks(C)
     mk = {}
     for t in cols:
         mk.setdefault(market(t), []).append(t)
     B = {m: bench(C, m) for m in mk}
-    X = C[cols]
-    ret = X.pct_change(fill_method=None)
-    O = O.reindex(index=X.index, columns=cols) if O is not None else None
-    E = E.reindex(columns=cols) if E is not None else None
+    res = {}
+    for m, mc in mk.items():
+        X = C[mc].dropna(how="all")
+        X = X[X.notna().sum(axis=1) >= max(1, X.notna().sum(axis=1).median() * 0.3)]   # 그 시장 휴장일(몇 종목만 값) 뺌
+        ret = X.pct_change(fill_method=None)
+        b = B[m].reindex(X.index) if B[m] is not None else None
+        Om = O.reindex(index=X.index, columns=mc) if O is not None else None
+        Em = E.reindex(columns=mc) if E is not None else None
+        for q, f in FUNCS.items():
+            if (only and q not in only) or (q == "Q11" and Om is None):
+                continue
+            try:
+                r = f(C=X, ret=ret, mk={m: mc}, B={m: b}, O=Om, E=Em)
+            except Exception as e:  # noqa: BLE001
+                print(f"[퀀트] {m} {q} 계산 못함: {type(e).__name__} {e}")
+                continue
+            if r is None:
+                continue
+            S, J, V, tpl = r
+            if J is None:
+                J = terciles(cs_rank(S, mc))
+            res.setdefault(q, []).append((S.reindex(columns=mc), J.reindex(columns=mc), V.reindex(columns=mc), tpl))
     out = {}
-    for q, f in FUNCS.items():
-        if only and q not in only:
-            continue
-        if q == "Q11" and O is None:
-            continue
-        try:
-            r = f(C=X, ret=ret, mk=mk, B=B, O=O, E=E)
-        except Exception as e:  # noqa: BLE001
-            print(f"[퀀트] {q} 계산 못함: {type(e).__name__} {e}")
-            continue
-        if r is None:
-            continue
-        S, J, V, tpl = r
-        if J is None:
-            J = pd.concat([terciles(cs_rank(S, c)) for c in mk.values()], axis=1)
-        out[q] = (S.reindex(columns=cols), J.reindex(columns=cols), V.reindex(columns=cols), tpl)
-        print(f"[퀀트] {q} {NAME[q]}: 종목 {int(S.iloc[-1].notna().sum())}개 판정")
+    for q, parts in res.items():
+        S, J, V = (pd.concat([p[i] for p in parts], axis=1).reindex(index=C.index, columns=cols) for i in range(3))
+        out[q] = (S, J, V, parts[0][3])
+        n = sum(int(p[1].iloc[-1].notna().sum()) for p in parts)
+        print(f"[퀀트] {q} {NAME[q]}: 시장별 마지막 날 판정 종목 {n}개")
     return out, mk, B
 
 
@@ -294,14 +301,17 @@ def validate(out, mk, B, C):
     """2019~ 달마다: 점수와 다음 21거래일 초과수익의 순위 상관(IC), 적중률. 시장별."""
     C = C.sort_index()
     rows = []
-    me = C.index.to_series().groupby(C.index.to_period("M")).max()
-    me = me[(me >= OOS) & (me <= C.index[-1 - H])].values
     for m, cols in mk.items():
         b = B[m]
         if b is None:
             continue
+        X = C[cols].dropna(how="all")
+        X = X[X.notna().sum(axis=1) >= max(1, X.notna().sum(axis=1).median() * 0.3)]
+        me = X.index.to_series().groupby(X.index.to_period("M")).max()
+        me = me[(me >= OOS) & (me <= X.index[-1 - H])].values
         cols = [c for c in cols if c not in BENCH[m]]   # 기준 자신은 초과수익이 늘 0이라 뺌
-        fwd = C[cols].shift(-H) / C[cols] - 1
+        fwd = X[cols].shift(-H) / X[cols] - 1
+        b = b.reindex(X.index)
         fb = b.shift(-H) / b - 1
         ex = fwd.sub(fb, axis=0)
         for q, (S, J, _V, _t) in out.items():
