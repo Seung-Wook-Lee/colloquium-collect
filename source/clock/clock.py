@@ -33,8 +33,8 @@ JOBS = [
     ("한국", (0, 1, 2, 3, 4), 18, 50, 130, [("stock.yml", {"market": "kr", "dry": "false", "once": "true"})]),
     ("시장지표 밤", (0, 1, 2, 3, 4), 23, 0, 30, [("market.yml", {"dry": "false"})]),   # 회의 뒤(다음 아침용)
     # 손기자님 채점(의장 12/3): 가격 수집 뒤, 홈페이지 만들기 전 → News Room에 그날 채점이 보임
-    ("손기자님 미국 뒤", (1, 2, 3, 4, 5), 8, 0, 30, [("son.yml", {})]),
-    ("손기자님 한국 뒤", (0, 1, 2, 3, 4), 20, 0, 30, [("son.yml", {})]),
+    ("뉴스룸 확인 아침", (1, 2, 3, 4, 5), 8, 0, 30, [("son.yml", {})]),
+    ("뉴스룸 확인 저녁", (0, 1, 2, 3, 4), 20, 0, 30, [("son.yml", {})]),
     # 홈페이지(보고서·회의 화면·회의 원고): 수집이 끝나면 chain()이 곧바로 만듦.
     ("홈페이지 밤", (0, 1, 2, 3, 4), 23, 30, 30, [("report.yml", {"when": "저녁"})]),   # 회의 뒤(시장지표 밤 반영)
     # 회의 준비 점검(의장 12/4 "9시에 일어나서 홈페이지 볼 거니까 9시까지"): 08:30·20:30 1차 점검(빠졌으면 다시 만듦),
@@ -102,7 +102,7 @@ def chain(t, done):
             if key in done or runs_since("report.yml", last):
                 done.add(key)
                 continue
-            print(f"[이어서] {when}: 수집 끝 {last.tz_convert('Asia/Seoul'):%H:%M} → 손기자님·홈페이지", flush=True)
+            print(f"[이어서] {when}: 수집 끝 {last.tz_convert('Asia/Seoul'):%H:%M} → 뉴스룸 확인·홈페이지", flush=True)
             if not runs_since("son.yml", a):
                 dispatch("son.yml", {})
             dispatch("report.yml", {"when": when})
