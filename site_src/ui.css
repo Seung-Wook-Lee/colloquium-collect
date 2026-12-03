@@ -6,4 +6,6 @@
   font-family:'Libre Baskerville', 'Noto Sans KR', Georgia, serif !important; }
 /* 12/3 의장 "글씨가 너무 작음": 화면 글씨 전체 한 단계(20%) 크게. 글자 크기가 rem이라 뿌리 크기만 키움 */
 html { font-size:120%; }
-.wrap, #meet .in { max-width:1800px; }   /* 보고서 그림도 더 크게 */
+/* 보고서 그림 글씨를 홈페이지 본문(19.2px)과 같게 (12/3 의장 "하나는 크고 하나는 작아"):
+   보고서 글자 9pt, A4 폭 8.27인치 → 그림 폭 = 19.2 × 8.27 × 72 ÷ 9 ≈ 1270px (사방 여백 16px 더해 1302px) */
+.sheet { max-width:1302px; margin:0 auto; }
