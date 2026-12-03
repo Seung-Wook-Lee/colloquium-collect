@@ -23,7 +23,6 @@ concurrency:
 jobs:
   report:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,6 +44,7 @@ jobs:
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          DRIVE_CACHE: ${{ runner.temp }}/drive_cache
         run: |
           python analysis/report/run.py --when "${{ inputs.when }}" --out out
           python analysis/report/save.py out/*.pdf
@@ -57,6 +57,7 @@ jobs:
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          DRIVE_CACHE: ${{ runner.temp }}/drive_cache
         run: |
           mkdir -p _site
           python analysis/site/build.py out _site/content.enc.json
