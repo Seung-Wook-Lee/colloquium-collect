@@ -44,6 +44,20 @@ def plain(o):
     return o
 
 
+def bigger(o, k=1.2, parent=""):
+    """그래프 글자 크기 20% 키움 (12/3 의장 "글씨가 너무 작음"): 이름이 font로 끝나는 칸의 size만"""
+    if isinstance(o, dict):
+        for key, v in list(o.items()):
+            if key == "size" and parent.endswith("font") and isinstance(v, (int, float)):
+                o[key] = round(v * k, 1)
+            else:
+                bigger(v, k, key if isinstance(v, dict) else parent if isinstance(v, list) else "")
+    elif isinstance(o, list):
+        for v in o:
+            bigger(v, k, parent)
+    return o
+
+
 def meeting():
     sys.modules["streamlit"] = fake_st
     sys.path.insert(0, os.path.join(ROOT, "app"))
@@ -76,6 +90,7 @@ def meeting():
     figs = [plain(json.loads(f)) for f in fake_st.FIGS]
     for f in figs:   # 그래프마다 들어 있는 모양 틀(template)은 같으니 하나만
         f.get("layout", {}).pop("template", None)
+        bigger(f.get("layout", {}))
     print(f"[회의 화면] 센터 {sorted(sections)} · 그래프 {len(figs)}개" + (f" · {err}" if err else ""))
     return {"home": home, "sections": {str(k): "".join(v) for k, v in sections.items()}, "figs": figs,
             "bong": fake_st.RADIO.get("options", ["일봉", "주봉", "월봉"]), "error": err}
