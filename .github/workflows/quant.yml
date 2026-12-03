@@ -1,0 +1,34 @@
+# 퀀트센터 22개 모델: 오늘 판정 + 2019년 이후 검증(IC·적중률) → 드라이브 '콜로키움 수집데이터/2_quant'
+# 손으로 실행(대표 12/4: DB 작업이 끝난 뒤, 05:00 홈페이지 만들기와 겹치지 않게). 매일 판정은 report.yml이 함.
+name: 퀀트 검증
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quant
+  cancel-in-progress: false
+
+jobs:
+  quant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyarrow pandas requests numpy scipy jumpmodels
+      - name: 판정과 검증
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          DRIVE_CACHE: ${{ runner.temp }}/drive_cache
+        run: python analysis/quant/run.py --validate --out out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 퀀트
+          path: out/
