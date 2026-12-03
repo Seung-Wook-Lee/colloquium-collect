@@ -76,6 +76,9 @@ def main():
         if (S["ticker"] == t).any():
             print(f"[SEC재무] {t} 이미 있음 → 그대로")
             continue
+        if t not in cm:   # ETF 등 SEC 재무 공시가 없는 종목(12/3 CIBR)
+            print(f"[SEC재무] {t} SEC 회사 번호 없음(ETF 등) → 재무 칸 없이 넘어감")
+            continue
         d = SEC.one(t, cm[t]).rename(columns={"end": "분기말", "filed": "공시일", "val": "값"})
         d["분기말"] = pd.to_datetime(d["분기말"]).dt.strftime("%Y-%m-%d")
         d["공시일"] = pd.to_datetime(d["공시일"]).dt.strftime("%Y-%m-%d")
