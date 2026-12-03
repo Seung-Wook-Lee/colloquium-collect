@@ -61,7 +61,9 @@ def load(path=DB):
         raise RuntimeError(out.get("error") or f"없음: {path}")
     df = pd.read_csv(io.BytesIO(base64.b64decode(out["data"])), compression="gzip", index_col=0)
     df.index = pd.to_datetime(df.index, errors="coerce")
-    return df[df.index.notna()].sort_index()
+    df = df[df.index.notna()].sort_index()
+    import drive as _DR   # analysis/drive.py: 10년치 고정 파일 + 연·월·하루치 파일
+    return _DR.DAILY.add(path, df, _DR.call)
 
 
 @st.cache_data(ttl=600, show_spinner=False)

@@ -30,6 +30,9 @@ import requests
 
 import valuation as V
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "analysis"))
+import daily as DAILY  # noqa: E402  (하루치 파일 쓰기·읽기, 12/3 의장: 10년치 고정 파일은 건드리지 않음)
+
 KIS = "https://openapi.koreainvestment.com:9443"
 DB_DIR = "콜로키움 수집데이터/1_data"
 FIELDS = ["시가", "고가", "저가", "종가", "거래량"]
@@ -281,9 +284,25 @@ def write_day(field, day, vals, dry):
     print(f"[{field}] 드라이브에 씀")
 
 
-def append(day, vals, dry):
-    for i, field in enumerate(FIELDS):
-        write_day(field, day, {t: v[i] for t, v in vals.items()}, dry)
+def call(action, **kw):
+    return drive(action, **kw)
+
+
+def put_daily(day, market, part, fields, vals, dry):
+    """그날 값만 하루치 새 파일로 올림(10년치 고정 파일은 내려받지도 고치지도 않음). vals{종목: [항목 순서 값]}"""
+    rows = []
+    for i, field in enumerate(fields):
+        r = DAILY.rows(day, field, {t: v[i] for t, v in vals.items()})
+        rows += r
+        print(f"[{field}] {day} {len(r)}칸")
+    if dry:
+        print(f"[하루치] 시험 실행: 올리지 않음 ({len(rows)}줄)")
+        return
+    DAILY.put_day(call, day, market, part, rows)
+
+
+def append(day, vals, dry, market):
+    put_daily(day, market, "가격", FIELDS, vals, dry)
 
 
 def values(market, kis, sub):
@@ -474,6 +493,8 @@ def foreign_hold(kis, dry, day=None):
 
 def last_day(market):
     df = pd.read_csv(io.BytesIO(drive_get(f"{DB_DIR}/가격10년_종가.csv.gz")), compression="gzip", index_col=0)
+    df.index = df.index.astype(str)
+    df = DAILY.add("가격10년_종가", df, call)
     df = df[[c for c in df.columns if not c.startswith("^") and is_kr(c) == (market == "kr")]]
     return str(df.dropna(how="all").index[-1])[:10]
 
@@ -508,7 +529,7 @@ def main():
         print(f"[값만] {day}")
     else:
         day, vals = collect(a.market, kis, sub)
-        append(day, vals, a.dry)
+        append(day, vals, a.dry, a.market)
     if a.market == "kr":
         try:
             market_funds(kis, a.dry)
@@ -520,8 +541,7 @@ def main():
         except Exception as e:
             print(f"[국내수급] 못 받음 ({e})")
     val = values(a.market, kis, sub)
-    for i, field in enumerate(VALUES):
-        write_day(field, day, {t: v[i] for t, v in val.items()}, a.dry)
+    put_daily(day, a.market, "값", VALUES, val, a.dry)
     if not a.value_only:
         try:
             etf_units(a.market, day, a.dry)

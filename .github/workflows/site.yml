@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pandas requests numpy plotly cryptography
+      - run: pip install pyarrow pandas requests numpy plotly cryptography
       - name: 회의 화면
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}

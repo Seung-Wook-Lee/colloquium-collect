@@ -60,7 +60,7 @@ jobs:
           python-version: "3.11"
       - run: |
           sudo apt-get install -y fonts-nanum > /dev/null
-          pip install pandas requests scipy arch matplotlib pypdf statsmodels pymupdf
+          pip install pyarrow pandas requests scipy arch matplotlib pypdf statsmodels pymupdf
       - name: 돌리기
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}

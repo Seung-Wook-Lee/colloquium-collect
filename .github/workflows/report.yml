@@ -40,7 +40,7 @@ jobs:
           done
           ls -la fonts
           if [ ! -s fonts/Pretendard-Regular.otf ]; then timeout 150 sudo apt-get install -y -q fonts-noto-cjk > /dev/null || true; fi
-      - run: pip install pandas requests numpy matplotlib plotly cryptography
+      - run: pip install pyarrow pandas requests numpy matplotlib plotly cryptography
       - name: 보고서
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pandas numpy requests scipy
+      - run: pip install pyarrow pandas numpy requests scipy
       - name: 채점
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}

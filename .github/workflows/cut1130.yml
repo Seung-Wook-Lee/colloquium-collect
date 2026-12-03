@@ -1,0 +1,30 @@
+# 일회용(12/3): 10년치 가격 파일을 11/30까지로 자르고 12/1부터는 하루치 파일로. 끝나면 이 파일 삭제.
+name: 10년치 자르기(일회용)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "list(표만) 또는 run(자르기)"
+        required: true
+        default: list
+
+concurrency:
+  group: stock-db
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests pyarrow
+      - env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          PYTHONUNBUFFERED: "1"
+        run: python source/cut_1130.py --${{ inputs.mode }} | tee -a "$GITHUB_STEP_SUMMARY"
