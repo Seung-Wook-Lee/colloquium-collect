@@ -1,0 +1,6 @@
+/* 잠근 묶음(content.enc.json)에 함께 실려 오는 화면 모양. 잠금 화면(site/index.html)을 다시 잠그지 않고 고칠 수 있음 */
+@import url("https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&display=swap");
+/* 영어 이름 글씨체: 4번 Libre Baskerville (12/3 의장), 한글은 그대로 */
+#home .root > h1, #home .c .head .t, #home .c .head .mini, .links button, #meet .hd2 h2, .pills button, .nav2 button, .sheet .pg, #center h3,
+.nr .dchip b, .nr .dn, .nr .sub2, .nr h4.prof {
+  font-family:'Libre Baskerville', 'Noto Sans KR', Georgia, serif !important; }
