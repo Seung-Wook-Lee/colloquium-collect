@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import os
+import time
 
 import pandas as pd
 import requests
@@ -20,7 +21,15 @@ def _secret(k):
 
 def raw(name):
     body = {"token": _secret("DRIVE_TOKEN"), "action": "get", "path": f"{DB}/{name}.csv.gz"}
-    out = requests.post(_secret("DRIVE_URL"), data=json.dumps(body), timeout=300).json()
+    for i in range(6):   # 드라이브가 느리거나 오류 화면을 주는 날(12/3) 다시 시도
+        try:
+            out = requests.post(_secret("DRIVE_URL"), data=json.dumps(body), timeout=300).json()
+            break
+        except Exception as e:  # noqa: BLE001
+            if i == 5:
+                raise
+            print(f"[드라이브] {name} 다시 시도 ({type(e).__name__})")
+            time.sleep(5 * (i + 1))
     if not out.get("ok") or not out.get("found"):
         raise RuntimeError(out.get("error") or f"없음: {name}")
     return io.BytesIO(base64.b64decode(out["data"]))
