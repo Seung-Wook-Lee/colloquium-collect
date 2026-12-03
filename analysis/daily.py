@@ -165,6 +165,7 @@ GEN = {   # 항목: (모양, 날짜 칸, 열쇠 칸). wide = 날짜 × 칸 표(�
     "공매도": ("long", "결제일", ["결제일", "ticker"]),
     "ETF좌수일별": ("long", "수집일", ["수집일", "코드"]),
     "외국인보유율": ("long", "날짜", ["날짜", "코드"]),
+    "시장수급": ("long", "날짜", ["날짜", "코드"]),   # 12/3 새로: 코스피·코스닥 투자자별(고정 파일 없음, 하루치부터)
 }
 _GEN = {}   # 한 번 실행 안에서 항목별로 한 번만 받음
 
@@ -232,7 +233,7 @@ def add_gen(name, df, call):
     return out.drop_duplicates(key, keep="last").reset_index(drop=True)
 
 
-def save_gen(call, name, before, after, dry=False):
+def save_gen(call, name, before, after, dry=False, old_ok=False):
     """수집기가 만든 전체 표(after)와 읽어 온 표(before)를 비교해, 11/30 뒤 바뀐 날만 하루치 파일로 올림(그날 줄 전부).
     고정 파일은 쓰지 않는다. 11/30까지 날짜가 바뀌었으면 알리기만 함."""
     it = gen_item(name)
@@ -247,11 +248,17 @@ def save_gen(call, name, before, after, dry=False):
         return {k: g for k, g in t.groupby(d)}
 
     b, a = by_day(before), by_day(after)
-    same = lambda x, y: x is not None and len(x) == len(y) and x.astype(str).sort_values(list(x.columns)).reset_index(drop=True).equals(
-        y.astype(str).sort_values(list(y.columns)).reset_index(drop=True))
+    def same(x, y):   # 그날 줄이 같은가(모두 빈 칸은 빼고 비교: 새 칸이 생겨도 빈 날은 바뀐 것이 아님)
+        if x is None:
+            return False
+        x, y = x.dropna(axis=1, how="all"), y.dropna(axis=1, how="all")
+        if len(x) != len(y) or set(x.columns) != set(y.columns):
+            return False
+        c = sorted(x.columns)
+        return x[c].astype(str).sort_values(c).reset_index(drop=True).equals(y[c].astype(str).sort_values(c).reset_index(drop=True))
     changed = [d for d in sorted(a) if not same(b.get(d), a[d])]
-    old = [d for d in changed if d <= CUT]
-    new = [d for d in changed if d > CUT]
+    old = [] if old_ok else [d for d in changed if d <= CUT]
+    new = changed if old_ok else [d for d in changed if d > CUT]
     if old:
         print(f"[하루치] {it}: 11/30까지 날짜 {len(old)}일이 달라졌지만 고정 파일은 쓰지 않음 ({old[:3]}…)")
     for d in new:
