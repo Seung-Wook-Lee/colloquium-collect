@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Studio Tom & Soo Daily Meeting</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.1.0/plotly.min.js"></script>
 <style>
 /* 회의 화면 모양은 app/style.py(CSS)가 묶음 안에 같이 들어옴. 여기는 홈페이지 뼈대만 */
@@ -31,6 +32,11 @@ div[class*="st-key-"] > button { width:100%; min-height:40px; border-radius:10px
 .per { margin:4px 0 4px; }
 .pl { min-height:200px; }
 .msg { color:#6b7280; }
+/* 영어 이름 글씨체: Playfair Display (12/3 의장 선택), 한글은 그대로 */
+#home .root > h1, #home .c .head .t, #home .c .head .mini, .links button, #meet .hd2 h2, .pills button, .nav2 button, .sheet .pg, #center h3 {
+  font-family:'Playfair Display', 'Noto Sans KR', serif !important; }
+#home .root > h1 { font-size:1.6rem !important; font-weight:700; letter-spacing:0; }
+.links button { font-size:1.05rem; }
 /* ---- 첫 화면: 작은 센터 칸 다섯 개 + 아래 단추 두 개 ---- */
 #home .root > h1 { font-size:1.35rem !important; margin:6px 0 2px; }
 #home .made { margin:0 0 22px; }
