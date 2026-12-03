@@ -76,6 +76,9 @@ def scores():
         out[c.id]["복기질문"] = c.get("상태") == "복기대기"
     import memory as M
     out["_기억"] = M.load()          # FinMem 층 기억 상태(감쇠·층 옮김·되먹임)는 자동화가 계산
+    fp3 = S.path("검증기준.csv")
+    if os.path.exists(fp3):
+        out["_검증기준"] = open(fp3, encoding="utf-8-sig").read()
     fp2 = S.path("그날자료.csv")
     if os.path.exists(fp2):
         out["_그날자료"] = open(fp2, encoding="utf-8-sig").read()
@@ -95,6 +98,9 @@ def apply_scores(js):
             mine["기억"][i] = r
         mine["마지막걸음"] = js["_기억"].get("마지막걸음", mine.get("마지막걸음", ""))
         M.save(mine)
+    if js.get("_검증기준"):
+        import criteria as C
+        C.merge(js["_검증기준"])
     if js.get("_그날자료"):
         open(S.path("그날자료.csv"), "w", encoding="utf-8-sig").write(js["_그날자료"])
     if "_점수판" in js:

@@ -94,13 +94,16 @@ def outcomes(px):
 
 def brier_report(px):
     rows = outcomes(px)
-    if not rows:
-        return "Brier 점수: 아직 20거래일 채점이 끝난 카드가 없습니다."
+    import criteria as C
+    if not rows and not C.scored():
+        return "Brier 점수: 아직 채점이 끝난 카드·검증 기준이 없습니다."
     ys = [y for _, _, y in rows]
     out = []
-    with_p = [(float(p), y) for _, p, y in rows if p not in (None, "")]
+    import criteria as C
+    with_p = [(float(p), y) for _, p, y in rows if p not in (None, "")] + C.scored()
+    ys = ys + [y for _, y in C.scored()]
     if with_p:
-        base = float(np.mean(ys))   # 기본 확률 = 지금까지 오름 비율
+        base = float(np.mean(ys))   # 기본 확률 = 지금까지 맞음(오름) 비율
         b = np.mean([(p - y) ** 2 for p, y in with_p])
         b0 = np.mean([(base - y) ** 2 for _, y in with_p])
         out.append(f"Brier 점수(낮을수록 좋음): 손기자님 {b:.3f} / 기본 확률만({base:.0%}) {b0:.3f} · {len(with_p)}건")
@@ -153,12 +156,13 @@ def similarity_report():
 
 # ---------------- 5. 점수판(홈페이지용, 자동화가 매일 씀) ----------------
 def scoreboard(px):
+    import criteria as C
     rows = outcomes(px)
-    with_p = [(float(p), y) for _, p, y in rows if p not in (None, "")]
+    with_p = [(float(p), y) for _, p, y in rows if p not in (None, "")] + C.scored()
     sims = [c.get("닮음") for c in S.cards("뉴스") + S.cards("사례") if c.get("닮음")]
     js = {"만든때": S.now(), "채점끝": len(rows), "확률있음": len(with_p),
           "Brier": round(float(np.mean([(p - y) ** 2 for p, y in with_p])), 3) if with_p else None,
-          "기본확률": round(float(np.mean([y for _, _, y in rows])), 3) if rows else None,
+          "기본확률": round(float(np.mean([y for _, y in with_p])), 3) if with_p else None,
           "닮음건수": len(sims), "방향같음": sum(1 for r in sims if r.startswith("방향 같음"))}
     if with_p:
         js["기본Brier"] = round(float(np.mean([(js["기본확률"] - y) ** 2 for _, y in with_p])), 3)
