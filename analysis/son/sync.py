@@ -71,9 +71,14 @@ def scores():
     for c in S.cards():
         out[c.id] = {k: c.get(k, "") for k in ("층", "상태", "결과", "되먹임")}
         out[c.id]["결과글"] = c.section("결과")
+        out[c.id]["레드브릭스"] = c.section("레드브릭스 차트")
+        out[c.id]["그날자료"] = c.section("그날 자료")
         out[c.id]["복기질문"] = c.get("상태") == "복기대기"
     import memory as M
     out["_기억"] = M.load()          # FinMem 층 기억 상태(감쇠·층 옮김·되먹임)는 자동화가 계산
+    fp2 = S.path("그날자료.csv")
+    if os.path.exists(fp2):
+        out["_그날자료"] = open(fp2, encoding="utf-8-sig").read()
     fp = S.path("점수판.json")        # Brier·닮음(forecast.scoreboard)
     if os.path.exists(fp):
         out["_점수판"] = json.load(open(fp, encoding="utf-8"))
@@ -90,6 +95,8 @@ def apply_scores(js):
             mine["기억"][i] = r
         mine["마지막걸음"] = js["_기억"].get("마지막걸음", mine.get("마지막걸음", ""))
         M.save(mine)
+    if js.get("_그날자료"):
+        open(S.path("그날자료.csv"), "w", encoding="utf-8-sig").write(js["_그날자료"])
     if "_점수판" in js:
         json.dump(js["_점수판"], open(S.path("점수판.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for cid, v in js.items():
@@ -104,6 +111,10 @@ def apply_scores(js):
                 c[k] = v[k]
         if v.get("결과글"):
             c.set_section("결과", v["결과글"])
+        if v.get("레드브릭스") and not v["레드브릭스"].lstrip().startswith("("):
+            c.set_section("레드브릭스 차트", v["레드브릭스"])
+        if v.get("그날자료"):
+            c.set_section("그날 자료", v["그날자료"])
         if v.get("층") and v["층"] != c["층"]:
             c["층"] = v["층"]
         c.save()

@@ -30,7 +30,9 @@ def _key(text):
 
 
 def _text(c):
-    return f"{c.get('제목', '')}\n{c.get('사건종류', '')}\n{c.get('관련', '')}\n{c.section('사실')}\n{c.get('대표님이유', '')}"
+    # 문장 벡터에 넣는 칸만(겹치는 칸·옛 기록은 넣지 않음). 인사이트는 본문, 근거는 요약.
+    return (f"{c.get('제목', '')}\n{c.get('사건종류', '')}\n{c.get('관련', '')}\n{c.section('사실')}\n{c.get('이유', '')}\n"
+            f"{c.section('인사이트')}{c.section('요약')}")
 
 
 def vectors(cs):
