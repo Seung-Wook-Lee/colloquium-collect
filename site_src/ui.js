@@ -84,8 +84,8 @@
         hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>" + nm + "</extra>"});
       Plotly.react(el, [L(ma1, `${a}일선`, "#f59e0b", 1.3), L(ma2, `${b}일선`, "#7c3aed", 1.3), L(y, "종가", up ? "#e0313b" : "#1f5fd6", 2)], {
         margin: {l: 10, r: 10, t: 10, b: 30}, paper_bgcolor: "#fff", plot_bgcolor: "#fff", hovermode: "x unified", dragmode: false,
-        showlegend: true, legend: {orientation: "h", y: 1.04, x: 0, font: {size: 14}},
-        font: {family: "Noto Sans KR, sans-serif", size: 14},
+        showlegend: true, legend: {orientation: "h", y: 1.04, x: 0, font: {size: 17}},
+        font: {family: "Noto Sans KR, sans-serif", size: 17},
         xaxis: {range: [from, x[x.length - 1]], showgrid: true, gridcolor: "#eef0f3", fixedrange: true, automargin: true},
         yaxis: {range: [lo - pd, hi + pd], side: "right", showgrid: true, gridcolor: "#eef0f3", fixedrange: true, automargin: true}
       }, {displayModeBar: false, responsive: true});
