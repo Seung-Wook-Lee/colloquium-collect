@@ -20,7 +20,7 @@ jobs:
           for f in Regular SemiBold; do
             curl -sSfL -o fonts/Pretendard-$f.otf "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-$f.otf" || true
           done
-      - run: pip install pandas requests numpy matplotlib alphalens-reloaded
+      - run: pip install pyarrow pandas requests numpy matplotlib alphalens-reloaded
       - name: 검증
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}

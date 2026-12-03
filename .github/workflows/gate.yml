@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pandas requests
+      - run: pip install pyarrow pandas requests
       - name: 판정
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
@@ -38,3 +38,11 @@ jobs:
           D=""; [ "${{ inputs.dry }}" = "true" ] && D="--dry"
           python source/gate.py $D | tee out.txt
           cat out.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: 월·연 합치기 (날짜 판정, 검증 맞을 때만 원본 지움)
+        if: always()
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: |
+          D=""; [ "${{ inputs.dry }}" = "true" ] && D="--dry"
+          python source/daily_roll.py $D

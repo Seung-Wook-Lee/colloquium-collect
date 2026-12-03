@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pandas requests openpyxl
+      - run: pip install pyarrow pandas requests openpyxl
       - name: 오늘 날짜(한국)
         id: d
         run: echo "day=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
