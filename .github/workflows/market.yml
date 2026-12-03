@@ -3,7 +3,7 @@
 name: 회의 자료 수집
 
 on:
-  # 깃허브 예약(cron)은 뺌(12/2): 수집 시계(source/clock, clock.yml)가 07:00·08:00·23:00에 실행.
+  # 깃허브 예약(cron)은 뺌(12/2): 수집 시계(source/clock, clock.yml)가 06:50·08:00·23:00에 실행.
   workflow_dispatch:
     inputs:
       dry:

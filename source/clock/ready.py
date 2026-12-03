@@ -14,7 +14,7 @@ import requests
 
 API = "https://api.github.com/repos/" + os.environ.get("GITHUB_REPOSITORY", "Seung-Wook-Lee/colloquium-collect")
 H = {"Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN', '')}", "Accept": "application/vnd.github+json"}
-START = {"아침": (7, 0), "저녁": (19, 0)}        # 그날 수집 시작(clock.py와 같음)
+START = {"아침": (6, 50), "저녁": (18, 50)}        # 그날 수집 시작(clock.py와 같음)
 INPUTS = {"아침": ["stock.yml", "market.yml"], "저녁": ["stock.yml"]}
 KST = "Asia/Seoul"
 
