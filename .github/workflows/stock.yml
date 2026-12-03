@@ -1,6 +1,6 @@
 # 매일 가격 수집 (source/stock/collect.py)
 # 아침 8시(한국 시각, 화~토) = 밤새 미국 / 밤 8시(한국 시각, 월~금) = 그날 한국
-# 한 번 실행 = 한투 접속 1번
+# 한 번 실행 = 한투 접속 1번. 같은 날 다시 돌면 남긴 응답을 써서 접속하지 않음
 name: 매일 가격 수집
 
 on:
@@ -43,6 +43,16 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install pandas requests openpyxl
+      - name: 오늘 날짜(한국)
+        id: d
+        run: echo "day=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
+      # 한투에서 받은 응답을 먼저 따로 남김 → 같은 날 다시 돌면(드라이브가 느려 끊긴 경우) 한투에 다시 접속하지 않음
+      - name: 오늘 받아 둔 한투 응답 불러오기
+        uses: actions/cache/restore@v4
+        with:
+          path: .kis_cache
+          key: kis-${{ inputs.market }}-${{ steps.d.outputs.day }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: kis-${{ inputs.market }}-${{ steps.d.outputs.day }}-
       - name: 수집
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
@@ -50,6 +60,7 @@ jobs:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
           PYTHONUNBUFFERED: "1"   # 멈춰도 어디까지 했는지 기록에 바로 남김
+          KIS_CACHE: .kis_cache/kis.json   # 한투 응답을 받는 즉시 남기는 파일
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             M="${{ inputs.market }}"
@@ -65,3 +76,9 @@ jobs:
             D="--once"
           fi
           python source/stock/collect.py --market "$M" $D
+      - name: 한투 응답 남기기 (중간에 끊겨도)
+        if: always() && hashFiles('.kis_cache/kis.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .kis_cache
+          key: kis-${{ inputs.market }}-${{ steps.d.outputs.day }}-${{ github.run_id }}-${{ github.run_attempt }}
