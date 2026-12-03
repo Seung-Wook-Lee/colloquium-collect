@@ -27,4 +27,5 @@ jobs:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
           PYTHONUNBUFFERED: "1"
+        shell: bash   # 실패가 tee에 가려 초록으로 끝나던 것(12/4) → pipefail
         run: python source/cut_1130.py --${{ inputs.mode }} | tee -a "$GITHUB_STEP_SUMMARY"
