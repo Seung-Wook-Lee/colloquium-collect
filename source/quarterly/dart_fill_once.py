@@ -40,10 +40,11 @@ def main():
     if not rows:
         print("[채우기] 새 칸 없음")
         return
-    A = pd.concat([D, pd.DataFrame(rows)], ignore_index=True).drop_duplicates(["ticker", "항목", "분기말"], keep="first")
-    print(f"[DART재무] {n0} → {len(A)}줄 (늘어난 줄 {len(A) - n0}, 항목별 {pd.DataFrame(rows)['항목'].value_counts().to_dict()})")
-    if len(A) < n0:
-        raise SystemExit("줄 수가 줄어 쓰지 않음")
+    N = pd.DataFrame(rows).drop_duplicates(["ticker", "항목", "분기말"], keep="first")
+    A = pd.concat([D, N], ignore_index=True)   # 이미 있는 줄은 그대로(지우지 않음), 없는 칸만 덧붙임
+    print(f"[DART재무] {n0} → {len(A)}줄 (늘어난 줄 {len(A) - n0}, 항목별 {N['항목'].value_counts().to_dict()})")
+    if len(A) != n0 + len(N):
+        raise SystemExit("줄 수가 맞지 않아 쓰지 않음")
     if not a.dry:
         db.write_long("가격10년_DART재무", A)
         print("[드라이브] 가격10년_DART재무 씀")
