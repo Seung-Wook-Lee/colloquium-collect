@@ -140,6 +140,8 @@ def show(cid):
         for i, q in enumerate(qs):
             out.append(f"{i + 1}. ({q.get('종류','')}) {q.get('글','')}")
             for fi, f in enumerate(q.get("근거", [])):
-                s = {"매체": "기사"} if f.get("자료") == "기사" else src.get(f.get("자료"), {})
-                out.append(f"   - {f.get('사실','')} [{s.get('매체','?')} {s.get('날짜','')}]" + (f" · 기준: {f['숫자 기준']}" if f.get("숫자 기준") else ""))
+                ids = [x.strip() for x in str(f.get("자료", "")).split(",") if x.strip()]
+                where = "; ".join("기사" if x == "기사" else (f"{x} {src[x].get('매체', '')} {src[x].get('날짜', '')[:16]}".strip() if x in src else f"{x}(자료에 없는 번호)")
+                                  for x in ids) or "출처 없음"
+                out.append(f"   - {f.get('사실','')} [{where}]" + (f" · 기준: {f['숫자 기준']}" if f.get("숫자 기준") else ""))
     return "\n".join(out)
