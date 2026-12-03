@@ -69,6 +69,8 @@ def add(card, layer=None):
     m = load()
     if card.id in m["기억"]:
         return m["기억"][card.id]
+    if not layer and card.get("층") == "근거":   # forecast.EVID_LAYER: 분기→중간, 연간→깊은, 배경→얕은
+        layer = {"분기": "중간", "연간": "깊은"}.get(card.get("근거종류"), "얕은")
     layer = layer or CARD_LAYER.get(card.get("층", "뉴스"), "얕은")
     scores, p = CFG[layer]["init"]
     rng = np.random.default_rng(int(hashlib.md5(card.id.encode()).hexdigest()[:8], 16))
@@ -82,9 +84,11 @@ def add(card, layer=None):
 
 def sync():
     """상자 안 카드 중 아직 기억에 없는 것을 넣음."""
-    for lay in ("뉴스", "사례", "인사이트", "교훈"):
+    for lay in ("뉴스", "사례", "근거", "인사이트", "교훈"):
         for c in S.cards(lay):
-            if lay in ("인사이트", "교훈") and c.get("상태") != "승인":
+            if lay == "인사이트" and c.get("상태") != "살아 있음":
+                continue
+            if lay == "교훈" and c.get("상태") != "승인":
                 continue
             add(c)
 

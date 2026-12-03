@@ -59,13 +59,22 @@ def intake(text, date8, parent=None):
 def recall_text(c):
     """클로드가 1차 글을 쓰기 전에 읽는 재료(코드가 꺼냄): 층 기억 + 인사이트 점수 순."""
     import insights as X
+    import charter as H
+    import forecast as F
     mems = M.query(c)
     c["회상카드"] = ", ".join(o.id for _, _, _, o in mems)
     c.save()
-    out = ["[손기자님 기억에서 떠오른 것] (FinMem 층 기억, 층마다 위 3개)"]
+    out = ["[스타일 헌장] (Constitutional AI, 대표님 승인본. 매 기사 첫머리에 먼저 읽음)", H.current() or "  (아직 승인본 없음)", ""]
+    out.append("[바깥 시각: 같은 종류 사건의 지난 결과] (Tetlock·Gardner 2015, 사건 종류는 비슷한 카드에서)")
+    kinds = {k for _, _, _, o in mems for k in S.kinds(o)}
+    out += [F.base_rate(k) for k in sorted(kinds)] or ["  (비슷한 사건 종류의 지난 사례 없음)"]
+    out.append("")
+    out.append("[손기자님 기억에서 떠오른 것] (FinMem 층 기억, 층마다 위 3개)")
     for layer, sc, sim, o in mems:
         line = f"  {layer} 층 {o.id} {o.get('날짜', '')} {o.get('제목', '')} (점수 {sc:.2f}, 유사도 {sim:.2f})"
-        if o.get("층") not in ("인사이트", "교훈"):
+        if o.get("층") == "근거":
+            line += f"\n    {o.get('출처', '')} {o.get('주소', '')}\n    {o.section('요약')[:200]}"
+        elif o.get("층") not in ("인사이트", "교훈"):
             line += f"\n    판단: {o.get('관련', '')} {o.get('방향', '')} / 이유: {o.get('이유', '')} / 결과: {o.get('결과', '검증 전')}"
             if o.section("복기"):
                 line += f"\n    복기: {o.section('복기').splitlines()[0]}"
@@ -77,7 +86,19 @@ def recall_text(c):
     out.append("")
     out.append("[손기자님 인사이트] (ExpeL 점수 높은 순)")
     out.append(X.table() or "  (아직 없음)")
+    out.append("")
+    out.append(FIRST_DRAFT)
     return "\n".join(out)
+
+
+# 클로드 1차 글 순서(연구 그대로). 숫자 계산은 쓰지 않음(레드브릭스가 함).
+FIRST_DRAFT = """[1차 글 순서]
+ 1. 헌장을 먼저 읽음(Constitutional AI).
+ 2. 바깥 시각: 같은 종류 사건의 지난 결과부터 봄(Tetlock·Gardner 2015).
+ 3. 근거 찾기(Halawi 2024): 검색어 → 기사 모으기 → 관련도 1~6 → 4 이상만 요약 → 근거.json → son.py 근거 번호 --file 근거.json.
+ 4. 반대 의견(TradingAgents 2024의 강세·약세 토론): 찬성 이유와 반대 이유를 따로 씀, 놓친 점과 되묻기.
+ 5. 확률로 말함(Good Judgment): '20거래일 안에 시장보다 오를 확률' 여러 번 추론 → 예측들(가중 절사 평균은 코드가 함).
+ 6. 1차 예상(관련 종목·방향)을 결론.json '1차 예상'에 그대로 남김 → 대표님 결론과 닮음 기록(TwinVoice)."""
 
 
 # ---------------- 2. 기록 ----------------
@@ -92,7 +113,10 @@ def conclude(cid, js, csv_path=None):
     """결론.json(클로드가 대표님 결론대로 만든 것) → 카드. 숫자 칸(채점·레드브릭스·기억)은 코드가 채움.
     js 예: {"제목": "...", "출처": "...", "분야": "Company News"(World News·Market News·Company News·Others), "사건종류": "인공지능 규제", "관련": "NVDA, SPCX", "방향": "오름", "기간": "250",
             "이유": "...", "지켜볼점": "...", "가격목표": "NVDA 250 @2027-12-03", "사실": ["..."], "논의 요약": "...",
-            "인사이트 제안": [{"연산": "ADD", "글": "..."}, {"연산": "AGREE", "번호": "인사이트-001"}]}"""
+            "인사이트 제안": [{"연산": "ADD", "글": "...", "조건": "...", "기간": "20거래일", "확률": 0.6}, {"연산": "AGREE", "번호": "인사이트-001"}],
+            "예측들": [0.6, 0.65, 0.55] 또는 "확률": 0.6 (20거래일 안에 시장보다 오를 확률), "1차 예상": {"관련": "NVDA", "방향": "오름"},
+            "쓴 인사이트": ["인사이트-001"]}"""
+    import forecast as F
     import insights as X
     c = S.get(cid)
     for k in FIELDS_IN:
@@ -102,6 +126,13 @@ def conclude(cid, js, csv_path=None):
         c["관련"] = _norm_tickers(js["관련"])
     if js.get("방향"):
         c["방향"] = _dir(js["방향"]) or "관련"
+    if js.get("쓴 인사이트"):
+        v = js["쓴 인사이트"]
+        c["쓴인사이트"] = ", ".join(v) if isinstance(v, list) else str(v)
+    F.set_probability(c, js)                         # Halawi 2024 가중 절사 평균
+    sim = F.similarity(c, js.get("1차 예상"))        # TwinVoice 의견 일관성
+    if sim:
+        c["닮음"] = sim
     if js.get("사실"):
         c.set_section("사실", "\n".join(f"- {x}" for x in js["사실"]))
     if js.get("논의 요약"):
@@ -131,6 +162,10 @@ def show(c):
            f"이유: {c.get('이유', '')}"]
     if c.get("가격목표"):
         out.append(f"가격 목표: {c['가격목표']}")
+    if c.get("확률"):
+        out.append(f"확률: {c['확률']} ({c.get('확률근거', '')})")
+    if c.get("닮음"):
+        out.append(f"닮음: {c['닮음']}")
     for sec in ("사실", "레드브릭스 차트"):
         if c.section(sec):
             out += [f"[{sec}]", c.section(sec)]

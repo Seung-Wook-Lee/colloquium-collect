@@ -40,7 +40,9 @@ def live():
 
 
 def table():
-    return "\n".join(f"  {c.id} (점수 {c.get('점수')}) {c.section('인사이트')}" for c in live())
+    return "\n".join(f"  {c.id} (점수 {c.get('점수')}) {c.section('인사이트')}"
+                     + (f" [조건 {c.get('조건', '-')} · 기간 {c.get('기간', '-')} · 확률 {c['확률']}]" if c.get("확률") else "")
+                     for c in live())
 
 
 def propose(src, ops):
@@ -52,10 +54,12 @@ def propose(src, ops):
     lines = ["[인사이트 제안] 승인하실 번호를 말씀해 주시면 반영합니다(예: '1 승인, 2 버림'). 승인 전에는 쓰지 않습니다."]
     for op in ops:
         n = str(1 + max([int(k) for k in pend] or [0]))
-        op = {"연산": op.get("연산", "ADD").upper(), "번호": op.get("번호", ""), "글": op.get("글", ""), "출처카드": src, "상태": "대기"}
+        op = {"연산": op.get("연산", "ADD").upper(), "번호": op.get("번호", ""), "글": op.get("글", ""), "출처카드": src, "상태": "대기",
+              "조건": op.get("조건", ""), "기간": op.get("기간", ""), "확률": op.get("확률", "")}   # Good Judgment: 확률 문장
         pend[n] = op
         target = f" {op['번호']}" if op["번호"] else ""
-        lines.append(f"  제안 {n}: {op['연산']}{target} {op['글']}".rstrip())
+        pr = f" (조건 {op['조건'] or '-'} · 기간 {op['기간'] or '-'} · 확률 {op['확률']})" if op["확률"] not in ("", None) else ""
+        lines.append(f"  제안 {n}: {op['연산']}{target} {op['글']}{pr}".rstrip())
     json.dump(pend, open(_fp(), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     return "\n".join(lines)
 
@@ -90,6 +94,9 @@ def approve(text):
                 iid = _new_id()
                 L = S.Card({"번호": iid, "층": "인사이트", "상태": "살아 있음", "점수": 2, "날짜": S.now()[:10],
                             "제목": op["글"][:40], "만든때": S.now()}, body=f"[인사이트]\n{op['글']}\n")
+                for k in ("조건", "기간", "확률"):
+                    if op.get(k) not in ("", None):
+                        L[k] = op[k]
                 L.set_section("점수 기록", f"{S.now()} ADD +2 (출처 {op['출처카드']})")
                 L.save()
                 S.link(iid, op["출처카드"], "근거", "대표님 승인")
@@ -104,6 +111,10 @@ def approve(text):
             d = {"REMOVE": -3 if full else -1, "AGREE": 1, "EDIT": 1}[kind]
             if kind == "EDIT" and op["글"]:
                 L.set_section("인사이트", op["글"])
+            if kind == "EDIT":
+                for k in ("조건", "기간", "확률"):
+                    if op.get(k) not in ("", None):
+                        L[k] = op[k]
             L["점수"] = int(L.get("점수", 0)) + d
             L.set_section("점수 기록", (L.section("점수 기록") + "\n" if L.section("점수 기록") else "")
                           + f"{S.now()} {kind} {d:+d} (출처 {op['출처카드']})")

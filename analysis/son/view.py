@@ -21,6 +21,13 @@ STUDY = [
     ("인사이트 점수", "ExpeL 2024 (공개 코드)", "2026-12-03", "인사이트에 더하기·고치기·찬성·빼기 점수", "insights.py", True),
     ("복기", "Reflexion 2023", "2026-12-03", "틀린 판단을 글로 반성해 다음에 씀", "reflect.py", True),
     ("기술적 분석", "레드브릭스 차트 C01~C13", "2026-12-03", "관련 종목 숫자와 강함·약함", "bricks.py", True),
+    ("근거 찾기", "Halawi 2024 (공개 코드)", "2026-12-03", "기사마다 배경 자료를 찾아 관련도 4 이상만 근거 카드로", "forecast.py", True),
+    ("확률로 말하기", "Good Judgment · Brier 1950", "2026-12-03", "오를 확률을 적고 기본 확률보다 잘 맞혔나 채점", "forecast.py", True),
+    ("바깥 시각", "Tetlock 'Superforecasting' 2015", "2026-12-03", "같은 종류 사건의 지난 결과부터 봄", "forecast.py", True),
+    ("스타일 헌장", "Constitutional AI 2022", "2026-12-03", "대표님 승인 원칙을 매 기사 첫머리에 읽음", "charter.py", True),
+    ("반대 의견", "TradingAgents 2024", "2026-12-03", "찬성 이유와 반대 이유를 따로 씀", "interview.py", True),
+    ("닮음 기록", "TwinVoice 2025", "2026-12-03", "1차 예상과 결론의 방향·종목 겹침", "forecast.py", True),
+    ("원문 기억", "Park 2024 (1,000명 시뮬레이션)", "2026-12-03", "요약 대신 기사·대화 원문을 쌓음", "interview.py", True),
     ("스스로 기사 찾기", "단계 3", "", "카드가 충분히 쌓이고 대표님이 기준을 정하시면 열림", "", False),
     ("판단 훈련", "STaR 2022", "", "맞은 판단의 이유로 모델을 훈련(단계 4)", "", False),
 ]
@@ -169,7 +176,14 @@ def _article(c):
     out = [f"<details class='quest {cls}'><summary>{_e(c.get('제목'))} <span class='meta'>· {_e(c.get('날짜'))} · {_e(st)}"
            f"{(' · ' + _e(res)) if res else ''}</span></summary>",
            f"<div class='lbl'>손기자님 판단</div><pre>관련: {_e(_names(c.get('관련')))} / 방향: {_e(c.get('방향'))}\n"
-           f"이유: {_e(c.get('이유'))}" + (f"\n가격 목표: {_e(c.get('가격목표'))}" if c.get("가격목표") else "") + "</pre>"]
+           f"이유: {_e(c.get('이유'))}" + (f"\n가격 목표: {_e(c.get('가격목표'))}" if c.get("가격목표") else "")
+           + (f"\n확률: {_e(c.get('확률'))} ({_e(c.get('확률근거'))})" if c.get("확률") else "")
+           + (f"\n닮음: {_e(c.get('닮음'))}" if c.get("닮음") else "") + "</pre>"]
+    ev = [e for e in S.cards("근거") if e.id.startswith(f"근거-{c.id}-")]
+    if ev:
+        out.append("<div class='lbl'>근거 자료 (Halawi 2024, 관련도 4 이상)</div><pre>" + _e("\n".join(
+            f"{e.get('제목')} · {e.get('출처')} {e.get('날짜')} · 관련도 {e.get('관련도')}/6 · {e.get('근거종류')}\n  {e.section('요약')[:160]}"
+            for e in ev)) + "</pre>")
     for sec in ("결과", "복기", "사실", "레드브릭스 차트"):
         if c.section(sec):
             out.append(f"<div class='lbl'>{_e(sec)}</div><pre>{_e(c.section(sec))}</pre>")
@@ -188,11 +202,19 @@ def _insight(c):
 def page():
     s = stats()
     h, t = s["hits"]
+    fp = S.path("점수판.json")
+    sb = json.load(open(fp, encoding="utf-8")) if os.path.exists(fp) else {}
+    brier = (f"<b>{sb['Brier']:.3f}</b> <span class='meta'>기본 확률만 {sb.get('기본Brier', 0):.3f} · {sb['확률있음']}건</span>"
+             if sb.get("Brier") is not None else "<b>–</b> <span class='meta'>확률 적힌 채점 카드 없음</span>")
+    sim = (f"<b>{sb['방향같음']} / {sb['닮음건수']}</b><span class='meta'> 방향 같음</span>" if sb.get("닮음건수")
+           else "<b>–</b> <span class='meta'>아직 없음</span>")
     pct = f"{h / t:.0%}" if t else "–"
     prev = LEVELS[s["lv"]][0]
     xp = 100 if s["next"] is None else int(100 * (s["graded"] - prev) / max(1, s["next"] - prev))
     mem = s["mem"]
     stage = 2 if s["insights"] else 1
+    if any(True for _ in S.cards("근거")):
+        stage = 3
     arts = sorted(S.cards("뉴스") + S.cards("사례"), key=lambda c: (c.get("날짜", ""), c.id), reverse=True)
     src = {}
     for c in s["insights"]:
@@ -234,6 +256,8 @@ def page():
             f" <span class='meta'>/ {sum(int(c.get('점수', 0)) for c in s['insights'])}점</span></div>"
             f"<div class='stat'><small>반성 (복기)</small><b>{s['reviews']}</b><span class='meta'> 번</span></div>"
             f"<div class='stat'><small>지혜 (승인된 교훈)</small><b>{len(s['lessons'])}</b><span class='meta'> 개</span></div>"
+            f"<div class='stat'><small>확률 채점 (Brier, 낮을수록 좋음)</small>{brier}</div>"
+            f"<div class='stat'><small>닮음 (1차 예상 → 결론)</small>{sim}</div>"
             "</div>",
             "<h4>진화 단계</h4><div class='stages'>"
             + "".join(f"<div class='stg{' on' if i < stage else ''}'>{_e(x)}</div>" for i, x in enumerate(STAGES)) + "</div>",
