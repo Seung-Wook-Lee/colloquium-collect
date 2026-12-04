@@ -132,8 +132,30 @@
     });
     out.innerHTML = `<div style='font-size:1.15em;margin:6px 0'><b>${esc(s.n)}</b> (${esc(t)}, ${esc(s.m)}, 기준일 ${esc(s.d)}) — `
       + `<span class='b' style='color:#d61f2c;font-weight:700'>매수 ${nb}</span> · <span style='color:#1f5fd6;font-weight:700'>매도 ${ns}</span> · 중립 ${nn}</div>`
+      + "<div id='qfind-g' style='height:min(52vh,460px);margin:6px 0 12px'></div>"
       + "<div style='overflow-x:auto'><table class='qt'><tr><th>모델</th><th>판정</th><th>근거</th><th>검증(2019년 이후)</th><th>뜻</th></tr>"
       + rows + "</table></div>";
+    qchart(t, s);
+  }
+  // 주가(왼쪽 축)와 EPS 최근 4분기 합(오른쪽 축) 5년을 겹쳐 그림 (12/4 의장: twinx)
+  function qchart(t, s) {
+    const el = document.getElementById("qfind-g"), g = (qdata().g || {})[t];
+    if (!el) return;
+    if (!g || !g.p.length || typeof Plotly === "undefined") { el.style.height = "auto"; el.innerHTML = "<p class='msg'>그래프 자료가 없습니다.</p>"; return; }
+    const tr = [{x: g.p.map(r => r[0]), y: g.p.map(r => r[1]), name: "주가(주간 종가, 왼쪽)", mode: "lines",
+                 line: {color: "#1f2937", width: 2}, hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>주가</extra>"}];
+    if (g.e.length) tr.push({x: g.e.map(r => r[0]), y: g.e.map(r => r[1]), name: "EPS 최근 4분기 합(오른쪽)", yaxis: "y2",
+                 mode: "lines+markers", line: {color: "#e0313b", width: 2.5, shape: "hv"}, marker: {size: 6},
+                 hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>EPS</extra>"});
+    Plotly.react(el, tr, {
+      title: {text: `${s.n} 주가와 EPS 5년` + (g.e.length ? "" : " (EPS 자료 없음)"), x: 0, font: {size: 18}},
+      margin: {l: 10, r: 10, t: 44, b: 30}, paper_bgcolor: "#fff", plot_bgcolor: "#fbfbfd", hovermode: "x unified", dragmode: false,
+      showlegend: true, legend: {orientation: "h", y: -0.12, x: 0, font: {size: 15}}, font: {family: "Noto Sans KR, sans-serif", size: 15},
+      xaxis: {showgrid: true, gridcolor: "#eef0f3", fixedrange: true},
+      yaxis: {title: {text: "주가"}, showgrid: true, gridcolor: "#eef0f3", fixedrange: true, automargin: true},
+      yaxis2: {title: {text: "EPS", font: {color: "#e0313b"}}, tickfont: {color: "#e0313b"}, overlaying: "y", side: "right",
+               showgrid: false, fixedrange: true, automargin: true, zeroline: true}
+    }, {displayModeBar: false, responsive: true});
   }
   document.body.addEventListener("focusin", e => {
     if (e.target.id !== "qfind") return;
