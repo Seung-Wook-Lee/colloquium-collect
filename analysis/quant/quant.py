@@ -434,7 +434,7 @@ KIND_MEAN = {"CS": "같은 시장 종목들 사이 순위: 상위 1/3 = 매수, 
              "학습": "2019년 전 자료로 학습한 모델의 예측: 같은 시장 안 예측 순위 상위 1/3 = 매수, 하위 1/3 = 매도"}
 
 
-def finder_data(T, V, U=None):
+def finder_data(T, V, U=None, G=None):
     """홈페이지 '종목 넣기' 칸 자료(대표 12/4): 유니버스 전 종목 × 22개 모델 판정·근거 + 모델 뜻. JSON 문자열."""
     import json
     names = {}
@@ -451,12 +451,61 @@ def finder_data(T, V, U=None):
     M = [[q, n, rule, _pass(V, q, "미국") or ("준비 중" if not d else "검증 전"),
           _pass(V, q, "한국") or ("준비 중" if not d else "검증 전"), KIND_MEAN.get(kind, "")]
          for q, n, rule, _src, d, kind in MODELS]
-    return json.dumps({"s": S, "q": M}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return json.dumps({"s": S, "q": M, "g": G or {}}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
-def html_finder(T, V, U=None):
+def html_finder(T, V, U=None, G=None):
     """종목 입력 칸 + 결과 자리 + 자료(JSON). 그리는 것은 site_src/ui.js(홈페이지)."""
-    return ("<div class='qf'><input id='qfind' list='qfind-l' placeholder='종목 이름 또는 미국 티커 (예: 삼성전자, NVDA)' "
-            "style='font-size:1.1em;padding:8px 12px;width:min(520px,90%);border:1px solid #9ca3af;border-radius:8px'>"
-            "<datalist id='qfind-l'></datalist><div id='qfind-out' style='margin-top:10px'></div></div>"
-            f"<script type='application/json' id='qdata'>{finder_data(T, V, U)}</script>")
+    return ("<div class='qf' style='text-align:center;padding:26px 0 10px'>"
+            "<div style='font-size:1.6em;font-weight:700;margin-bottom:14px;letter-spacing:.02em'>기업 찾기</div>"
+            "<input id='qfind' list='qfind-l' autocomplete='off' placeholder='기업 이름 또는 티커 (예: 삼성전자, NVDA)' "
+            "style='font-size:1.2em;padding:13px 22px;width:min(640px,92%);border:1px solid #d1d5db;border-radius:28px;"
+            "box-shadow:0 1px 6px rgba(32,33,36,.18);outline:none'>"
+            "<datalist id='qfind-l'></datalist></div><div id='qfind-out' style='margin-top:10px'></div>"
+            f"<script type='application/json' id='qdata'>{finder_data(T, V, U, G)}</script>")
+
+
+def ttm_eps(F, t):
+    """분기 희석EPS(드라이브 SEC재무·DART재무, 3개월치) → 최근 4분기 합(TTM). 4분기가 1년 안에 이어질 때만."""
+    if F is None or not len(F):
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    x = F[(F["ticker"] == t) & (F["항목"] == "희석EPS")].copy()
+    if x.empty:
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    x["분기말"] = pd.to_datetime(x["분기말"], errors="coerce")
+    x["값"] = pd.to_numeric(x["값"], errors="coerce")
+    x = x.dropna(subset=["분기말", "값"]).sort_values(["분기말", "공시일"]).drop_duplicates("분기말")   # 처음 공시한 값
+    q = x.set_index("분기말")["값"]
+    out = {}
+    for i in range(3, len(q)):
+        w = q.iloc[i - 3:i + 1]
+        if (w.index[-1] - w.index[0]).days <= 290:
+            out[w.index[-1]] = float(w.sum())
+    return pd.Series(out, dtype=float, index=pd.DatetimeIndex(list(out)))
+
+
+def chart_data(P, F_us, F_kr, tickers, years=5):
+    """종목 넣기 그래프 자료: 5년 주간 종가(금요일) + TTM EPS(분기말). {티커: {"p": [[날짜, 값]], "e": [[날짜, 값]]}}"""
+    out = {}
+    if P is None:
+        return out
+    P = P.copy()
+    P.index = pd.to_datetime(P.index)
+    for t in tickers:
+        if t not in P:
+            continue
+        c = pd.to_numeric(P[t], errors="coerce").dropna()
+        if c.empty:
+            continue
+        start = c.index[-1] - pd.DateOffset(years=years)
+        w = c[c.index >= start].resample("W-FRI").last().dropna()
+        if len(c) and (not len(w) or w.index[-1] != c.index[-1]):
+            w = pd.concat([w[w.index < c.index[-1]], c.iloc[-1:]])
+        F = F_kr if market(t) == "한국" else F_us
+        e = ttm_eps(F, t.replace("-", ".") if F is F_us else t)
+        if e.empty and F is F_us:
+            e = ttm_eps(F, t)
+        e = e[e.index >= start - pd.DateOffset(months=3)]
+        out[t] = {"p": [[f"{d:%Y-%m-%d}", round(float(v), 4)] for d, v in w.items()],
+                  "e": [[f"{d:%Y-%m-%d}", round(float(v), 4)] for d, v in e.items()]}
+    return out

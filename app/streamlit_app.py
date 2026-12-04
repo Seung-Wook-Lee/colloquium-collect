@@ -775,10 +775,11 @@ with box(5):   # 의장 11/30: 고른 센터만 보임
     QV = opt(lambda: QUANT.read(_DR.call, "퀀트검증.csv"))
     _qday = QT["기준일"].max() if QT is not None and len(QT) else "자료 없음"
     with st.container(border=True, key="card_5-0"):   # 대표 12/4: 종목을 넣으면 22개 판정과 뜻이 바로 나옴
-        st.markdown(f"<div class='hd'><span class='no'>5-0. 종목 넣기 — 22개 모델 판정 (기준일 {_qday})</span></div>",
+        _G = opt(lambda: QUANT.chart_data(P, opt(lambda: load_long("가격10년_SEC재무")), opt(lambda: load_long("가격10년_DART재무")),
+                                          sorted(QT["종목"].unique()) if QT is not None else []))
+        st.markdown(QUANT.html_finder(QT, QV, opt(lambda: load_long("가격10년_유니버스", dtype=str)), _G), unsafe_allow_html=True)
+        st.markdown(f"<div class='note' style='text-align:center'>유니버스 전 종목 · 주가와 EPS(최근 4분기 합) 5년 그래프 + 22개 모델 판정 (기준일 {_qday})</div>",
                     unsafe_allow_html=True)
-        st.markdown("<div class='note'>유니버스 전 종목. 한국은 이름, 미국은 티커를 넣으면 바로 나옵니다.</div>", unsafe_allow_html=True)
-        st.markdown(QUANT.html_finder(QT, QV, opt(lambda: load_long("가격10년_유니버스", dtype=str))), unsafe_allow_html=True)
     for _k, _mk, _names in (("card_5-1", "미국", US), ("card_5-2", "한국", KR)):
         with st.container(border=True, key=_k):
             st.markdown(f"<div class='hd'><span class='no'>5-{_k[-1]}. {_mk} 관심 종목 × 22개 모델 판정 (기준일 {_qday})</span></div>",
