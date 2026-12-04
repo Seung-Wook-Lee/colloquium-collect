@@ -2,7 +2,7 @@
 
 - 계산은 모두 analysis/ 코드(스트림릿과 같은 코드)로만. AI가 고르거나 해석하지 않는다.
 - 숫자는 %가 아니라 '바닥권 기준 몇 개'(의장 11/30). 종목 추천 문장 없음, 값만.
-- 센터마다 짧은 발언(값)과 의장께 드릴 질문(정해진 규칙으로만 만듦)을 함께 쓴다(의장 12/4 "짧은 발언 및 질문 준비").
+- 센터마다 짧은 발언(값)만 쓴다. 질문 줄은 없음(12/4 의장: 질문 준비 = 대표님 질문에 대한 대답 준비).
 - 회의(10시·22시) 1시간 전까지: 홈페이지를 만드는 report.yml이 이 원고도 함께 만들어 홈페이지 첫 화면 맨 위에 올린다
   (analysis/site/build.py → script()). meeting.yml은 손으로 다시 볼 때만.
 
@@ -32,8 +32,8 @@ STALE_DAYS = 4   # 마지막 값이 이 날수(달력)보다 오래되면 '자�
 
 
 def ask(q):
-    """의장께 드릴 질문 한 줄(규칙으로만 만듦, AI 판단 없음)"""
-    return f"- 질문: {q}"
+    """질문 줄은 쓰지 않음(12/4 의장: 준비는 '대표님 질문에 대한 대답 준비'를 뜻함, 내가 임의로 만든 질문은 근거 없음)"""
+    return None
 
 
 def opt(f):
@@ -78,7 +78,7 @@ def market(m, P, V, F):
     g = VOTE.values(m, P, V).get("MI12", pd.Series(dtype=float)).dropna()
     if len(g) and g.iloc[-1] >= 130:
         out.append(f"- 경고: 코스피 50일 이격도 {g.iloc[-1]:.1f}, 130 도착")
-    out.append(ask("; ".join(qs) + ". 근거 그래프를 보고드려도 되겠습니까?") if qs else "- 바뀐 기준 없음")
+    out.append("- 바뀐 기준: " + "; ".join(qs) if qs else "- 바뀐 기준 없음")
     return out
 
 
@@ -199,7 +199,7 @@ def script(when=""):
               lambda: flows(P, V), lambda: quant(P), lambda: stale(m, P, F)):
         r = opt(f)
         parts.append(r if r else ["(이 센터 계산 실패: 실행 기록 확인)"])
-    return "\n\n".join("\n".join(p) for p in parts)
+    return "\n\n".join("\n".join(x for x in p if x is not None) for p in parts)
 
 
 def main():
