@@ -22,11 +22,11 @@ BENCH = {"한국": ["102110.KS", "^KS11"], "미국": ["SPYM", "^GSPC"], "일본"
 
 # (번호, 이름, 기준·계산, 출처, 구현 여부, 방식)
 MODELS = [
-    ("Q01", "Momentum Transformer", "어텐션 신경망으로 추세 포지션 학습", "Wood·Roberts·Zohren 2022, github.com/kieranjwood/trading-momentum-transformer (MIT)", False, ""),
+    ("Q01", "Momentum Transformer", "LSTM + 시간 어텐션이 60일 자료로 포지션(−1~1)을 내고, 손실 = −샤프 비율. 2019년 전 학습", "Wood·Roberts·Zohren 2022, github.com/kieranjwood/trading-momentum-transformer (MIT)", True, "학습"),
     ("Q02", "시계열 모멘텀(TSMOM)", "지난 12개월 수익률 > 0 매수, < 0 매도. 점수 = 12개월 수익률 ÷ 연 변동성", "Moskowitz·Ooi·Pedersen 2012, JFE", True, "TS"),
     ("Q03", "동적 모멘텀", "12-1개월 모멘텀 순위 × 가중치(약세장·시장 분산으로 예측한 모멘텀 기대수익 ÷ 모멘텀 분산). 가중치가 음수면 순위를 뒤집음", "Daniel·Moskowitz 2016, JFE", True, "CS"),
-    ("Q04", "차트 그림 CNN", "20일 가격·거래량 그림을 CNN으로 읽어 오를 확률", "Jiang·Kelly·Xiu 2023, JF; github.com/lich99/Stock_CNN", False, ""),
-    ("Q05", "Kronos", "가격 봉을 토큰으로 읽는 사전학습 모델로 다음 가격 예측", "Shi 외 2025, github.com/shiyu-coder/Kronos (MIT)", False, ""),
+    ("Q04", "차트 그림 CNN", "20일 OHLC·이동평균·거래량 그림(64×60)을 CNN(논문 I20 구조)으로 읽어 21일 뒤 기준보다 오를 확률. 2019년 전 학습", "Jiang·Kelly·Xiu 2023, JF; github.com/lich99/Stock_CNN", True, "학습"),
+    ("Q05", "Kronos", "사전학습 모델(Kronos-small)이 256일 봉으로 21일 뒤 종가를 예측 → 예측 수익률. 학습 없음", "Shi 외 2025, github.com/shiyu-coder/Kronos (MIT)", True, "학습"),
     ("Q06", "통계적 점프 모델", "하방 편차·소르티노 비율(반감기 5·10·21일)로 강세·약세 국면 구분. 강세 = 매수, 약세 = 매도", "Shu·Yu·Mulvey 2024, jumpmodels 패키지(Apache-2.0)", True, "TS"),
     ("Q07", "수익률 계절성", "같은 달의 지난 10년 평균 수익률 − 다른 달 평균", "Keloharju·Linnainmaa·Nyberg 2016, JF", True, "CS"),
     ("Q08", "변동성 조절", "비중 = (1 ÷ 지난달 실현분산) ÷ 그 값의 3년 평균. 1 이상 매수, 1 미만 매도", "Moreira·Muir 2017, JF", True, "TS"),
@@ -34,20 +34,23 @@ MODELS = [
     ("Q10", "Frog-in-the-pan", "12-1개월 수익률 순위와 정보 불연속성 ID = 부호(수익률) × (하락일 비율 − 상승일 비율). ID 하위 절반에서 수익률 상위 1/3 매수, 하위 1/3 매도", "Da·Gurun·Warachka 2014, RFS", True, "CS"),
     ("Q11", "밤사이 수익률", "지난 12개월 밤사이(전일 종가→시가) 수익률 합", "Lou·Polk·Skouras 2019, JFE", True, "CS"),
     ("Q12", "이익 모멘텀(SUE)", "(EPS − 1년 전 EPS) ÷ 그 변화의 2년 표준편차", "Novy-Marx 2015, NBER w20984", True, "CS"),
-    ("Q13", "DoubleEnsemble", "LightGBM 여러 개를 표본·특성 골라 쌓은 앙상블", "Zhang 외 2020, ICDM; microsoft/qlib (MIT)", False, ""),
-    ("Q14", "MASTER", "종목 안·종목 사이 어텐션 + 시장 정보 문", "Li 외 2024, AAAI; github.com/SJTU-DMTai/MASTER", False, ""),
-    ("Q15", "StockMixer", "MLP로 지표·시간·종목을 섞음", "Fan·Shen 2024, AAAI; github.com/SJTU-DMTai/StockMixer", False, ""),
-    ("Q16", "Adv-ALSTM", "어텐션 LSTM + 적대적 학습으로 오를지 내릴지", "Feng 외 2019, IJCAI; github.com/fulifeng/Adv-ALSTM", False, ""),
-    ("Q17", "THGNN", "시간·관계 그래프 신경망", "Xiang 외 2022, CIKM; github.com/finint/THGNN", False, ""),
+    ("Q13", "DoubleEnsemble", "LightGBM 6개를 표본 무게 다시 주기·특성 고르기로 쌓음. 특성 = qlib Alpha158 일부 60개. 2019년 전 학습", "Zhang 외 2020, ICDM; microsoft/qlib (MIT)", True, "학습"),
+    ("Q14", "MASTER", "시장 정보 문 → 종목 안 시간 어텐션 → 종목 사이 어텐션. 2019년 전 학습", "Li 외 2024, AAAI; github.com/SJTU-DMTai/MASTER", True, "학습"),
+    ("Q15", "StockMixer", "MLP로 지표 섞기 → 여러 크기 시간 섞기 → 종목 섞기(숨은 시장 상태 8개). 2019년 전 학습", "Fan·Shen 2024, AAAI; github.com/SJTU-DMTai/StockMixer", True, "학습"),
+    ("Q16", "Adv-ALSTM", "어텐션 LSTM + 잠재 표현에 적대적 흔들림을 더한 학습. 2019년 전 학습", "Feng 외 2019, IJCAI; github.com/fulifeng/Adv-ALSTM", True, "학습"),
+    ("Q17", "THGNN", "GRU 시간 인코더 + 60일 상관 그래프(양·음 관계 따로) 어텐션. 2019년 전 학습", "Xiang 외 2022, CIKM; github.com/finint/THGNN", True, "학습"),
     ("Q18", "BAB(낮은 베타)", "베타 = 5년 상관(3일 수익률) × 1년 변동성 비율, 0.6×베타 + 0.4로 줄임. 낮을수록 좋음", "Frazzini·Pedersen 2014, JFE", True, "CS"),
-    ("Q19", "AlphaGen", "강화학습으로 알파 공식 묶음 생성", "Yu 외 2023, KDD; github.com/RL-MLDM/alphagen", False, ""),
-    ("Q20", "FinRL", "강화학습 매매 에이전트", "Liu 외 2020, github.com/AI4Finance-Foundation/FinRL (MIT)", False, ""),
-    ("Q21", "JPX 도쿄증권 예측 대회", "1등 코드 공개 안 됨 → 대체 필요(공개된 상위 해법 중 선택)", "Kaggle JPX Tokyo Stock Exchange Prediction 2022", False, ""),
-    ("Q22", "M6 대회 투자 1등", "AutoTS 자동 시계열 모델 묶음", "Catlin, M6 Financial Forecasting 2023; github.com/winedarksea/AutoTS (MIT)", False, ""),
+    ("Q19", "AlphaGen 방식", "공식 알파 후보 60개를 2019년 전 IC로 평가해 상위 10개를 묶고 무게를 맞춤. 원 논문의 강화학습 생성 대신 후보 전부 평가(대체)", "Yu 외 2023, KDD; github.com/RL-MLDM/alphagen", True, "학습"),
+    ("Q20", "FinRL 방식", "PPO 에이전트(stable-baselines3, FinRL이 쓰는 것)가 사기·안 사기를 고름, 보상 = 다음 날 초과수익. 점수 = 살 확률", "Liu 외 2020, github.com/AI4Finance-Foundation/FinRL (MIT)", True, "학습"),
+    ("Q21", "JPX 대회 상위 해법 방식", "1등 코드는 공개 안 됨 → 공개 상위 해법이 쓴 LightGBM 순위 학습(lambdarank)으로 날마다 종목 순위", "Kaggle JPX Tokyo Stock Exchange Prediction 2022", True, "학습"),
+    ("Q22", "M6 대회 투자 1등(AutoTS)", "AutoTS가 여러 시계열 모델 중 검증으로 고른 모델로 21일 뒤 가격 예측 → 예측 수익률 (석 달마다 + 오늘)", "Catlin, M6 Financial Forecasting 2023; github.com/winedarksea/AutoTS (MIT)", True, "학습"),
 ]
 RULES = [(n, a, b, c) for n, a, b, c, _, _ in MODELS]   # 6. 기타 기준표용
 NAME = {m[0]: m[1] for m in MODELS}
 DONE = [m[0] for m in MODELS if m[4]]
+ML = [m[0] for m in MODELS if m[5] == "학습"]   # analysis/quant/ml.py가 학습·예측해 드라이브 모델_Qxx.csv로 남김
+ML_TPL = {"Q04": "21일 뒤 기준보다 오를 확률 {:.0f}%", "Q05": "예측 21일 수익률 {:+.1f}%", "Q22": "예측 21일 수익률 {:+.1f}%",
+          "Q20": "살 확률 {:.0f}%"}
 
 
 def market(t):
@@ -239,7 +242,7 @@ def q18(C, ret, mk, B, **_):
 FUNCS = {"Q02": q02, "Q03": q03, "Q06": q06, "Q07": q07, "Q08": q08, "Q09": q09, "Q10": q10, "Q11": q11, "Q12": q12, "Q18": q18}
 
 
-def run(C, O=None, E=None, only=None):
+def run(C, O=None, E=None, only=None, ext=None):
     """모든 구현 모델 → {번호: (점수, 판정 +1/0/−1, 근거 값, 근거 틀)}. 날짜 × 종목.
     시장마다 그 시장이 열린 날만으로 따로 계산(한국·미국 휴장일이 섞여 252줄이 1년이 아니게 되는 것을 막음, 12/4)."""
     C = C.sort_index()
@@ -270,6 +273,15 @@ def run(C, O=None, E=None, only=None):
             if J is None:
                 J = terciles(cs_rank(S, mc))
             res.setdefault(q, []).append((S.reindex(columns=mc), J.reindex(columns=mc), V.reindex(columns=mc), tpl))
+        for q, L in (ext or {}).items():   # 학습 모델: 드라이브 모델_Qxx.csv (달마지막·마지막 날 점수)
+            if L is None or L.empty or (only and q not in only):
+                continue
+            Sx = L.assign(날짜=pd.to_datetime(L["날짜"])).pivot_table(index="날짜", columns="종목", values="점수", aggfunc="last")
+            S = Sx.reindex(columns=mc).reindex(X.index.union(Sx.index)).ffill(limit=25).reindex(X.index)
+            if S.notna().sum().sum() == 0:
+                continue
+            V = S * 100 if q in ML_TPL else S
+            res.setdefault(q, []).append((S, terciles(cs_rank(S, mc)), V, ML_TPL.get(q, "점수 {:+.2f}")))
     out = {}
     for q, parts in res.items():
         S, J, V = (pd.concat([p[i] for p in parts], axis=1).reindex(index=C.index, columns=cols) for i in range(3))
