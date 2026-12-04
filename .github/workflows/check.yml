@@ -46,6 +46,7 @@ on:
           - check_naver_frgn
           - check_finder
           - check_dart_eps
+          - check_sec_eps
 
 permissions:
   actions: write
