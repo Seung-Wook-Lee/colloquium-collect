@@ -142,13 +142,26 @@
     const el = document.getElementById("qfind-g"), g = (qdata().g || {})[t];
     if (!el) return;
     if (!g || !g.p.length || typeof Plotly === "undefined") { el.style.height = "auto"; el.innerHTML = "<p class='msg'>그래프 자료가 없습니다.</p>"; return; }
-    const tr = [{x: g.p.map(r => r[0]), y: g.p.map(r => r[1]), name: "주가(주간 종가, 왼쪽)", mode: "lines",
-                 line: {color: "#1f2937", width: 2}, hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>주가</extra>"}];
+    const tr = [], B = g.b;
+    if (B) {   // 주가 축 띠: 예측구간(넓음) → 신뢰구간(좁음) → 회귀선
+      const band = (lo, hi, nm, col) => [
+        {x: B.x, y: lo, mode: "lines", line: {width: 0}, showlegend: false, hoverinfo: "skip"},
+        {x: B.x, y: hi, mode: "lines", line: {width: 0}, fill: "tonexty", fillcolor: col, name: nm,
+         hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>" + nm + " 위</extra>"}];
+      tr.push(...band(B.pl, B.pu, "95% 예측구간", "rgba(245,158,11,0.16)"), ...band(B.cl, B.cu, "95% 신뢰구간", "rgba(245,158,11,0.42)"),
+        {x: B.x, y: B.fit, name: `EPS로 본 주가(회귀선, R² ${B.r2})`, mode: "lines", line: {color: "#b45309", width: 1.5, dash: "dot"},
+         hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>회귀선</extra>"});
+    }
+    tr.push({x: g.p.map(r => r[0]), y: g.p.map(r => r[1]), name: "주가(주간 종가, 왼쪽)", mode: "lines",
+                 line: {color: "#1f2937", width: 2}, hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>주가</extra>"});
     if (g.e.length) tr.push({x: g.e.map(r => r[0]), y: g.e.map(r => r[1]), name: "EPS 최근 4분기 합(오른쪽)", yaxis: "y2",
                  mode: "lines+markers", line: {color: "#e0313b", width: 2.5, shape: "hv"}, marker: {size: 6},
                  hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>EPS</extra>"});
     Plotly.react(el, tr, {
       title: {text: `${s.n} 주가와 EPS 5년` + (g.e.length ? "" : " (EPS 자료 없음)"), x: 0, font: {size: 18}},
+      annotations: g.loss ? [{text: "🔥 적자 기업 🔥<br><span style='font-size:15px'>벌어야 띠를 그려 드립니다 💸</span>", xref: "paper", yref: "paper",
+        x: 0.5, y: 0.55, showarrow: false, font: {size: 34, color: "#e0313b"}, bgcolor: "rgba(255,255,255,0.75)", bordercolor: "#e0313b",
+        borderwidth: 2, borderpad: 10, textangle: -8}] : [],
       margin: {l: 10, r: 10, t: 44, b: 30}, paper_bgcolor: "#fff", plot_bgcolor: "#fbfbfd", hovermode: "x unified", dragmode: false,
       showlegend: true, legend: {orientation: "h", y: -0.12, x: 0, font: {size: 15}}, font: {family: "Noto Sans KR, sans-serif", size: 15},
       xaxis: {showgrid: true, gridcolor: "#eef0f3", fixedrange: true},

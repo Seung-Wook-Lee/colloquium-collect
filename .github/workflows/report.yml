@@ -39,7 +39,7 @@ jobs:
           done
           ls -la fonts
           if [ ! -s fonts/Pretendard-Regular.otf ]; then timeout 150 sudo apt-get install -y -q fonts-noto-cjk > /dev/null || true; fi
-      - run: pip install pyarrow pandas requests numpy matplotlib plotly cryptography jumpmodels
+      - run: pip install pyarrow pandas requests numpy matplotlib plotly cryptography jumpmodels statsmodels
       - name: 퀀트 22개 모델 오늘 판정 (드라이브 2_quant/퀀트판정.csv, 실패해도 보고서는 만듦)
         continue-on-error: true
         timeout-minutes: 15
