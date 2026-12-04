@@ -511,7 +511,11 @@ def chart_data(P, F_us, F_kr, tickers, years=5):
         if len(e) and e.iloc[-1] <= 0:
             out[t]["loss"] = 1   # 적자 기업: 띠 없음
         else:
-            b = bands(w, e)
+            try:
+                b = bands(w, e)
+            except Exception as ex:  # noqa: BLE001 (한 종목 실패가 전체 그래프를 막지 않게)
+                print(f"[기업 찾기] {t} 띠 실패: {ex}")
+                b = None
             if b:
                 out[t]["b"] = b
     return out
@@ -532,8 +536,11 @@ def bands(w, e, alpha=0.05):
     if ok.sum() < 26:
         return None
     x, y = np.log(ew[ok].values), np.log(w[ok].values)
-    m = sm.OLS(y, sm.add_constant(x)).fit()
-    f = m.get_prediction(sm.add_constant(x)).summary_frame(alpha=alpha)
+    if np.unique(np.round(x, 9)).size < 3:   # EPS 값이 3개 미만이면 회귀가 안 됨
+        return None
+    X = sm.add_constant(x, has_constant="add")
+    m = sm.OLS(y, X).fit()
+    f = m.get_prediction(X).summary_frame(alpha=alpha)
     r = lambda a: [round(float(v), 4) for v in np.exp(a)]
     return {"x": [f"{d:%Y-%m-%d}" for d in w.index[ok]], "fit": r(f["mean"]), "cl": r(f["mean_ci_lower"]),
             "cu": r(f["mean_ci_upper"]), "pl": r(f["obs_ci_lower"]), "pu": r(f["obs_ci_upper"]),
