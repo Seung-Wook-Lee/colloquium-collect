@@ -470,12 +470,17 @@ def ttm_eps(F, t):
     if F is None or not len(F):
         return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     x = F[(F["ticker"] == t) & (F["항목"] == "희석EPS")].copy()
-    if x.empty:
-        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     x["분기말"] = pd.to_datetime(x["분기말"], errors="coerce")
     x["값"] = pd.to_numeric(x["값"], errors="coerce")
     x = x.dropna(subset=["분기말", "값"]).sort_values(["분기말", "공시일"]).drop_duplicates("분기말")   # 처음 공시한 값
     q = x.set_index("분기말")["값"]
+    if len(q) < 4:   # 분기 공시가 없는 회사(20-F 연간만, ASML): 1년 값이 곧 최근 4분기 합
+        y = F[(F["ticker"] == t) & (F["항목"] == "희석EPS연간")].copy()
+        if len(y):
+            y["분기말"] = pd.to_datetime(y["분기말"], errors="coerce")
+            y["값"] = pd.to_numeric(y["값"], errors="coerce")
+            y = y.dropna(subset=["분기말", "값"]).sort_values("분기말").drop_duplicates("분기말")
+            return pd.Series(y["값"].values, index=pd.DatetimeIndex(y["분기말"]), dtype=float)
     out = {}
     for i in range(3, len(q)):
         w = q.iloc[i - 3:i + 1]
