@@ -100,13 +100,16 @@ def q05(PS):
     sys.path.insert(0, os.environ.get("KRONOS_DIR", "Kronos"))
     from model import Kronos, KronosPredictor, KronosTokenizer
     torch.manual_seed(0)
-    tok = KronosTokenizer.from_pretrained("NeoQuasar/Kronos-Tokenizer-base")
-    mod = Kronos.from_pretrained("NeoQuasar/Kronos-small")
+    tok = KronosTokenizer.from_pretrained("NeoQuasar/Kronos-Tokenizer-2k")   # 12/4: small은 날마다 수 분 → mini(4.1M)로
+    mod = Kronos.from_pretrained("NeoQuasar/Kronos-mini")
     pr = KronosPredictor(mod, tok, device="cpu", max_context=512)
-    ctx, out = 256, []
+    torch.set_num_threads(os.cpu_count() or 2)
+    ctx, out = 128, []
     for m, P in PS.items():
         idx = P["C"].index
-        for d in dates(idx):
+        ds = dates(idx)
+        ds = [d for k, d in enumerate(ds) if k % 3 == 0 or d == ds[-1]]   # 석 달마다 + 마지막 날(계산량, 12/4)
+        for d in ds:
             i = idx.get_loc(d)
             if i < ctx:
                 continue

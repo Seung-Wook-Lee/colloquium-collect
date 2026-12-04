@@ -26,7 +26,7 @@ MODELS = [
     ("Q02", "시계열 모멘텀(TSMOM)", "지난 12개월 수익률 > 0 매수, < 0 매도. 점수 = 12개월 수익률 ÷ 연 변동성", "Moskowitz·Ooi·Pedersen 2012, JFE", True, "TS"),
     ("Q03", "동적 모멘텀", "12-1개월 모멘텀 순위 × 가중치(약세장·시장 분산으로 예측한 모멘텀 기대수익 ÷ 모멘텀 분산). 가중치가 음수면 순위를 뒤집음", "Daniel·Moskowitz 2016, JFE", True, "CS"),
     ("Q04", "차트 그림 CNN", "20일 OHLC·이동평균·거래량 그림(64×60)을 CNN(논문 I20 구조)으로 읽어 21일 뒤 기준보다 오를 확률. 2019년 전 학습", "Jiang·Kelly·Xiu 2023, JF; github.com/lich99/Stock_CNN", True, "학습"),
-    ("Q05", "Kronos", "사전학습 모델(Kronos-small)이 256일 봉으로 21일 뒤 종가를 예측 → 예측 수익률. 학습 없음", "Shi 외 2025, github.com/shiyu-coder/Kronos (MIT)", True, "학습"),
+    ("Q05", "Kronos", "사전학습 모델(Kronos-mini)이 128일 봉으로 21일 뒤 종가를 예측 → 예측 수익률. 학습 없음 (석 달마다 + 오늘)", "Shi 외 2025, github.com/shiyu-coder/Kronos (MIT)", True, "학습"),
     ("Q06", "통계적 점프 모델", "하방 편차·소르티노 비율(반감기 5·10·21일)로 강세·약세 국면 구분. 강세 = 매수, 약세 = 매도", "Shu·Yu·Mulvey 2024, jumpmodels 패키지(Apache-2.0)", True, "TS"),
     ("Q07", "수익률 계절성", "같은 달의 지난 10년 평균 수익률 − 다른 달 평균", "Keloharju·Linnainmaa·Nyberg 2016, JF", True, "CS"),
     ("Q08", "변동성 조절", "비중 = (1 ÷ 지난달 실현분산) ÷ 그 값의 3년 평균. 1 이상 매수, 1 미만 매도", "Moreira·Muir 2017, JF", True, "TS"),

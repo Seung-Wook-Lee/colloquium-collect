@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: quant-ml
+  group: quant-ml-${{ inputs.models }}   # 다른 모델 묶음은 동시에
   cancel-in-progress: false
 
 jobs:
