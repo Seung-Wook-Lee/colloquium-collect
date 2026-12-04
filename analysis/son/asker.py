@@ -44,7 +44,7 @@ def save(d):
 def _article(cid):
     c = S.get(cid)
     sec = dict(c.sections())
-    return (sec.get("기사 원문", "") or c.get("본문", ""))[:12000], sec.get("올린 이유", "")
+    return (sec.get("기사 원문", "") or c.get("본문", "")), sec.get("올린 이유", "")   # 12/4: 자르지 않고 전문
 
 
 def _numbers(t):

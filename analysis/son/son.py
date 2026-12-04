@@ -2,6 +2,7 @@
 
   흐름(대표님 12/3 10:14): 기사 올림 → 클로드 1차 글 → 대표님 의견 → 논의 → 대표님 결론 → 클로드가 결론.json → 카드 → 코드(채점·기억·인사이트)
   python analysis/son/son.py 받기 --file 기사.txt(.hwp·.hwpx) [--date 20261203] [--parent 20261203-01]
+  python analysis/son/son.py 원문기억 / 원문회상 --text "워런 의원"   (대표님 글은 요약 없이 전문 그대로, verbatim.py)
         기사 원문을 카드로(논의중) + 층 기억·인사이트를 꺼내 보여 줌(클로드가 1차 글 쓸 재료)
   python analysis/son/son.py asker검색어 번호 / asker자료 번호 --쪽 제미나이|클로드 --file 자료.json / asker질문 번호 --쪽 제미나이 (또는 --쪽 클로드 --file 질문.json) / asker보기 번호 [--text 기록]
         asker: 제미나이·클로드 각자 검색 기반 질문 3개씩, 서로 보지 않고 따로(대표님 12/3 15:53·16:04)
@@ -51,7 +52,7 @@ def _text(a):
 def main():
     ap = argparse.ArgumentParser(description="손기자님")
     ap.add_argument("일", choices=["받기", "asker검색어", "asker자료", "asker질문", "asker보기", "asker받기", "기록", "결론", "근거", "기준제안", "기준승인", "기준", "판정", "헌장", "헌장제안", "헌장승인", "점수판", "성장", "인사이트", "검토", "매일", "복기", "매주", "매월", "승인", "기억", "회상", "보기",
-                                     "묶기", "채점반영", "드라이브받기", "드라이브올리기"])
+                                     "묶기", "채점반영", "드라이브받기", "드라이브올리기", "원문기억", "원문회상"])
     ap.add_argument("번호", nargs="?")
     ap.add_argument("--file")
     ap.add_argument("--text")
@@ -68,6 +69,8 @@ def main():
     S.ensure()
 
     if a.일 == "받기":
+        import verbatim as V
+        V.remember("대표님(올린 글)", _text(a), a.file or "")   # 12/4: 올린 글 전문 그대로
         c = I.intake(_text(a), a.date, parent=a.parent, field=a.분야, why=a.이유)
         print(f"손기자님: 기사를 {c.id}번 카드로 받았습니다(논의중).\n")
         print(I.recall_text(c))
@@ -83,6 +86,12 @@ def main():
         import asker as A
         qs = A.set_claude(a.번호, json.load(open(a.file, encoding="utf-8"))) if a.쪽 == "클로드" else A.ask_gemini(a.번호)
         print(f"asker: {a.쪽} 질문 {len(qs or [])}개")
+    elif a.일 == "원문기억":     # 받는곳·대화의 대표님 글 전문을 원문 기억에 (12/4)
+        import verbatim as V
+        print(f"손기자님: 대표님 글 {V.sync()}건을 원문 그대로 기억했습니다(전체 {len(V.all_items())}건).")
+    elif a.일 == "원문회상":     # --text 질문 → 가까운 대표님 글 전문 그대로
+        import verbatim as V
+        print(V.show(V.recall(_text(a))))
     elif a.일 == "asker받기":     # 자동화가 만든 제미나이 쪽 결과(asker_제미나이.json)
         import asker as A
         A.receive(a.번호, json.load(open(a.file, encoding="utf-8")))
