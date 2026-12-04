@@ -122,6 +122,9 @@ def log(cid, who, text):
     fp = S.path("대화", f"{cid}.txt")
     with open(fp, "a", encoding="utf-8") as f:
         f.write(f"===== {S.now()} {who}\n{text.strip()}\n\n")
+    if who.startswith("대표님"):       # 대표님 글은 전문 그대로 원문 기억에도 (12/4)
+        import verbatim as V
+        V.remember(who, text, f"대화/{cid}.txt")
     try:
         c = S.get(cid)
     except KeyError:
@@ -152,7 +155,7 @@ def discussion(raw):
 def conclude(cid, js, csv_path=None):
     """결론.json(클로드가 대표님 결론대로 만든 것) → 카드. 숫자 칸(채점·레드브릭스·기억)은 코드가 채움.
     js 예: {"제목": "...", "출처": "...", "분야": "Company News"(World News·Market News·Company News·Etc), "사건종류": "인공지능 규제", "관련": "NVDA, SPCX", "방향": "오름", "기간": "250",
-            "이유": "...", "지켜볼점": "...", "가격목표": "NVDA 250 @2027-12-03", "사실": ["..."], "논의 요약": "...",
+            "이유": "...", "지켜볼점": "...", "가격목표": "NVDA 250 @2027-12-03", "사실": ["..."],
             "인사이트 제안": [{"연산": "ADD", "글": "...", "조건": "...", "기간": "20거래일", "확률": 0.6}, {"연산": "AGREE", "번호": "인사이트-001"}],
             "예측들": [0.6, 0.65, 0.55] 또는 "확률": 0.6 (20거래일 안에 시장보다 오를 확률), "1차 예상": {"관련": "NVDA", "방향": "오름"},
             "쓴 인사이트": ["인사이트-001"]}"""
@@ -177,8 +180,7 @@ def conclude(cid, js, csv_path=None):
         c["닮음"] = sim
     if js.get("사실"):
         c.set_section("사실", "\n".join(f"- {x}" for x in js["사실"]))
-    if js.get("논의 요약"):
-        c.set_section("논의 요약(클로드 정리, 원문은 대화/" + cid + ".txt)", js["논의 요약"])
+    # 12/4 대표님 "요약말고 원문그대로": AI가 쓴 '논의 요약' 칸은 만들지 않음(토의 원문 칸이 전문)
     later = "(드라이브 가격 표를 열 수 없어 자동화가 다음 실행 때 기준일 값으로 채움)"
     try:
         c.set_section("레드브릭스 차트", B.section(c, csv_path, c.get("기준일") or None))
