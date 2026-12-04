@@ -100,5 +100,48 @@
     draw2();
   }
   if (/^#g/.test(h)) bigChart(decodeURIComponent(h.slice(2)));
+  // ---- 퀀트센터 '종목 넣기': 이름·티커를 넣으면 22개 모델 판정과 뜻이 바로 (12/4 의장) ----
+  let QD = null;
+  const qdata = () => {
+    if (QD) return QD;
+    const el = document.getElementById("qdata");
+    if (el) QD = JSON.parse(el.textContent);
+    return QD;
+  };
+  const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
+  function qfind(q) {
+    const X = qdata(), out = document.getElementById("qfind-out");
+    if (!X || !out) return;
+    q = q.trim();
+    if (!q) { out.innerHTML = ""; return; }
+    const Q = q.toUpperCase(), S = X.s, keys = Object.keys(S);
+    const m = n => n.toUpperCase();
+    let t = keys.find(k => m(k) === Q || m(S[k].n) === Q || S[k].k.some(c => m(c) === Q))
+      || keys.find(k => m(k).split(".")[0] === Q)
+      || keys.find(k => S[k].n.includes(q));
+    if (!t) { out.innerHTML = "<p class='msg'>유니버스에 없는 종목입니다: " + esc(q) + "</p>"; return; }
+    const s = S[t], col = s.m === "한국" ? 4 : 3;
+    let nb = 0, ns = 0, nn = 0, rows = "";
+    X.q.forEach(([no, name, rule, pu, pk, kind]) => {
+      const p = col === 4 ? pk : pu, j = s.j[no];
+      const v = j ? j[0] : "자료 없음", cls = v === "매수" ? "b" : v === "매도" ? "s" : j ? "n" : "x";
+      if (v === "매수") nb++; if (v === "매도") ns++; if (v === "중립") nn++;
+      rows += `<tr><td class='nm l'>${esc(name)}</td><td class='${cls}'>${esc(v)}</td><td class='l'>${esc(j ? j[1] : "")}</td>`
+        + `<td><span class='${p === "통과" ? "pass" : "fail"}'>${esc(p)}</span></td>`
+        + `<td class='l'>${esc(rule)}<br><span class='n'>${esc(kind)}</span></td></tr>`;
+    });
+    out.innerHTML = `<div style='font-size:1.15em;margin:6px 0'><b>${esc(s.n)}</b> (${esc(t)}, ${esc(s.m)}, 기준일 ${esc(s.d)}) — `
+      + `<span class='b' style='color:#d61f2c;font-weight:700'>매수 ${nb}</span> · <span style='color:#1f5fd6;font-weight:700'>매도 ${ns}</span> · 중립 ${nn}</div>`
+      + "<div style='overflow-x:auto'><table class='qt'><tr><th>모델</th><th>판정</th><th>근거</th><th>검증(2019년 이후)</th><th>뜻</th></tr>"
+      + rows + "</table></div>";
+  }
+  document.body.addEventListener("focusin", e => {
+    if (e.target.id !== "qfind") return;
+    const X = qdata(), dl = document.getElementById("qfind-l");
+    if (X && dl && !dl.children.length)
+      dl.innerHTML = Object.keys(X.s).map(k => `<option value="${esc(X.s[k].m === "한국" ? X.s[k].n : k)}">${esc(X.s[k].n)} ${esc(k)}</option>`).join("");
+  });
+  document.body.addEventListener("input", e => { if (e.target.id === "qfind") qfind(e.target.value); });
+  document.body.addEventListener("keydown", e => { if (e.target.id === "qfind" && e.key === "Enter") qfind(e.target.value); });
   document.querySelectorAll("#home .c[data-open] .head .mini").forEach(m => { m.textContent = "Open ↗"; });
 })();
