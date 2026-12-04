@@ -41,7 +41,14 @@ def main():
     C, O, E = DR.wide("가격10년_종가"), opt("가격10년_시가"), opt("가격10년_EPS")
     if E is not None:
         E = E.apply(pd.to_numeric, errors="coerce")
-    out, mk, B = Q.run(C, O, E)
+    ext = {}
+    for q in Q.ML:   # 학습 모델 결과(analysis/quant/ml.py, quant_ml.yml)
+        try:
+            ext[q] = Q.read(DR.call, f"모델_{q}.csv")
+        except Exception as e:  # noqa: BLE001
+            print(f"[퀀트] 모델_{q}.csv 못 읽음: {e}")
+        print(f"[퀀트] {q} 학습 결과 " + (f"{len(ext[q])}줄" if ext.get(q) is not None else "없음"))
+    out, mk, B = Q.run(C, O, E, ext=ext)
     T = Q.today(out, C)
     os.makedirs(a.out, exist_ok=True)
     T.to_csv(os.path.join(a.out, "퀀트판정.csv"), index=False, encoding="utf-8-sig")
