@@ -106,7 +106,7 @@ UI_HOOK = ("<style id='ui-css'>{css}</style>"
 
 
 def script(when):
-    """회의 원고(센터별 짧은 발언·질문, analysis/meeting.py)를 만들어 out/회의원고.md로 남기고 홈페이지용 HTML로 돌려줌.
+    """회의 원고(센터별 짧은 발언·질문, analysis/meeting.py)를 만들어 out/회의원고.md로 남기고 센터별 HTML로 돌려줌.
     의장 12/4: 회의 1시간 전(09:00·21:00)까지 홈페이지에 전부, 발언·질문까지 준비."""
     try:
         sys.path.insert(0, os.path.join(ROOT, "analysis"))
@@ -120,6 +120,26 @@ def script(when):
         open(os.path.join(sys.argv[1], "회의원고.md"), "w", encoding="utf-8").write(md)
     except Exception:  # noqa: BLE001
         pass
+    # 12/4 의장 "이건 미팅룸에 넣으시죠": 센터별로 잘라 Meeting Room의 그 센터 보고서 위에 보여 줌
+    sec, cur = {}, None
+    for ln in md.splitlines():
+        m = re.match(r"\*\*(\d)\. ", ln)
+        if m:
+            cur = m.group(1)
+        elif ln.startswith("**") and cur is not None and not ln.startswith("**자료 점검"):
+            cur = None
+        elif ln.startswith("**자료 점검"):
+            cur = "check"
+        if cur is not None:
+            sec.setdefault(cur, []).append(ln)
+    if "check" in sec and not any("멈춘 자료:" in x for x in sec["check"]):
+        sec.pop("check")
+    if not any(k.isdigit() for k in sec):   # 새 자료 없음 등: 원고 전체를 모든 센터에
+        sec = {str(i): md.splitlines() for i in range(1, 6)}
+    return {k: _html("\n".join(v + (sec.get("check", []) if k != "check" else []))) for k, v in sec.items() if k != "check"}
+
+
+def _html(md):
     b = lambda t: re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(t))   # noqa: E731
     out, rows = [], []
     for ln in md.splitlines() + [""]:
@@ -140,12 +160,12 @@ def script(when):
             out.append(f"<div class='ms-l'>{b(ln[2:])}</div>")
         elif ln.strip():
             out.append(f"<div class='ms-h'>{b(ln)}</div>")
-    css = ("<style>.ms{border:2px solid #1f2937;border-radius:10px;padding:14px 18px;margin:10px 0 18px;"
-           "font-size:1.15em;line-height:1.8}.ms summary{font-weight:700;font-size:1.2em;cursor:pointer}"
+    css = ("<style>.ms{border:1px solid #d1d5db;border-radius:10px;padding:10px 16px;margin:12px 0;"
+           "line-height:1.6;background:#fff;font-size:0.9em}"
            ".ms-h{font-weight:700;margin-top:12px}.ms-l{margin-left:1em}.ms-l2{margin-left:2.2em}"
            ".ms-q{margin:4px 0 4px 1em;padding:4px 10px;background:#fff7e6;border-left:4px solid #f59e0b}"
            ".ms-t{border-collapse:collapse;margin:6px 0}.ms-t th,.ms-t td{border:1px solid #d1d5db;padding:4px 10px}</style>")
-    return css + "<details class='ms' open><summary>Meeting Script · 센터별 발언과 질문</summary>" + "".join(out) + "</details>"
+    return css + "<div class='ms'>" + "".join(out) + "</div>"
 
 
 def ui():
@@ -160,8 +180,8 @@ if __name__ == "__main__":
     payload = {"made": f"{kst:%Y-%m-%d %H:%M}", "meeting": meeting(), "reports": rep, "ui": ui()}
     when = (rep.get("when") or "").split(" ")[-1] if isinstance(rep, dict) else ""
     when = when if when in ("아침", "저녁") else ("아침" if kst.hour < 15 else "저녁")
-    payload["meeting"]["home"] = (UI_HOOK.replace("{css}", payload["ui"]["css"]) + script(when)
-                                  + payload["meeting"]["home"])
+    payload["meeting"]["home"] = UI_HOOK.replace("{css}", payload["ui"]["css"]) + payload["meeting"]["home"]
+    payload["meeting"]["script"] = script(when)   # 센터 번호 → 발언·질문 HTML (Meeting Room, ui.js)
     raw = gzip.compress(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())
     os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
     json.dump(site_pack.lock_bytes(raw, os.path.join(ROOT, "site", "pubkey.pem")), open(dst, "w"))

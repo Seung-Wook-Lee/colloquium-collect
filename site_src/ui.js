@@ -16,9 +16,16 @@
     if (onHome()) return win("#c" + n, "tomsoo_c" + n);
     oCenter(n); title();
   };
+  // 회의 원고(센터별 발언·질문)를 Meeting Room의 그 센터 보고서 위에 (12/4 의장 "이건 미팅룸에 넣으시죠")
+  const script = () => {
+    const S = D.meeting && D.meeting.script, c = D.reports.centers[REP];
+    const at = document.querySelector("#meet .pills");
+    if (!S || !c || !at || !S[String(c.no)]) return;
+    at.insertAdjacentHTML("afterend", S[String(c.no)]);
+  };
   openMeet = function (i) {
     if (onHome()) return win("#m" + (i || 0), "tomsoo_meet");
-    oMeet(i); title();
+    oMeet(i); script(); title();
   };
   home = function () {                     // 새 창에서 '닫기'는 창을 닫음
     if (window.opener && !window.opener.closed) { window.close(); return; }
@@ -27,8 +34,8 @@
   // 주소(#c3, #m0)로 바로 열린 창은 닫기 단추가 새 동작을 쓰도록 다시 그림
   const h = location.hash;
   if (/^#c\d$/.test(h)) oCenter(+h[2]);
-  else if (/^#m\d$/.test(h)) oMeet(+h[2]);
-  else if (h === "#meet") oMeet(0);
+  else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
+  else if (h === "#meet") { oMeet(0); script(); }
   title();
 
   // ---- 차트센터 가격 그래프: 작은 그래프를 누르면 큰 그래프 새 창(#g종목) (12/3 의장) ----
