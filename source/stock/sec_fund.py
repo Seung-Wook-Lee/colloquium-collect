@@ -70,11 +70,13 @@ def _facts(F, tag, unit_pref=('USD', 'USD/shares', 'shares')):
     node = F.get('facts', {}).get(ns, {}).get(t)
     if not node:
         return None
-    for u in unit_pref:
+    units = list(unit_pref) + [u for u in node['units'] if u.endswith('/shares') and u not in unit_pref]   # 12/4: EUR/shares(ASML 20-F)
+    for u in units:
         if u in node['units']:
             x = pd.DataFrame(node['units'][u])
             x = x[x['form'].isin(FORMS)] if 'form' in x else x
-            return x if len(x) else None
+            if len(x):
+                return x
     return None
 
 
@@ -85,14 +87,15 @@ def _quarters(x):
     x['start'] = pd.to_datetime(x['start']); x['end'] = pd.to_datetime(x['end']); x['filed'] = pd.to_datetime(x['filed'])
     x['days'] = (x['end'] - x['start']).dt.days
     x = x.sort_values('filed').drop_duplicates(['start', 'end'], keep='first')
-    q = x[x['days'].between(80, 100)][['end', 'filed', 'val']].drop_duplicates('end', keep='first')
-    lad = x[x['days'].between(80, 100) | x['days'].between(170, 200) | x['days'].between(260, 290) | x['days'].between(350, 380)]
+    # 12/4: 12·12·12·16주 회계(PEP: 4분기 112일, 3분기 누적 252일)도 받도록 창을 넓힘
+    q = x[x['days'].between(80, 115)][['end', 'filed', 'val']].drop_duplicates('end', keep='first')
+    lad = x[x['days'].between(80, 115) | x['days'].between(165, 200) | x['days'].between(245, 290) | x['days'].between(350, 380)]
     add = []
     for _, g in lad.groupby('start'):
         g = g.sort_values('end')
         for i in range(1, len(g)):
             a, b = g.iloc[i - 1], g.iloc[i]
-            if 80 <= (b['end'] - a['end']).days <= 100:
+            if 80 <= (b['end'] - a['end']).days <= 115:
                 add.append(dict(end=b['end'], filed=max(a['filed'], b['filed']), val=b['val'] - a['val']))
     if add:
         A = pd.DataFrame(add)
@@ -121,6 +124,18 @@ def one(tk, cik):
             y = fn(x)
             if len(y):
                 parts.append(y)
+        if not parts and name == '희석EPS':   # 분기 공시가 없는 회사(20-F 연간만, ASML) → 1년 값 그대로 '희석EPS연간'(= 최근 4분기 합)
+            for tag in tags:
+                x = _facts(F, tag)
+                if x is None or not {'start', 'end', 'val', 'filed'} <= set(x.columns):
+                    continue
+                x = x.copy()
+                x['start'] = pd.to_datetime(x['start']); x['end'] = pd.to_datetime(x['end']); x['filed'] = pd.to_datetime(x['filed'])
+                a = x[(x['end'] - x['start']).dt.days.between(350, 380)].sort_values('filed').drop_duplicates('end', keep='first')
+                if len(a):
+                    rows.append(a[['end', 'filed', 'val']].assign(ticker=tk, cik=cik, 항목='희석EPS연간'))
+                    break
+            continue
         if not parts:
             continue
         y = pd.concat(parts).drop_duplicates('end', keep='first').sort_values('end')
