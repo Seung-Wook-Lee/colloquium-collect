@@ -427,3 +427,36 @@ def html_models(V):
                     f"<td class='l'>{H_.escape(src)}</td><td>{'구현' + (' · ' + kind if kind else '') if done else '준비 중'}</td>"
                     + "".join(f"<td>{c}</td>" for c in cs) + "</tr>")
     return CSS + f"<table class='qt'>{head}{''.join(rows)}</table>"
+
+
+KIND_MEAN = {"CS": "같은 시장 종목들 사이 순위: 상위 1/3 = 매수, 하위 1/3 = 매도, 가운데 = 중립",
+             "TS": "그 종목 하나의 부호 규칙(논문 기준): 좋으면 매수, 나쁘면 매도",
+             "학습": "2019년 전 자료로 학습한 모델의 예측: 같은 시장 안 예측 순위 상위 1/3 = 매수, 하위 1/3 = 매도"}
+
+
+def finder_data(T, V, U=None):
+    """홈페이지 '종목 넣기' 칸 자료(대표 12/4): 유니버스 전 종목 × 22개 모델 판정·근거 + 모델 뜻. JSON 문자열."""
+    import json
+    names = {}
+    if U is not None and len(U):
+        key = U["yfinance 티커"].fillna(U["코드"])
+        for k, r in zip(key, U.to_dict("records")):
+            names[str(k)] = [str(r.get(c) or "") for c in ("정식 종목명", "코드", "원본 표기")]
+    S = {}
+    if T is not None and len(T):
+        for t, g in T.groupby("종목"):
+            nm = names.get(t, [t, "", ""])
+            S[t] = {"n": nm[0] or t, "k": [x for x in nm[1:] if x and x != "nan"], "m": g["시장"].iloc[0],
+                    "d": g["기준일"].max(), "j": {r["모델"]: [r["판정"], str(r["근거"] or "")] for r in g.to_dict("records")}}
+    M = [[q, n, rule, _pass(V, q, "미국") or ("준비 중" if not d else "검증 전"),
+          _pass(V, q, "한국") or ("준비 중" if not d else "검증 전"), KIND_MEAN.get(kind, "")]
+         for q, n, rule, _src, d, kind in MODELS]
+    return json.dumps({"s": S, "q": M}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
+def html_finder(T, V, U=None):
+    """종목 입력 칸 + 결과 자리 + 자료(JSON). 그리는 것은 site_src/ui.js(홈페이지)."""
+    return ("<div class='qf'><input id='qfind' list='qfind-l' placeholder='종목 이름 또는 미국 티커 (예: 삼성전자, NVDA)' "
+            "style='font-size:1.1em;padding:8px 12px;width:min(520px,90%);border:1px solid #9ca3af;border-radius:8px'>"
+            "<datalist id='qfind-l'></datalist><div id='qfind-out' style='margin-top:10px'></div></div>"
+            f"<script type='application/json' id='qdata'>{finder_data(T, V, U)}</script>")
