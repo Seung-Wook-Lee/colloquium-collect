@@ -1,5 +1,5 @@
-# 일회용(12/3 의장): DART 재무상태표·감가상각 10년치 빈칸 채우기. 다 채우면 이 파일과 dart_fill_once.py를 지운다.
-name: 일회용 DART 재무상태표 채우기
+# 일회용(12/3·12/4 의장): DART 재무 10년치 빈칸 채우기(모든 항목, 희석EPS 포함). 다 채우면 이 파일과 dart_fill_once.py를 지운다.
+name: 일회용 DART 재무 빈칸 채우기
 
 on:
   workflow_dispatch:
