@@ -379,30 +379,31 @@ def _pass(V, q, mk):
 
 
 def html_stocks(T, V, names, mk):
-    """한 시장 관심 종목 × 22개 모델 판정 표. 칸 머리 = 모델 번호 + 검증 통과/불통과."""
+    """한 시장 관심 종목 × 22개 모델 판정 표. 행 = 모델 이름과 검증 결과, 열 = 종목 (대표 12/4 행·열 바꿈, 번호 대신 이름)."""
     import html as H_
-    head = "<th>종목</th>" + "".join(
-        f"<th title='{H_.escape(n)}'>{q[1:]}<br><span class='{'pass' if _pass(V, q, mk) == '통과' else 'fail'}'>"
-        f"{_pass(V, q, mk) or ('준비 중' if not d else '검증 전')}</span></th>" for q, n, _a, _b, d, _m in MODELS
-    ) + "<th>매수</th><th>매도</th>"
-    rows = []
-    for t, nm in names:
-        g = T[T["종목"] == t].set_index("모델") if T is not None else pd.DataFrame()
-        cells, nb, ns = [], 0, 0
-        for q, n, _a, _b, done, _m in MODELS:
+    G = {t: (T[T["종목"] == t].set_index("모델") if T is not None else pd.DataFrame()) for t, _ in names}
+    head = "<th>모델</th><th>검증</th>" + "".join(f"<th>{H_.escape(nm)}</th>" for _, nm in names)
+    rows, nb, ns = [], {t: 0 for t, _ in names}, {t: 0 for t, _ in names}
+    for q, n, rule, _src, done, _m in MODELS:
+        p = _pass(V, q, mk) or ("준비 중" if not done else "검증 전")
+        cells = []
+        for t, _nm in names:
+            g = G[t]
             if not done:
                 cells.append("<td class='x'>—</td>")
             elif q in g.index:
                 j, why = g.at[q, "판정"], g.at[q, "근거"]
                 cls = {"매수": "b", "매도": "s"}.get(j, "n")
-                nb += j == "매수"
-                ns += j == "매도"
-                cells.append(f"<td class='{cls}' title='{H_.escape(NAME[q] + ': ' + str(why))}'>{j}</td>")
+                nb[t] += j == "매수"
+                ns[t] += j == "매도"
+                cells.append(f"<td class='{cls}' title='{H_.escape(n + ': ' + str(why))}'>{j}</td>")
             else:
                 cells.append("<td class='x'>자료 없음</td>")
-        rows.append(f"<tr><td class='nm'>{H_.escape(nm)}</td>{''.join(cells)}"
-                    f"<td class='cnt b'>{nb}</td><td class='cnt s'>{ns}</td></tr>")
-    return CSS + f"<table class='qt'><tr>{head}</tr>{''.join(rows)}</table>"
+        rows.append(f"<tr><td class='nm l' title='{H_.escape(rule)}'>{H_.escape(n)}</td>"
+                    f"<td><span class='{'pass' if p == '통과' else 'fail'}'>{p}</span></td>{''.join(cells)}</tr>")
+    rows.append("<tr><td class='nm l'>매수 수</td><td></td>" + "".join(f"<td class='cnt b'>{nb[t]}</td>" for t, _ in names) + "</tr>")
+    rows.append("<tr><td class='nm l'>매도 수</td><td></td>" + "".join(f"<td class='cnt s'>{ns[t]}</td>" for t, _ in names) + "</tr>")
+    return CSS + f"<div style='overflow-x:auto'><table class='qt'><tr>{head}</tr>{''.join(rows)}</table></div>"
 
 
 def html_models(V):

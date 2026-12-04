@@ -778,8 +778,8 @@ with box(5):   # 의장 11/30: 고른 센터만 보임
         with st.container(border=True, key=_k):
             st.markdown(f"<div class='hd'><span class='no'>5-{_k[-1]}. {_mk} 관심 종목 × 22개 모델 판정 (기준일 {_qday})</span></div>",
                         unsafe_allow_html=True)
-            st.markdown("<div class='note'>칸 머리 = 모델 번호와 2019년 이후 검증 결과(통과·불통과). 빨강 = 매수, 파랑 = 매도. "
-                        "칸에 마우스를 올리면 근거 한 줄. 횡단면 모델은 같은 시장 안 순위 상위 1/3 매수·하위 1/3 매도</div>",
+            st.markdown("<div class='note'>줄 = 모델과 2019년 이후 검증 결과(통과·불통과), 칸 = 종목. 빨강 = 매수, 파랑 = 매도. "
+                        "모델 이름에 마우스를 올리면 계산 방법, 칸에 올리면 근거 한 줄. 횡단면 모델은 같은 시장 안 순위 상위 1/3 매수·하위 1/3 매도</div>",
                         unsafe_allow_html=True)
             st.markdown(QUANT.html_stocks(QT, QV, _names, _mk), unsafe_allow_html=True)
     with st.container(border=True, key="card_5-3"):
