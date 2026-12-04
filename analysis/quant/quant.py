@@ -508,4 +508,33 @@ def chart_data(P, F_us, F_kr, tickers, years=5):
         e = e[e.index >= start - pd.DateOffset(months=3)]
         out[t] = {"p": [[f"{d:%Y-%m-%d}", round(float(v), 4)] for d, v in w.items()],
                   "e": [[f"{d:%Y-%m-%d}", round(float(v), 4)] for d, v in e.items()]}
+        if len(e) and e.iloc[-1] <= 0:
+            out[t]["loss"] = 1   # 적자 기업: 띠 없음
+        else:
+            b = bands(w, e)
+            if b:
+                out[t]["b"] = b
     return out
+
+
+def bands(w, e, alpha=0.05):
+    """주가와 EPS 회귀 띠(대표 12/4): log(주간 종가) = a + b·log(그때 EPS 최근 4분기 합), statsmodels OLS.
+    get_prediction → 95% 신뢰구간(mean_ci, 평균 주가 범위)과 95% 예측구간(obs_ci, 하루하루 주가 범위)을 주가 단위로 되돌림.
+    EPS는 분기말 값을 다음 분기말까지 그대로 씀. EPS ≤ 0인 주는 뺌. 점이 26주 미만이면 그리지 않음."""
+    try:
+        import statsmodels.api as sm
+    except ImportError:
+        return None
+    if e is None or len(e) < 2:
+        return None
+    ew = e.sort_index().reindex(w.index, method="ffill")
+    ok = ew.notna() & (ew > 0) & (w > 0)
+    if ok.sum() < 26:
+        return None
+    x, y = np.log(ew[ok].values), np.log(w[ok].values)
+    m = sm.OLS(y, sm.add_constant(x)).fit()
+    f = m.get_prediction(sm.add_constant(x)).summary_frame(alpha=alpha)
+    r = lambda a: [round(float(v), 4) for v in np.exp(a)]
+    return {"x": [f"{d:%Y-%m-%d}" for d in w.index[ok]], "fit": r(f["mean"]), "cl": r(f["mean_ci_lower"]),
+            "cu": r(f["mean_ci_upper"]), "pl": r(f["obs_ci_lower"]), "pu": r(f["obs_ci_upper"]),
+            "r2": round(float(m.rsquared), 3), "slope": round(float(m.params[1]), 3)}
