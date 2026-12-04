@@ -44,6 +44,7 @@ on:
           - check_calendar
           - check_naver_frgn
           - check_naver_frgn
+          - check_finder
 
 permissions:
   actions: write
