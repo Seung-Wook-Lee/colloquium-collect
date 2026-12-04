@@ -83,13 +83,21 @@ def market(m, P, V, F):
 
 
 def valuation(P):
-    r = VALUE.rel(P, [t for t, _ in US])["V12 3달"].dropna().drop(["QQQM", "SPYM"], errors="ignore").sort_values()
-    k = VALUE.rel_kr(P, [t for t, _ in KR])["V12 3달"].dropna().sort_values()
-    return ["**2. 밸류센터: 상대 강도 V12(3달, %포인트, 미국 = 나스닥100 지수 · 한국 = 코스피 대비)**",
-            f"- 미국 약함: {names(r.head(3))}", f"- 한국 약함: {names(k.head(3))}",
-            f"- 미국 강함: {names(r.tail(3).iloc[::-1])}", f"- 한국 강함: {names(k.tail(3).iloc[::-1])}",
-            ask(f"가장 약한 {NAME.get(r.index[0], r.index[0])}(미국)·{NAME.get(k.index[0], k.index[0])}(한국)의 "
-                "밸류 판정을 보고드려도 되겠습니까?")]
+    """3달과 1주 상대 강도를 나란히(12/4 의장 "코딩해서 2개를 비교, 석 달 전 떨어질 때 분위기만 나옴")."""
+    U = VALUE.rel(P, [t for t, _ in US]).drop(["QQQM", "SPYM"], errors="ignore")
+    K = VALUE.rel_kr(P, [t for t, _ in KR])
+    out = ["**2. 밸류센터: 상대 강도 1주 · 3달 (%포인트, 미국 = 나스닥100 · 한국 = 코스피 대비)**", ""]
+    for nm, T in (("미국", U), ("한국", K)):
+        if "V12 1주" not in T or "V12 3달" not in T:
+            continue
+        T = T[["V12 1주", "V12 3달"]].dropna()
+        out += [f"| {nm} 1주 강한 종목 | 1주 | 3달 |", "|---|---|---|"]
+        out += [f"| {nm1(t)} | {sg(r['V12 1주'])} | {sg(r['V12 3달'])} |" for t, r in T.sort_values("V12 1주").tail(3).iloc[::-1].iterrows()]
+        out += ["", f"| {nm} 1주 약한 종목 | 1주 | 3달 |", "|---|---|---|"]
+        out += [f"| {nm1(t)} | {sg(r['V12 1주'])} | {sg(r['V12 3달'])} |" for t, r in T.sort_values("V12 1주").head(3).iterrows()]
+        turn = T[(T["V12 3달"] < 0) & (T["V12 1주"] > 0)].sort_values("V12 1주", ascending=False)
+        out += ["", f"- {nm} 3달 약했다가 1주 강해진 종목: " + (names(turn["V12 1주"].head(5)) if len(turn) else "없음"), ""]
+    return out
 
 
 def charts(P, H, L, V):
