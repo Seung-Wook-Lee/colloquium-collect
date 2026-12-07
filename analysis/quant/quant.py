@@ -312,8 +312,9 @@ def today(out, C, tickers=None):
     return pd.DataFrame(rows)
 
 
-def validate(out, mk, B, C):
-    """2019~ 달마다: 점수와 다음 21거래일 초과수익의 순위 상관(IC), 적중률. 시장별."""
+def validate(out, mk, B, C, only=None):
+    """2019~ 달마다: 점수와 다음 21거래일 초과수익의 순위 상관(IC), 적중률. 시장별.
+    only = 이 종목들만 채점(판정은 유니버스 안 순위 그대로). 적중률 = 매수·매도 판정 중 다음 21거래일 기준 지수 대비 맞은 비율(중립 뺌)."""
     C = C.sort_index()
     rows = []
     for m, cols in mk.items():
@@ -325,6 +326,8 @@ def validate(out, mk, B, C):
         me = X.index.to_series().groupby(X.index.to_period("M")).max()
         me = me[(me >= OOS) & (me <= X.index[-1 - H])].values
         cols = [c for c in cols if c not in BENCH[m]]   # 기준 자신은 초과수익이 늘 0이라 뺌
+        if only is not None:
+            cols = [c for c in cols if c in set(only)]
         fwd = X[cols].shift(-H) / X[cols] - 1
         b = b.reindex(X.index)
         fb = b.shift(-H) / b - 1
@@ -342,7 +345,7 @@ def validate(out, mk, B, C):
             ics = pd.Series(ics).dropna()
             t = float(ics.mean() / ics.std() * np.sqrt(len(ics))) if len(ics) > 2 and ics.std() > 0 else np.nan
             hr = hit / n * 100 if n else np.nan
-            rows.append({"모델": q, "시장": m, "달 수": len(ics), "IC 평균": round(float(ics.mean()), 4) if len(ics) else None,
+            rows.append({"범위": "전체" if only is None else "관심", "모델": q, "시장": m, "달 수": len(ics), "IC 평균": round(float(ics.mean()), 4) if len(ics) else None,
                          "IC t값": round(t, 2) if pd.notna(t) else None, "판정 수": n,
                          "적중률%": round(hr, 1) if pd.notna(hr) else None,
                          "통과": "통과" if (pd.notna(t) and t >= 2 and pd.notna(hr) and hr > 50) else "불통과"})
@@ -371,18 +374,38 @@ CSS = ("<style>.qt{border-collapse:collapse;font-size:.78em;margin:6px 0 14px;wi
        ".qt .cnt{font-weight:600}.qt td.l{text-align:left;white-space:normal}</style>")
 
 
-def _pass(V, q, mk):
+def _vrow(V, q, mk, scope=("관심", "전체")):
     if V is None or V.empty:
+        return None
+    for sc in scope:
+        r = V[(V["모델"] == q) & (V["시장"] == mk)]
+        if "범위" in V:
+            r = r[r["범위"] == sc]
+        if len(r):
+            return r.iloc[0]
+    return None
+
+
+def _pass(V, q, mk):
+    """칸에 적을 적중률(관심 종목 채점이 있으면 그것, 없으면 전체)."""
+    r = _vrow(V, q, mk)
+    if r is None or pd.isna(r.get("적중률%")):
         return ""
-    r = V[(V["모델"] == q) & (V["시장"] == mk)]
-    return r["통과"].iloc[0] if len(r) else ""
+    return f"{r['적중률%']:.1f}%"
+
+
+def _cls(p):
+    try:
+        return "pass" if float(p.rstrip("%")) > 50 else "fail"
+    except ValueError:
+        return "fail"
 
 
 def html_stocks(T, V, names, mk):
     """한 시장 관심 종목 × 22개 모델 판정 표. 행 = 모델 이름과 검증 결과, 열 = 종목 (대표 12/4 행·열 바꿈, 번호 대신 이름)."""
     import html as H_
     G = {t: (T[T["종목"] == t].set_index("모델") if T is not None else pd.DataFrame()) for t, _ in names}
-    head = "<th>모델</th><th>검증</th>" + "".join(f"<th>{H_.escape(nm)}</th>" for _, nm in names)
+    head = "<th>모델</th><th>적중률<br><span class='fail'>2019~, 관심 종목</span></th>" + "".join(f"<th>{H_.escape(nm)}</th>" for _, nm in names)
     rows, nb, ns = [], {t: 0 for t, _ in names}, {t: 0 for t, _ in names}
     for q, n, rule, _src, done, _m in MODELS:
         p = _pass(V, q, mk) or ("준비 중" if not done else "검증 전")
@@ -400,7 +423,7 @@ def html_stocks(T, V, names, mk):
             else:
                 cells.append("<td class='x'>자료 없음</td>")
         rows.append(f"<tr><td class='nm l' title='{H_.escape(rule)}'>{H_.escape(n)}</td>"
-                    f"<td><span class='{'pass' if p == '통과' else 'fail'}'>{p}</span></td>{''.join(cells)}</tr>")
+                    f"<td><span class='{_cls(p)}'>{p}</span></td>{''.join(cells)}</tr>")
     rows.append("<tr><td class='nm l'>매수 수</td><td></td>" + "".join(f"<td class='cnt b'>{nb[t]}</td>" for t, _ in names) + "</tr>")
     rows.append("<tr><td class='nm l'>매도 수</td><td></td>" + "".join(f"<td class='cnt s'>{ns[t]}</td>" for t, _ in names) + "</tr>")
     return CSS + f"<div style='overflow-x:auto'><table class='qt'><tr>{head}</tr>{''.join(rows)}</table></div>"
@@ -410,19 +433,14 @@ def html_models(V):
     """22개 모델 목록과 2019년 이후 검증 결과(시장별 IC t값·적중률·통과)."""
     import html as H_
     head = ("<tr><th>번호</th><th>모델</th><th>기준·계산</th><th>출처</th><th>구현</th>"
-            "<th>미국 IC t값</th><th>미국 적중률</th><th>미국</th><th>한국 IC t값</th><th>한국 적중률</th><th>한국</th></tr>")
+            "<th>미국 IC t값</th><th>미국 적중률(전체)</th><th>미국 적중률(관심)</th><th>한국 IC t값</th><th>한국 적중률(전체)</th><th>한국 적중률(관심)</th></tr>")
     rows = []
     for q, n, rule, src, done, kind in MODELS:
         cs = []
         for mk in ("미국", "한국"):
-            r = V[(V["모델"] == q) & (V["시장"] == mk)] if V is not None and not V.empty else pd.DataFrame()
-            if len(r):
-                r = r.iloc[0]
-                cs += [f"{r['IC t값']:.2f}" if pd.notna(r["IC t값"]) else "",
-                       f"{r['적중률%']:.1f}%" if pd.notna(r["적중률%"]) else "",
-                       f"<span class='{'pass' if r['통과'] == '통과' else 'fail'}'>{r['통과']}</span>"]
-            else:
-                cs += ["", "", ""]
+            r, w = _vrow(V, q, mk, ("전체",)), _vrow(V, q, mk, ("관심",))
+            hr = lambda x: f"{x['적중률%']:.1f}%" if x is not None and pd.notna(x["적중률%"]) else ""
+            cs += [f"{r['IC t값']:.2f}" if r is not None and pd.notna(r["IC t값"]) else "", hr(r), hr(w)]
         rows.append(f"<tr><td>{q}</td><td class='nm'>{H_.escape(n)}</td><td class='l'>{H_.escape(rule)}</td>"
                     f"<td class='l'>{H_.escape(src)}</td><td>{'구현' + (' · ' + kind if kind else '') if done else '준비 중'}</td>"
                     + "".join(f"<td>{c}</td>" for c in cs) + "</tr>")

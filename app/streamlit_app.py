@@ -784,15 +784,15 @@ with box(5):   # 의장 11/30: 고른 센터만 보임
         with st.container(border=True, key=_k):
             st.markdown(f"<div class='hd'><span class='no'>5-{_k[-1]}. {_mk} 관심 종목 × 22개 모델 판정 (기준일 {_qday})</span></div>",
                         unsafe_allow_html=True)
-            st.markdown("<div class='note'>줄 = 모델과 2019년 이후 검증 결과(통과·불통과), 칸 = 종목. 빨강 = 매수, 파랑 = 매도. "
+            st.markdown("<div class='note'>줄 = 모델과 적중률(2019년 이후, 관심 종목만 채점: 매수·매도 판정 중 다음 21거래일 기준 지수 대비 맞은 비율), 칸 = 종목. 빨강 = 매수, 파랑 = 매도. "
                         "모델 이름에 마우스를 올리면 계산 방법, 칸에 올리면 근거 한 줄. 횡단면 모델은 같은 시장 안 순위 상위 1/3 매수·하위 1/3 매도</div>",
                         unsafe_allow_html=True)
             st.markdown(QUANT.html_stocks(QT, QV, _names, _mk), unsafe_allow_html=True)
     with st.container(border=True, key="card_5-3"):
         st.markdown("<div class='hd'><span class='no'>5-3. 22개 모델과 검증 (2019년 이후, 달마다 다음 21거래일 기준 대비 초과수익)</span></div>",
                     unsafe_allow_html=True)
-        st.markdown("<div class='note'>통과 = IC(순위 상관) 평균의 t값 2 이상 그리고 적중률 50% 초과, 시장별로 따로. "
-                    "불통과 모델도 지우지 않고 판정은 그대로 보임. 기준 지수: 미국 SPYM, 한국 TIGER 200</div>", unsafe_allow_html=True)
+        st.markdown("<div class='note'>적중률 = 매수·매도 판정 중 다음 21거래일 동안 기준 지수보다 더 오르면(매수)·덜 오르면(매도) 맞은 것으로 센 비율, 중립은 뺌. "
+                    "전체 = 유니버스 전 종목, 관심 = 회의 관심 종목만. 기준 지수: 미국 SPYM, 한국 TIGER 200</div>", unsafe_allow_html=True)
         st.markdown(QUANT.html_models(QV), unsafe_allow_html=True)
 
 with box(6):   # 의장 11/30: 고른 센터만 보임
@@ -938,7 +938,7 @@ def _map():
     try:
         _w = QT[QT["종목"].isin([t for t, _ in US + KR])]
         _c = _w.groupby("종목")["판정"].agg(lambda x: (x == "매수").sum() - (x == "매도").sum()).sort_values(ascending=False)
-        _np = int((QV["통과"] == "통과").sum()) if QV is not None and len(QV) else 0
+        _np = int(((QV["통과"] == "통과") & (QV.get("범위", "전체") == "전체")).sum()) if QV is not None and len(QV) else 0
         card(5, "퀀트센터", "투자전략 · 22개 모델 따로 판정", f"{len(QUANT.DONE)}<small>/22</small>",
              f"구현된 모델 수 (기준일 {QT['기준일'].max()})",
              [("매수 판정이 가장 많은 종목", "<br>".join(f"<b>{nm.get(t, t)}</b> 매수−매도 {v:+d}" for t, v in _c.head(3).items())),
