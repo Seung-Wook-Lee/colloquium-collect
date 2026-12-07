@@ -363,12 +363,12 @@ def read(call, name):
     return pd.read_csv(io.BytesIO(base64.b64decode(out["data"])), encoding="utf-8-sig", dtype={"종목": str})
 
 
-CSS = ("<style>.qt{border-collapse:collapse;font-size:.9em;margin:6px 0 14px;width:100%}"
-       ".qt th,.qt td{border:1px solid #e5e7eb;padding:4px 3px;text-align:center;white-space:nowrap}"
-       ".qt th{background:#f9fafb;font-weight:700}.qt td.nm{text-align:left;font-weight:700;padding-left:8px}"
-       ".qt .b{background:#fee2e2;color:#b91c1c;font-weight:700}.qt .s{background:#dbeafe;color:#1d4ed8;font-weight:700}"
-       ".qt .n{color:#6b7280}.qt .x{color:#d1d5db}.qt .pass{color:#047857;font-size:.8em}.qt .fail{color:#9ca3af;font-size:.8em}"
-       ".qt .cnt{font-weight:700}.qt td.l{text-align:left;white-space:normal}</style>")
+CSS = ("<style>.qt{border-collapse:collapse;font-size:.78em;margin:6px 0 14px;width:100%;font-weight:400;color:#374151}"
+       ".qt th,.qt td{border:1px solid #eef0f3;padding:3px 6px;text-align:center;white-space:nowrap}"
+       ".qt th{background:#f8fafc;font-weight:600;color:#4b5563}.qt td.nm{text-align:left;font-weight:500;color:#111827;padding-left:8px}"
+       ".qt .b{background:#fdf0f0;color:#c0262d;font-weight:500}.qt .s{background:#eef4fd;color:#1f5fd6;font-weight:500}"
+       ".qt .n{color:#9ca3af}.qt .x{color:#e5e7eb}.qt .pass{color:#047857;font-size:.85em}.qt .fail{color:#b0b6bf;font-size:.85em}"
+       ".qt .cnt{font-weight:600}.qt td.l{text-align:left;white-space:normal}</style>")
 
 
 def _pass(V, q, mk):
@@ -429,6 +429,8 @@ def html_models(V):
     return CSS + f"<table class='qt'>{head}{''.join(rows)}</table>"
 
 
+DROP = {"BRK-B"}   # 기업 찾기에서 뺌
+
 KIND_MEAN = {"CS": "같은 시장 종목들 사이 순위: 상위 1/3 = 매수, 하위 1/3 = 매도, 가운데 = 중립",
              "TS": "그 종목 하나의 부호 규칙(논문 기준): 좋으면 매수, 나쁘면 매도",
              "학습": "2019년 전 자료로 학습한 모델의 예측: 같은 시장 안 예측 순위 상위 1/3 = 매수, 하위 1/3 = 매도"}
@@ -445,6 +447,8 @@ def finder_data(T, V, U=None, G=None):
     S = {}
     if T is not None and len(T):
         for t, g in T.groupby("종목"):
+            if t in DROP:
+                continue
             nm = names.get(t, [t, "", ""])
             S[t] = {"n": nm[0] or t, "k": [x for x in nm[1:] if x and x != "nan"], "m": g["시장"].iloc[0],
                     "d": g["기준일"].max(), "j": {r["모델"]: [r["판정"], str(r["근거"] or "")] for r in g.to_dict("records")}}
