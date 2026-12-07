@@ -56,7 +56,8 @@ def main():
     for t in ("009150.KS", "CIBR"):
         print(f"===== {t} =====\n" + T[T["종목"] == t].to_string(index=False))
     if a.validate:
-        V = Q.validate(out, mk, B, C)
+        from watchlist import KR, US   # 관심 종목만 따로 채점(대표 12/7)
+        V = pd.concat([Q.validate(out, mk, B, C), Q.validate(out, mk, B, C, only=[t for t, _ in US + KR])], ignore_index=True)
         V.to_csv(os.path.join(a.out, "퀀트검증.csv"), index=False, encoding="utf-8-sig")
         put("퀀트검증.csv", V)
         pd.set_option("display.width", 200)

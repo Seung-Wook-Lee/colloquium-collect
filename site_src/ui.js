@@ -127,13 +127,13 @@
       const v = j ? j[0] : "자료 없음", cls = v === "매수" ? "b" : v === "매도" ? "s" : j ? "n" : "x";
       if (v === "매수") nb++; if (v === "매도") ns++; if (v === "중립") nn++;
       rows += `<tr><td class='nm l'>${esc(name)}</td><td class='${cls}'>${esc(v)}</td><td class='l'>${esc(j ? j[1] : "")}</td>`
-        + `<td><span class='${p === "통과" ? "pass" : "fail"}'>${esc(p)}</span></td>`
+        + `<td><span class='${parseFloat(p) > 50 ? "pass" : "fail"}'>${esc(p)}</span></td>`
         + `<td class='l'>${esc(rule)}<br><span class='n'>${esc(kind)}</span></td></tr>`;
     });
     out.innerHTML = `<div style='font-size:1.15em;margin:6px 0'><b>${esc(s.n)}</b> (${esc(t)}, ${esc(s.m)}, 기준일 ${esc(s.d)}) — `
       + `<span class='b' style='color:#d61f2c;font-weight:700'>매수 ${nb}</span> · <span style='color:#1f5fd6;font-weight:700'>매도 ${ns}</span> · 중립 ${nn}</div>`
       + "<div id='qfind-g' style='height:min(52vh,460px);margin:6px 0 12px'></div>"
-      + "<div style='overflow-x:auto'><table class='qt'><tr><th>모델</th><th>판정</th><th>근거</th><th>검증(2019년 이후)</th><th>뜻</th></tr>"
+      + "<div style='overflow-x:auto'><table class='qt'><tr><th>모델</th><th>판정</th><th>근거</th><th>적중률(2019년 이후)</th><th>뜻</th></tr>"
       + rows + "</table></div>";
     qchart(t, s);
   }

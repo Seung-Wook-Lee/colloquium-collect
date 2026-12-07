@@ -140,7 +140,7 @@ def quant(P):
     w = T[T["종목"].isin(list(NAME))]
     c = w.groupby("종목")["판정"].agg(lambda x: f"매수 {(x == '매수').sum()} · 매도 {(x == '매도').sum()}")
     k = w.groupby("종목")["판정"].agg(lambda x: (x == "매수").sum() - (x == "매도").sum()).sort_values(ascending=False)
-    ok = V[V["통과"] == "통과"] if V is not None and len(V) else None
+    ok = V[(V["통과"] == "통과") & (V.get("범위", "전체") == "전체")] if V is not None and len(V) else None
     out = [f"**5. 퀀트센터: 22개 모델 (구현 {len(QUANT.DONE)}개, 기준일 {T['기준일'].max()})**",
            "- 매수 판정이 많은 종목: " + " · ".join(f"{NAME.get(t, t)}({c[t]})" for t in k.index[:3]),
            "- 매도 판정이 많은 종목: " + " · ".join(f"{NAME.get(t, t)}({c[t]})" for t in k.index[::-1][:3]),
