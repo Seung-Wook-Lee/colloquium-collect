@@ -1,0 +1,35 @@
+# 유니버스 편출 (source/stock/remove_tickers.py) — 지시가 있을 때만 손으로 실행
+name: 유니버스 편출
+
+on:
+  workflow_dispatch:
+    inputs:
+      tickers:
+        description: "쉼표로 구분한 티커 (예: BRK-B)"
+        required: true
+      dry:
+        description: "true면 살피기만 하고 드라이브에 쓰지 않음"
+        required: true
+        default: "true"
+
+concurrency:
+  group: stock-db
+  cancel-in-progress: false
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas requests pyarrow
+      - name: 편출
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: |
+          [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
+          python source/stock/remove_tickers.py --tickers "${{ inputs.tickers }}" $D
