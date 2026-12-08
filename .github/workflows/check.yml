@@ -11,6 +11,7 @@ on:
         required: true
         default: check_mi_today
         options:
+          - check_quant_data
           - check_vix
           - check_vix_level
           - check_vix_speed
