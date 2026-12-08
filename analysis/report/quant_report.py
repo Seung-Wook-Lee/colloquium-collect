@@ -40,15 +40,15 @@ def make(D, when, path):
             if len(r):
                 r = r.iloc[0]
                 line.append((f"t {r['IC t값']:.2f} · " if r["IC t값"] == r["IC t값"] else "")
-                            + (f"{r['적중률%']:.1f}% · " if r["적중률%"] == r["적중률%"] else "") + r["통과"])
+                            + (f"{r['승률%']:.1f}% · " if r["승률%"] == r["승률%"] else "") + r["통과"])
             else:
                 line.append("검증 전")
         vr.append(line)
-    pg.table(["번호", "모델", "미국 (IC t값 · 적중률 · 결과)", "한국"], vr, [0.6, 2.3, 2.4, 2.4], gap=0.17)
+    pg.table(["번호", "모델", "미국 (IC t값 · 승률 · 결과)", "한국"], vr, [0.6, 2.3, 2.4, 2.4], gap=0.17)
 
     pg.section("③ 기준과 출처")
     pg.para("횡단면 모델은 같은 시장 안 순위 상위 1/3 매수·하위 1/3 매도, 시계열 모델(Q02·Q06·Q08)은 논문의 부호 규칙. "
-            "통과 = IC 평균 t값 2 이상 그리고 적중률 50% 초과. 준비 중: " + " ".join(q[1:] for q, *_ in QUANT.MODELS if q not in done)
+            "통과 = IC 평균 t값 2 이상 그리고 승률 50% 초과. 준비 중: " + " ".join(q[1:] for q, *_ in QUANT.MODELS if q not in done)
             + " (딥러닝·강화학습, 공개 코드로 학습 예정).", gap=0.24)
     pg.foot("계산: analysis/quant/quant.py·run.py (깃허브). 모델 정의는 각 논문 그대로, AI 해석 없음.")
     return pg.save(path)

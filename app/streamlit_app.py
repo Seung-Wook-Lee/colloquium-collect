@@ -784,14 +784,14 @@ with box(5):   # 의장 11/30: 고른 센터만 보임
         with st.container(border=True, key=_k):
             st.markdown(f"<div class='hd'><span class='no'>5-{_k[-1]}. {_mk} 관심 종목 × 22개 모델 판정 (기준일 {_qday})</span></div>",
                         unsafe_allow_html=True)
-            st.markdown("<div class='note'>줄 = 모델과 적중률(2019년 이후, 관심 종목만 채점: 매수·매도 판정 중 다음 21거래일 기준 지수 대비 맞은 비율), 칸 = 종목. 빨강 = 매수, 파랑 = 매도. "
+            st.markdown("<div class='note'>줄 = 모델과 승률(2019년 이후, 관심 종목만 채점: 매수·매도 판정 중 한 달(21거래일) 뒤 매수는 오른, 매도는 내린 비율), 칸 = 종목. 빨강 = 매수, 파랑 = 매도. "
                         "모델 이름에 마우스를 올리면 계산 방법, 칸에 올리면 근거 한 줄. 횡단면 모델은 같은 시장 안 순위 상위 1/3 매수·하위 1/3 매도</div>",
                         unsafe_allow_html=True)
             st.markdown(QUANT.html_stocks(QT, QV, _names, _mk), unsafe_allow_html=True)
     with st.container(border=True, key="card_5-3"):
         st.markdown("<div class='hd'><span class='no'>5-3. 22개 모델과 검증 (2019년 이후, 달마다 다음 21거래일 기준 대비 초과수익)</span></div>",
                     unsafe_allow_html=True)
-        st.markdown("<div class='note'>적중률 = 매수·매도 판정 중 다음 21거래일 동안 기준 지수보다 더 오르면(매수)·덜 오르면(매도) 맞은 것으로 센 비율, 중립은 뺌. "
+        st.markdown("<div class='note'>승률 = 매수·매도 판정 중 한 달(21거래일) 뒤 매수는 오르면, 매도는 내리면 승으로 센 비율(지수 비교 없음), 중립은 뺌. IC 순위 상관만 기준 지수 대비. "
                     "전체 = 유니버스 전 종목, 관심 = 회의 관심 종목만. 기준 지수: 미국 SPYM, 한국 TIGER 200</div>", unsafe_allow_html=True)
         st.markdown(QUANT.html_models(QV), unsafe_allow_html=True)
 

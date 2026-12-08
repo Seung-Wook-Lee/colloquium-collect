@@ -133,7 +133,7 @@
     out.innerHTML = `<div style='font-size:1.15em;margin:6px 0'><b>${esc(s.n)}</b> (${esc(t)}, ${esc(s.m)}, 기준일 ${esc(s.d)}) — `
       + `<span class='b' style='color:#d61f2c;font-weight:700'>매수 ${nb}</span> · <span style='color:#1f5fd6;font-weight:700'>매도 ${ns}</span> · 중립 ${nn}</div>`
       + "<div id='qfind-g' style='height:min(52vh,460px);margin:6px 0 12px'></div>"
-      + "<div style='overflow-x:auto'><table class='qt'><tr><th>모델</th><th>판정</th><th>근거</th><th>적중률(2019년 이후)</th><th>뜻</th></tr>"
+      + "<div style='overflow-x:auto'><table class='qt'><tr><th>모델</th><th>판정</th><th>근거</th><th>승률(2019년 이후)</th><th>뜻</th></tr>"
       + rows + "</table></div>";
     qchart(t, s);
   }
