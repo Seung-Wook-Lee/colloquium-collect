@@ -227,6 +227,23 @@ def add_new(df, col, s, log):
     log.append(f"{col}: 마지막 {last} → 새 {len(new)}일" + (f" (끝 {new.index[-1]} = {new.iloc[-1]:.2f})" if len(new) else ""))
 
 
+# 12/8: 공포와 탐욕 공개 자료는 장 중에 찍힌 값을 뒤에 고침(12/4: 처음 47.1 → 나중 39.8). add_new는 있는 값을 안 건드려
+# 묵은 값이 남았음 → 최근 며칠은 출처의 고친 값으로 다시 맞춤
+REVISE = {"공포탐욕": 10}
+
+
+def revise(df, col, s, days, log):
+    """칸 col의 최근 days일을 출처 s 값으로 다시 맞춘다(출처가 값을 고친 경우)."""
+    s = s.sort_index().iloc[-days:]
+    n = 0
+    for d, v in s.items():
+        if d in df.index and pd.notna(v) and (pd.isna(df.at[d, col]) or abs(float(df.at[d, col]) - float(v)) > 1e-6):
+            log.append(f"{col}: {d} {df.at[d, col]} → {v:.2f} (출처가 고친 값)")
+            df.at[d, col] = v
+            n += 1
+    log.append(f"{col}: 최근 {days}일 다시 맞춤 {n}일")
+
+
 def fill_backup(df, col, main, backup, log):
     """원래 출처(main)가 아직 올리지 않은 최근 날을 그날 값이 있는 출처(backup)로 임시로 채운다(12/2 의장 "자료로서 의미가 없음").
     임시로 채운 날은 '{col}_임시' 칸에 1로 표시하고, 다음 수집 때 원래 출처에 그날 값이 생기면 원래 값으로 바꾼다."""
@@ -289,6 +306,8 @@ def main():
         try:
             got[col] = f()
             add_new(df, col, got[col], log)
+            if col in REVISE:
+                revise(df, col, got[col], REVISE[col], log)
         except Exception as e:
             fail.append(f"{col}: {e}")
     # 07:49(뉴욕 전날 17:49)에는 Cboe VIX 파일과 FRED 10년 금리에 전날 값이 아직 없음(12/2 점검: VIX·10년 금리가 11/30에 멈춤)
