@@ -51,6 +51,8 @@ RULE = {"M01": "15 이하", "M02": "0.7 이상", "M03": "−3σ 이하", "M04": 
         "M06": "99.75 이상, 5거래일 유지", "M07": "47.5 이상", "M08": "3.7% 이상", "M09": "4.8% 이상", "M10": "최근 52주 하위 10%"}
 WANT = {"^GSPC", "^NDX", "^RUT", "^MOVE", "VIX", "VIX3M", "OVX", "CPCE", "DGS10", "BAMLH0A0HYM2", "13874A", "CNN_FG"}
 N = [0]
+GOT, PUT = [0], [0]   # 드라이브에서 받은 바이트, 올린 바이트
+LIMIT = 1_000_000      # 한 실행에서 드라이브에서 받는 양 한도: 넘으면 멈추고 대표님 허락 (대표님 12/14 05:09)
 MISS = []   # 결측 목록 (대표님 12/14 01:37)
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
 
@@ -74,6 +76,12 @@ def drive(action, **kw):
                     raise Stop(f"드라이브 {action} {kw.get('path', '')}: JSON이 아닌 답 {r.text[:200]!r}")
                 if not out.get("ok"):
                     raise Stop(f"드라이브 {action} {kw.get('path', '')}: {out.get('error')}")
+                if action == "get" and out.get("data"):
+                    GOT[0] += len(out["data"]) * 3 // 4
+                    if GOT[0] > LIMIT:
+                        raise Stop(f"드라이브에서 받은 양 {GOT[0] / 1e6:.2f}MB가 한도 1MB를 넘음 ({kw.get('path', '')}) → 대표님 허락 필요")
+                if action == "put":
+                    PUT[0] += len(kw.get("data", "")) * 3 // 4
                 return out
             err = f"HTTP {r.status_code}"
         except requests.RequestException as e:
@@ -512,13 +520,13 @@ def main():
         last = val.dropna(how="all").index.max()
         print(f"[마켓 마지막 날 {last:%Y-%m-%d}] 켜진 수 {int(lit.loc[last].sum())} / 자료 수 {int(lit.loc[last].notna().sum())}")
     except Stop as e:
-        print(f"[멈춤] {e}\n[드라이브 요청 수] {N[0]}\n[실패로 끝냄]", flush=True)
+        print(f"[멈춤] {e}\n[드라이브 요청 수] {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 올린 양 {PUT[0] / 1e6:.2f}MB\n[실패로 끝냄]", flush=True)
         open("멈춤.txt", "w").write(f"홈페이지 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: {e}\n드라이브 요청 수: {N[0]}\n")
         sys.exit(1)
     print(f"[결측 {len(MISS)}개] 비워 두고 넘어간 것 (나중에 검토):")
     for m_ in MISS:
         print(f"  - {m_}")
-    print(f"[끝] 드라이브 요청 수 {N[0]}, 걸린 시간 {time.time() - t0:.0f}초")
+    print(f"[끝] 드라이브 요청 수 {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 올린 양 {PUT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초")
 
 
 if __name__ == "__main__":
