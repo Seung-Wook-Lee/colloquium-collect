@@ -231,6 +231,10 @@ def history(k, no, name, tick, ex, since):
             got = kr_index(k, "0001", beg, end, f"{tick} {beg}~{end}")
         else:
             got = us_daily(k, ex, tick, end)
+        if not got and data:
+            # 이미 받은 날이 있는데 더 앞이 빈 답 = 상장 전 (대표님 12/13 17:34 "10년치 없는 종목은 있는 만큼만")
+            print(f"[10년치] {tick}: {min(data)} 앞은 상장 전 (빈 답)", flush=True)
+            break
         need(got, f"{name}({tick}) {end} 이전 가격")
         data.update({d: v for d, v in got.items() if d >= since})
         end = (pd.Timestamp(min(got)) - pd.Timedelta(days=1)).strftime("%Y%m%d")
