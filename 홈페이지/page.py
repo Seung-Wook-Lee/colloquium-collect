@@ -46,7 +46,7 @@ def build(val, lit, p10, names, rule, now):
         mark = "<b style='color:#d62728'>켜짐</b>" if o == 1 else ("꺼짐" if o == 0 else "—")
         rows += (f"<tr><td>{k}</td><td>{names[k]}</td><td>{rule[k]}</td><td class='n'>{fmt(k, x)}{extra}</td>"
                  f"<td>{d:%m-%d}</td><td>{mark}</td></tr>" if d is not None else "")
-    charts = "".join(chart(k, names[k], rule[k], val[k], lit[k], now) for k in names)
+    charts = [chart(k, names[k], rule[k], val[k], lit[k], now) for k in names]
     return f"""<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio Tom & Soo Daily Meeting</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
@@ -62,6 +62,6 @@ td,th{{padding:7px 10px;border-bottom:1px solid #eee;text-align:left}} td.n{{tex
 <div class="card"><div class="big">{n_on} / {n_have}</div>
 <div>켜진 기준 수 / 자료 있는 기준 수 · 기준일 {last:%Y-%m-%d} (S&P500 거래일) · 만든 때 {now:%Y-%m-%d %H:%M} 서울</div></div>
 <div class="card"><table><tr><th>번호</th><th>지표</th><th>켜짐 기준</th><th>값</th><th>날짜</th><th>오늘</th></tr>{rows}</table></div>
-{''.join(f'<div class="card">{c}</div>' for c in [charts])}
+{''.join(f'<div class="card">{c}</div>' for c in charts)}
 <div class="top">자료: 구글 드라이브 '콜로키움 수집데이터/1_data'만 읽음. 기준: 깃랩 MarketCenter/vote.py.</div>
 </body></html>"""
