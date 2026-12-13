@@ -370,7 +370,7 @@ def section_flow(Fd, now):
 
 def section_quant(tabs, w):
     days = [d for d, _ in tabs.values() if d is not None]
-    cols = ["이름"] + [str(i) for i in range(1, 10)] + ["매수 수", "매도 수"]
+    cols = ["이름"] + [str(i) for i in QT.NAMES] + ["매수 수", "매도 수"]
     word = {1.0: "매수", -1.0: "매도", 0.0: "—"}
     hi = lambda c, x: ""  # noqa: E731
     body = ""
@@ -382,7 +382,7 @@ def section_quant(tabs, w):
             continue
         t = p.copy()
         t.columns = [str(c) for c in t.columns]
-        for i in range(1, 10):
+        for i in QT.NAMES:
             t[str(i)] = t[str(i)].map(lambda x: word.get(x, ""))
         html = P.table(t, cols, {"매수 수": "{:.0f}", "매도 수": "{:.0f}"}, hi)
         html = html.replace("<td class=''>매수</td>", "<td class='qb'>매수</td>").replace("<td class=''>매도</td>", "<td class='qs'>매도</td>")
@@ -391,18 +391,18 @@ def section_quant(tabs, w):
     if w is not None and len(w):
         wt = pd.DataFrame({"이름": w.index, "비중(%)": (w.values * 100)})
         body += ("<h4>참고 — Hierarchical Risk Parity (계층적 위험 균형)</h4>"
-                 "<div class='ts-note'>공식 9개 중 매수 의견 5개 이상인 종목들 사이의 비중입니다 (1년 일별 수익률 상관, López de Prado 2016).</div>"
+                 f"<div class='ts-note'>공식 {len(QT.NAMES)}개 중 매수 의견 5개 이상인 종목들 사이의 비중입니다 (1년 일별 수익률 상관, López de Prado 2016).</div>"
                  + P.table(wt, ["이름", "비중(%)"], {"비중(%)": "{:.1f}"}))
     body += "<h4>공식</h4>" + P.rules(QT.RULES)
     n_buy = sum(int((p["매수 수"] >= 5).sum()) for d, p in tabs.values() if d is not None and len(p))
-    card = P.card(5, "Quant Center", f"{n_buy}", "종목", "공식 9개 중 매수 의견 5개 이상",
+    card = P.card(5, "Quant Center", f"{n_buy}", "종목", f"공식 {len(QT.NAMES)}개 중 매수 의견 5개 이상",
                   [("가장 많은 매수", " · ".join(top[:3]) or "—")])
-    sub = "공식 9개가 종목마다 날마다 의견 — 매수 초록, 매도 핑크 (대표님 12/14 04:42)"
+    sub = f"공식 {len(QT.NAMES)}개가 종목마다 날마다 의견 — 매수 초록, 매도 핑크 (대표님 12/14 04:42)"
     return P.section(5, "Quant Center", sub, body), card
 
 
 def quant_store(U, Cl, Vo, F):
-    """그날 의견만 계산해 하루 파일 everydaydata/QuantCenter_daily_YYYYMMDD.parquet(약 450줄)로 올림.
+    """그날 의견만 계산해 하루 파일 everydaydata/QuantCenter_daily_YYYYMMDD.parquet(약 600줄)로 올림.
     큰 저장본은 읽지도 올리지도 않음. 이미 그날 파일이 있으면 계산·올리기 모두 안 함 (대표님 12/14 05:00~05:06)"""
     day = Cl.dropna(how="all").index.max()
     name = f"QuantCenter_daily_{day:%Y%m%d}.parquet"
@@ -412,6 +412,9 @@ def quant_store(U, Cl, Vo, F):
     H, miss = QT.compute(U, C, V, F, since=C.index[-2])
     H = H[H["날짜"] == H.groupby("티커")["날짜"].transform("max")] if len(H) else H   # 종목마다 마지막 거래일
     MISS.extend(miss)
+    cap = len(U) * len(QT.NAMES)   # 올릴 줄 수 한도: 종목 수 × 공식 수 (대표님 12/14 05:46 "또 70만줄 돌아가지 않게")
+    if len(H) > cap:
+        raise Stop(f"퀀트 하루 파일이 {len(H):,}줄로 한도 {cap:,}줄(종목 {len(U)} × 공식 {len(QT.NAMES)})을 넘음 → 올리지 않고 멈춤")
     if name in have:
         print(f"[퀀트] {name} 이미 있음 → 올리지 않음", flush=True)
     else:

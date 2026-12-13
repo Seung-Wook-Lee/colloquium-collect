@@ -1,4 +1,4 @@
-"""퀀트센터: 공식 9개가 종목마다 날마다 의견(매수 1 · 중립 0 · 매도 −1)을 냄 (대표님 12/14 04:37~04:42)
+"""퀀트센터: 공식 11개가 종목마다 날마다 의견(매수 1 · 중립 0 · 매도 −1)을 냄 (대표님 12/14 04:37~04:42)
 
 대원칙: 자료가 모자라거나 비면 그 칸만 결측(빈칸)으로 두고 넘어감. 다시 묻지 않음.
 1/3 나누기는 같은 날, 같은 시장(미국·한국) 안에서 함. 50종목 모두(지수 ETF 포함).
@@ -12,6 +12,8 @@
  7 Trend Factor              Han·Zhou·Zhu 2016 JFE             이동평균 11개(3~1000일)÷가격으로 월마다 횡단 회귀, 지난 12개월 계수 평균 × 오늘 값 = 기대 수익, 상위 1/3 매수
  8 High-Volume Return Premium Gervais·Kaniel·Mingelgrin 2001 JF 오늘 거래량이 최근 50거래일 중 가장 큼 매수, 가장 작음 매도
  9 Price Momentum and Trading Volume Lee·Swaminathan 2000 JF   6개월 상위 1/3 중 회전율 낮은 쪽 매수, 하위 1/3 중 회전율 높은 쪽 매도 (회전율 = 거래량 ÷ 주식 수)
+ 10 Downside Beta           Ang·Chen·Xing 2006 RFS            12개월 일별, 지수가 그 기간 평균보다 떨어진 날만의 베타, 상위 1/3 매수
+ 11 Momentum Crashes         Daniel·Moskowitz 2016 JFE         지수 24개월 < 0 이고 6개월 변동성이 중앙값보다 높으면 공황: 12-1개월 패자 매수·승자 매도, 평상시 반대
  참고 Hierarchical Risk Parity López de Prado 2016 JPM          매수 의견이 많은 종목들 사이의 비중 (1년 상관)
 """
 import numpy as np
@@ -19,9 +21,10 @@ import pandas as pd
 
 NAMES = {1: "Time-Series Momentum", 2: "Maximum Drawdown Momentum", 3: "Residual Momentum", 4: "150-Day Moving Average",
          5: "Frog-in-the-Pan", 6: "Return Seasonality", 7: "Trend Factor", 8: "High-Volume Return Premium",
-         9: "Price Momentum and Trading Volume"}
+         9: "Price Momentum and Trading Volume", 10: "Downside Beta", 11: "Momentum Crashes"}
 KO = {1: "시계열 모멘텀", 2: "최대 낙폭 모멘텀", 3: "잔차 모멘텀", 4: "150일 이동평균선", 5: "꾸준함 모멘텀", 6: "수익률 계절성",
-      7: "추세 요인", 8: "거래량 급증 프리미엄", 9: "거래량 모멘텀"}
+      7: "추세 요인", 8: "거래량 급증 프리미엄", 9: "거래량 모멘텀",
+      10: "하방 베타", 11: "공황 상태 전환"}
 RULES = [(f"{NAMES[i]} ({KO[i]})", r, s) for i, r, s in [
     (1, "12개월 수익률 > 0 매수, < 0 매도", "Moskowitz·Ooi·Pedersen (2012), Time Series Momentum, JFE"),
     (2, "12개월 최대 낙폭이 같은 시장 안 작은 1/3 매수, 큰 1/3 매도", "Choi (2021), Maximum Drawdown, Recovery, and Momentum, JRFM"),
@@ -32,6 +35,8 @@ RULES = [(f"{NAMES[i]} ({KO[i]})", r, s) for i, r, s in [
     (7, "이동평균 11개(3·5·10·20·50·100·200·400·600·800·1000일) ÷ 가격으로 월마다 횡단 회귀, 지난 12개월 계수 평균으로 기대 수익, 상위 1/3 매수·하위 1/3 매도", "Han·Zhou·Zhu (2016), A Trend Factor, JFE"),
     (8, "오늘 거래량이 최근 50거래일 중 가장 큼 매수, 가장 작음 매도", "Gervais·Kaniel·Mingelgrin (2001), The High-Volume Return Premium, JF"),
     (9, "6개월 수익률 상위 1/3 중 회전율 낮은 쪽 매수, 하위 1/3 중 회전율 높은 쪽 매도. 회전율 = 거래량 ÷ 주식 수(기업자료_), 주식 수 없는 종목은 결측", "Lee·Swaminathan (2000), Price Momentum and Trading Volume, JF"),
+    (10, "지난 12개월 일별 수익률 중 지수(미국 S&P500·한국 코스피)가 그 기간 평균보다 떨어진 날만 모아 구한 베타, 같은 시장 안 상위 1/3 매수·하위 1/3 매도", "Ang·Chen·Xing (2006), Downside Risk, RFS"),
+    (11, "지수 24개월 수익률 < 0 이고 6개월 변동성이 과거 중앙값보다 높으면 공황 상태: 12-1개월 패자 1/3 매수·승자 1/3 매도. 평상시는 승자 매수·패자 매도. '높음'의 선은 논문에 없어 과거 중앙값을 씀", "Daniel·Moskowitz (2016), Momentum Crashes, JFE"),
 ]]
 IDX = {"미국": "^GSPC", "한국": "^KS11"}
 TF_L = [3, 5, 10, 20, 50, 100, 200, 400, 600, 800, 1000]
@@ -105,7 +110,25 @@ def trend_daily(C):
     return E
 
 
-def market_ops(C, V, ix, sh):
+def downside_beta(R, rm, days):
+    """10번: days 날마다 지난 252거래일 중 지수 수익률이 그 기간 평균보다 낮은 날만의 베타 (그날 값만 계산)"""
+    out = pd.DataFrame(np.nan, index=days, columns=R.columns)
+    pos = {d: i for i, d in enumerate(R.index)}
+    for d in days:
+        i = pos[d]
+        if i < 251:
+            continue
+        w, m = R.iloc[i - 251:i + 1], rm.iloc[i - 251:i + 1]
+        dn = m < m.mean()
+        for t in R.columns:
+            a, z = w[t][dn], m[dn]
+            ok = a.notna() & z.notna()
+            if ok.sum() > 60:
+                out.at[d, t] = np.cov(a[ok], z[ok])[0, 1] / z[ok].var()
+    return out
+
+
+def market_ops(C, V, ix, sh, since=None):
     """시장 하나(같은 달력)의 공식별 의견·점수 → {번호: (점수, 의견)}"""
     out = {}
     R = C.pct_change(fill_method=None)
@@ -162,6 +185,16 @@ def market_ops(C, V, ix, sh):
     o9[(t6 == -1) & ~lowto & to.notna()] = -1.0
     o9[to.isna() | r6.isna()] = np.nan
     out[9] = (to, o9)
+    # 10
+    days = C.index if since is None else C.index[C.index > since]
+    s10 = downside_beta(R, ix.pct_change(fill_method=None), days).reindex(C.index)
+    out[10] = (s10, tert(s10))
+    # 11
+    r121 = C.shift(21) / C.shift(252) - 1
+    v = ix.pct_change(fill_method=None).rolling(126, min_periods=126).var()
+    panic = (ix / ix.shift(504) - 1 < 0) & (v > v.expanding(min_periods=126).median())
+    t11 = tert(r121)
+    out[11] = (r121, t11.mul(np.where(panic, -1.0, 1.0), axis=0))
     return out
 
 
@@ -188,7 +221,7 @@ def compute(U, Cl, Vo, F, since=None):
         C = Cl.reindex(index=base, columns=ts)
         V = Vo.reindex(index=base, columns=ts)
         ix = Cl[ix_t].reindex(base) if ix_t in Cl else pd.Series(np.nan, index=base)
-        for k, (s, o) in market_ops(C, V, ix, sh).items():
+        for k, (s, o) in market_ops(C, V, ix, sh, since).items():
             if since is not None:
                 s, o = s[s.index > since], o[o.index > since]
             d = pd.DataFrame({"점수": s.stack(future_stack=True), "의견": o.reindex_like(s).stack(future_stack=True)}).reset_index()
@@ -204,7 +237,7 @@ def compute(U, Cl, Vo, F, since=None):
 
 
 def latest(H, U):
-    """시장마다 가장 최근 날의 의견 표 (행 = 종목, 열 = 공식 1~9)"""
+    """시장마다 가장 최근 날의 의견 표 (행 = 종목, 열 = 공식 번호)"""
     tabs = {}
     for mkt in ("미국", "한국"):
         ts = set(U.loc[U["시장"] == mkt, "티커"].astype(str))
@@ -214,12 +247,12 @@ def latest(H, U):
             continue
         day = h["날짜"].max()
         p = h[h["날짜"] == day].pivot_table(index="티커", columns="공식", values="의견", aggfunc="last")
-        p = p.reindex(columns=range(1, 10))
+        p = p.reindex(columns=list(NAMES))
         nm = dict(zip(U["티커"].astype(str), U["기업이름"]))
         p.insert(0, "이름", [nm.get(t, t) for t in p.index])
-        p["매수 수"] = (p[list(range(1, 10))] == 1).sum(axis=1)
-        p["매도 수"] = (p[list(range(1, 10))] == -1).sum(axis=1)
-        p["계산된 수"] = p[list(range(1, 10))].notna().sum(axis=1)
+        p["매수 수"] = (p[list(NAMES)] == 1).sum(axis=1)
+        p["매도 수"] = (p[list(NAMES)] == -1).sum(axis=1)
+        p["계산된 수"] = p[list(NAMES)].notna().sum(axis=1)
         tabs[mkt] = (day, p.sort_values(["매수 수", "매도 수"], ascending=[False, True]))
     return tabs
 
