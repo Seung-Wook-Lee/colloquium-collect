@@ -194,15 +194,46 @@ FLOW_US = [("CTA 포지션", "추세 추종 펀드 포지션 추정(σ), −3σ 
            ("SPDR 업종 ETF 방어 대 성장", "방어(XLP·XLU·XLV) ÷ 성장(XLK·XLY·XLC) 가격 비율의 20일 변화, % (오르면 방어로 쏠림)", "자금 유입 자료가 없어 가격 비율로 봄"),
            ("미국 공매도 잔고 일수", "공매도 잔고 ÷ 하루 평균 거래량", "FINRA — 드라이브에 자료 없음"),
            ("미국 공매도 잔고 증감", "이번 ÷ 지난 결제일 − 1, %", "FINRA — 드라이브에 자료 없음"),
-           ("미국 ETF 좌수", "상장 좌수 20일 변화, %", "드라이브에 자료 없음")]
+           ("미국 ETF 좌수", "상장 좌수 20일 변화, %", "드라이브에 자료 없음"),
+           ("지수 국면 (강세·약세)", "S&P500·나스닥100·코스피 날마다 수익률로 하방 편차(로그)·소르티노 비율(반감기 5·10·21일) 6개를 만들어 "
+            "점프 모델로 두 국면으로 나눔, 국면이 바뀔 때 벌점 λ=50. 수익이 높은 쪽 = 강세", "Shu·Yu·Mulvey 2024, jumpmodels 패키지(Apache-2.0)")]
 FLOW_KR = [("한국 외국인 순매수", "그날 순매수 금액(백만원)"), ("한국 기관 순매수", "그날 순매수 금액(백만원)"),
            ("한국 개인 순매수", "그날 순매수 금액(백만원)"), ("한국 외국인·기관 동시 순매수", "외국인·기관이 함께 산 종목"),
            ("한국 ETF 좌수", "드라이브에 자료 없음"), ("한국 공매도", "드라이브에 자료 없음")]
 DEF, GRO = ["XLP", "XLU", "XLV"], ["XLK", "XLY", "XLC"]
 
 
+REGIME_IX = [("^GSPC", "S&P500"), ("^NDX", "나스닥100"), ("^KS11", "코스피")]
+HLS, LAMBDA = (5, 10, 21), 50.0
+
+
+def regime(Cl):
+    """지수마다 강세(1)·약세(0) 국면. 지수 자료가 없으면 그 지수만 결측(빈 Series)."""
+    from jumpmodels.jump import JumpModel
+    from jumpmodels.preprocess import DataClipperStd, StandardScalerPD
+    out = {}
+    for t, nm in REGIME_IX:
+        c = Cl[t].dropna() if t in Cl else pd.Series(dtype=float)
+        if len(c) < 300:
+            out[nm] = pd.Series(dtype=float)
+            continue
+        r = np.log(c).diff().dropna()
+        f = {}
+        for h in HLS:
+            dd = np.sqrt((r.clip(upper=0) ** 2).ewm(halflife=h).mean())
+            f[f"dd_{h}"] = np.log(dd)
+            f[f"sortino_{h}"] = r.ewm(halflife=h).mean() / dd
+        X = pd.DataFrame(f).replace([np.inf, -np.inf], np.nan).dropna()
+        X = StandardScalerPD().fit_transform(DataClipperStd(mul=3.0).fit_transform(X))
+        jm = JumpModel(n_components=2, jump_penalty=LAMBDA, random_state=0)
+        jm.fit(X, ret_ser=r.reindex(X.index), sort_by="cumret")   # 0 = 누적 수익 높은 쪽(강세)
+        out[nm] = (jm.predict_online(X) == 0).astype(float)
+    return out
+
+
 def flow(uni, L, Cl, cta_df, ratio):
     out = {"cta": cta_df["CTA σ"] if cta_df is not None and len(cta_df) else pd.Series(dtype=float), "ratio": ratio}
+    out["regime"] = regime(Cl)
     d, g = Cl.reindex(columns=DEF), Cl.reindex(columns=GRO)
     if d.notna().any().all() and g.notna().any().all():
         dg = (d / d.bfill().iloc[0]).mean(axis=1, skipna=False) / (g / g.bfill().iloc[0]).mean(axis=1, skipna=False)

@@ -318,10 +318,21 @@ def section_flow(Fd, now):
     dg20 = (dg / dg.shift(20) - 1) * 100 if len(dg) else dg
     b_dg = P.line(dg, "SPDR 업종 ETF 방어(XLP·XLU·XLV) ÷ 성장(XLK·XLY·XLC)", "", None, 3, now)
     c_last = cta.dropna().iloc[-1] if len(cta.dropna()) else np.nan
+    RG = Fd.get("regime", {})
+    rg_k, rg_img = "", ""
+    for nm, s in RG.items():
+        if len(s):
+            run = int((s[::-1] == s.iloc[-1]).cumprod().sum())
+            rg_k += (f"<div class='k'><b>{'강세' if s.iloc[-1] == 1 else '약세'}</b><span>{nm} 국면 ({s.index[-1]:%m-%d}, {run}거래일째)</span></div>")
+            rg_img += P.img(P.line(s, f"{nm} 국면 (1 = 강세, 0 = 약세)", "", None, 3, now), nm)
+        else:
+            rg_k += f"<div class='k'><b>—</b><span>{nm} 국면 (자료 없음, 결측)</span></div>"
     us = (f"<div class='ts-big'><div class='k'><b>{P.num(c_last, '{:.2f}σ') or '—'}</b><span>CTA 포지션 (−3σ 이하 = 많이 판 상태)</span></div>"
           f"<div class='k'><b>{P.num(Fd['ratio'].dropna().iloc[-1] if len(Fd['ratio'].dropna()) else np.nan, '{:.1f}%') or '—'}</b><span>자산운용사 순매수 비율</span></div>"
           f"<div class='k'><b>{P.num(dg20.dropna().iloc[-1] if len(dg20.dropna()) else np.nan, '{:+.1f}%') or '—'}</b><span>방어÷성장 20일 변화 (오르면 방어 쏠림)</span></div></div>"
           + "<div class='ts-grid'>" + P.img(b_cta, "CTA") + P.img(b_ratio, "자산운용사") + P.img(b_dg, "방어 대 성장") + "</div>"
+          + "<h4 style='font-size:1.1rem'>지수 국면 (점프 모델)</h4><div class='ts-big'>" + rg_k + "</div>"
+          + ("<div class='ts-grid'>" + rg_img + "</div>" if rg_img else "")
           + "<div class='ts-note'>미국 공매도 잔고 일수·증감(FINRA)과 미국 ETF 좌수는 드라이브에 자료가 없어 결측입니다. "
             "SPDR 업종 ETF는 자금 유입 자료가 없어 가격 비율로 봅니다.</div>")
     day = Fd["kr_day"]
