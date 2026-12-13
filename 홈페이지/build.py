@@ -394,30 +394,26 @@ def section_quant(tabs, w):
 
 
 def quant_store(U, Cl, Vo, F):
-    """everydaydata/QuantCenter.parquet: 지난 의견은 그대로 두고 새 날만 계산해 붙임 (대표님 12/14 04:40)"""
-    path = f"{OUT}/QuantCenter.parquet"
-    old = drive("get", path=path)
-    if old.get("found"):
-        H0 = pd.read_parquet(io.BytesIO(base64.b64decode(old["data"])))
-        H0["날짜"] = pd.to_datetime(H0["날짜"])
-        since = H0["날짜"].max()
-        new, miss = QT.compute(U, Cl, Vo, F, since=since)
-        H = pd.concat([H0, new], ignore_index=True)
-        print(f"[퀀트] 저장본 {len(H0):,}줄 (~{since:%Y-%m-%d}) + 새 날 {len(new):,}줄", flush=True)
-    else:
-        H, miss = QT.compute(U, Cl, Vo, F)
-        new = H
-        print(f"[퀀트] 저장본 없음 → 처음 한 번 전체 계산 {len(H):,}줄", flush=True)
+    """그날 의견만 계산해 하루 파일 everydaydata/QuantCenter_daily_YYYYMMDD.parquet(약 450줄)로 올림.
+    큰 저장본은 읽지도 올리지도 않음. 이미 그날 파일이 있으면 계산·올리기 모두 안 함 (대표님 12/14 05:00~05:06)"""
+    day = Cl.dropna(how="all").index.max()
+    name = f"QuantCenter_daily_{day:%Y%m%d}.parquet"
+    have = {f["name"] for f in drive("list", path=OUT).get("files", [])}
+    C = Cl.iloc[-QT.KEEP:]   # 그날 계산에 필요한 기간만 (1000일선 + 12개월)
+    V = Vo.reindex(C.index)
+    H, miss = QT.compute(U, C, V, F, since=C.index[-2])
+    H = H[H["날짜"] == H.groupby("티커")["날짜"].transform("max")] if len(H) else H   # 종목마다 마지막 거래일
     MISS.extend(miss)
-    if len(new):
+    if name in have:
+        print(f"[퀀트] {name} 이미 있음 → 올리지 않음", flush=True)
+    else:
         buf = io.BytesIO()
         H.to_parquet(buf, index=False, compression="zstd")
-        put_bytes(path, buf.getvalue())
-        print(f"[저장] everydaydata/QuantCenter.parquet {len(H):,}줄, {H['날짜'].min():%Y-%m-%d} ~ {H['날짜'].max():%Y-%m-%d}", flush=True)
+        put_bytes(f"{OUT}/{name}", buf.getvalue())
+        print(f"[저장] everydaydata/{name} {len(H)}줄", flush=True)
     tabs = QT.latest(H, U)
     picks = [t for d, p in tabs.values() if d is not None for t in p.index[p["매수 수"] >= 5]]
-    day = max(d for d, _ in tabs.values() if d is not None)
-    w = QT.hrp(Cl, picks, day) if len(picks) >= 2 else None
+    w = QT.hrp(Cl.iloc[-300:], picks, day) if len(picks) >= 2 else None
     return tabs, w
 
 
