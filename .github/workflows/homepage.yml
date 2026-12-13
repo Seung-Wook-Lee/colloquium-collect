@@ -26,7 +26,7 @@ jobs:
           python-version: "3.12"
       - run: |
           sudo apt-get install -y -q fonts-nanum > /dev/null
-          pip install -q pandas pyarrow requests matplotlib cryptography
+          pip install -q pandas pyarrow requests matplotlib cryptography jumpmodels
       # 드라이브 1_data 사본: 지난 실행의 사본을 꺼내고, 끝나면 새 사본으로 보관 (10년치를 매번 받지 않음)
       - uses: actions/cache/restore@v4
         with:
