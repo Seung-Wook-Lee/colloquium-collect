@@ -1,11 +1,11 @@
 """자료 수집 → 구글 드라이브 '콜로키움 수집데이터/1_data'
 
 실행 (모두 수동, 깃허브 Actions의 '자료수집_' 단추로 고름)
-  아침      : 오늘 몫만 받아 하루 파일로 붙인다 (미국 장 끝난 뒤 아침 8시)
+  아침      : 그날 것만 받아 하루 파일로 붙인다 (미국 장 끝난 뒤 아침 8시). 조회는 주말·휴일을 넘기려 최근 며칠 구간으로 묻고, 자료마다 마지막 날 하루만 붙임
   새가격10년 : 1_data에 없는 한투 가격 14개(코스피 지수 + ETF 13개)를 1주일치 먼저, 문제없으면 10년치
 
 모든 코드의 기본 (대표님 12/13·12/14)
-  1. 맨 앞에서 1주일치를 먼저 돌려 본다. 안 되면 바로 멈추고 에러를 낸다.
+  1. 매일 수집('아침')은 그날 것만 받는다. 1주일치를 먼저 돌리는 것은 DB를 만들 때('새가격10년')만 (12/14 01:22).
   2. 모든 요청은 ask() 하나로: 접속이 안 되면(접속 실패·HTTP 오류) 딱 1번만 더 해 보고, 그래도 안 되면 멈춘다.
   3. 접속은 됐는데 거절·빈 답·자료 없음이면 다시 묻지 않고 "없다"는 에러를 내고 멈춘다. 다른 곳에서 찾지 않는다.
      실행은 실패로 끝나 깃허브가 알린다.
@@ -31,7 +31,7 @@ FOLDER = "콜로키움 수집데이터/1_data"
 COLS = ["번호", "기업이름", "티커", "날짜", "항목", "값"]
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
 NOW = pd.Timestamp.now(tz="Asia/Seoul").tz_localize(None)
-DAYS = 10
+DAYS = 6                        # 조회 구간(주말·휴일 넘기기), 붙이는 것은 마지막 날 하루
 SINCE = (NOW - pd.Timedelta(days=DAYS)).strftime("%Y-%m-%d")
 START = "2016-01-04"            # 10년치 시작 (지금 1_data 가격과 같음)
 KIS = "https://openapi.koreainvestment.com:9443"
@@ -243,6 +243,14 @@ def history(k, no, name, tick, ex, since):
     return rows_of(no, name, tick, data)
 
 
+def day_only(df):
+    """아침 수집은 그날 것만 (대표님 12/14 01:22): 자료마다(티커·항목) 가장 마지막 날 하루 줄만 남긴다."""
+    last = df.groupby(["티커", "항목"])["날짜"].transform("max")
+    out = df[df["날짜"] == last]
+    print(f"[그날 것만] {len(df)}줄 중 {len(out)}줄 (날짜: {', '.join(sorted(out['날짜'].unique()))})", flush=True)
+    return out
+
+
 # ---------------- 시장 (센터 목록이 쓰는 것만) ----------------
 def series_rows(name, tick, s, item):
     s = pd.to_numeric(pd.Series(s, dtype="object"), errors="coerce").dropna()
@@ -272,7 +280,7 @@ def market():
         need(len(out) > n0, f"{sym} 최근 {DAYS}일")
         if sym == "VIX":
             vix_days = sorted(i for i in d.index if i >= SINCE)
-    for day in vix_days:   # 주식 풋콜 비율: VIX가 있는 날(미국 거래일)만 그날 파일 1번씩
+    for day in vix_days[-1:]:   # 주식 풋콜 비율: 그날(마지막 미국 거래일) 파일 1번
         r = ask("GET", f"https://cdn.cboe.com/data/us/options/market_statistics/daily/{day}_daily_options", headers=UA)
         v = [x.get("value") for x in r.json().get("ratios", []) if "EQUITY" in str(x.get("name", "")).upper()]
         need(v, f"CPCE {day} 주식 풋콜 칸")
@@ -338,13 +346,9 @@ def main():
             uni += [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", ""), ("시장", "^KS200", "^KS200", "")]
             uni += [(no, nm, t, ex) for no, nm, t, ex in NEW]
             print(f"[대상] 유니버스 {len(u)}개 + 지수 3개 + 새 가격 {len(uni) - len(u) - 3}개", flush=True)
-            px = recent_prices(Kis(), uni)
-            # 맨 앞 확인: 받은 가격에 최근 1주일 날짜가 있어야 함 (없으면 멈춤)
-            wk = (NOW - pd.Timedelta(days=7)).strftime("%Y-%m-%d")
-            need((px["날짜"] >= wk).any(), f"가격에 최근 1주일({wk}~) 날짜가 없음")
-            save("가격", "", px, names)
-            save("시장", "시장지표_", market(), names)
-            save("MOVE·러셀2000", "move_배당_", move_rut(), names)
+            save("가격", "", day_only(recent_prices(Kis(), uni)), names)
+            save("시장", "시장지표_", day_only(market()), names)
+            save("MOVE·러셀2000", "move_배당_", day_only(move_rut()), names)
         elif mode == "새가격10년":
             k = Kis()
             # 1단계: 1주일치 (대표님 12/13 20:22 규칙) — 14개 모두 최근 1주일 가격이 있어야 다음 단계
