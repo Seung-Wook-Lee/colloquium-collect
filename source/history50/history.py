@@ -242,6 +242,9 @@ def main():
         uni, report = list(uni), []
         print(f"[다시 씀] {a.reuse} {len(new):,}줄, 한투 접속 없음")
     else:
+        if not a.dry:   # 한투에 접속하기 전에 창구부터 확인: 창구가 안 되면 한투 접속 없이 멈춤
+            drive("list", path=ROOT)
+            print("[창구] 정상, 한투 받기 시작")
         new, uni, report = fetch()
     save(new, uni)
     upload(a, base, new, uni, report, t0)
