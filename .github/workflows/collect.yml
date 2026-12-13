@@ -1,12 +1,11 @@
 name: 자료수집_
 # 수동 실행만. 예약·push 실행·다시 돌리기 없음. 실패하면 다시 시도하지 않고 실패로 끝남.
-# 고르는 실행: 아침 / 새가격10년 / 공포탐욕10년
-# PR에 라벨 '수집 아침'·'수집 새가격10년'·'수집 공포탐욕10년'을 붙이면 그 실행 1번.
+# 실행: 아침(그날 것만). PR에 라벨 '수집 아침'을 붙이거나 Run workflow 단추로 1번.
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "아침 / 새가격10년 / 공포탐욕10년"
+        description: "아침"
         default: "아침"
   pull_request:
     types: [labeled]

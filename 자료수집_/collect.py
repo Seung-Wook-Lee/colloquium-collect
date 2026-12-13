@@ -1,11 +1,11 @@
 """자료 수집 → 구글 드라이브 '콜로키움 수집데이터/1_data'
 
-실행 (모두 수동, 깃허브 Actions의 '자료수집_' 단추로 고름)
-  아침      : 그날 것만 받아 하루 파일로 붙인다 (미국 장 끝난 뒤 아침 8시). 조회는 주말·휴일을 넘기려 최근 며칠 구간으로 묻고, 자료마다 마지막 날 하루만 붙임
-  새가격10년 : 1_data에 없는 한투 가격 14개(코스피 지수 + ETF 13개)를 1주일치 먼저, 문제없으면 10년치
+실행: 아침 하나 (수동). 그날 것만 받아 하루 파일로 붙인다 (미국 장 끝난 뒤 아침 8시).
+  조회는 주말·휴일을 넘기려 최근 며칠 구간으로 묻고, 자료마다 마지막 날 하루만 붙인다.
+  (DB 10년치 채우기 코드는 12/14 01:24 다 채운 뒤 지움 — 대표님 01:23)
 
 모든 코드의 기본 (대표님 12/13·12/14)
-  1. 매일 수집('아침')은 그날 것만 받는다. 1주일치를 먼저 돌리는 것은 DB를 만들 때('새가격10년')만 (12/14 01:22).
+  1. 매일 수집은 그날 것만 받는다 (12/14 01:22).
   2. 모든 요청은 ask() 하나로: 접속이 안 되면(접속 실패·HTTP 오류) 딱 1번만 더 해 보고, 그래도 안 되면 멈춘다.
   3. 접속은 됐는데 거절·빈 답·자료 없음이면 다시 묻지 않고 "없다"는 에러를 내고 멈춘다. 다른 곳에서 찾지 않는다.
      실행은 실패로 끝나 깃허브가 알린다.
@@ -33,11 +33,10 @@ PRICE = ["시가", "고가", "저가", "종가", "거래량"]
 NOW = pd.Timestamp.now(tz="Asia/Seoul").tz_localize(None)
 DAYS = 6                        # 조회 구간(주말·휴일 넘기기), 붙이는 것은 마지막 날 하루
 SINCE = (NOW - pd.Timedelta(days=DAYS)).strftime("%Y-%m-%d")
-START = "2016-01-04"            # 10년치 시작 (지금 1_data 가격과 같음)
 KIS = "https://openapi.koreainvestment.com:9443"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"}
 
-# 1_data에 없던 한투 가격 (12/14 센터 목록: 밸류 상대 강도·차트 캡처 그래프·수급 SPDR 업종 ETF)
+# 12/14 센터 목록 때문에 더한 한투 가격 (밸류 상대 강도·차트 캡처 그래프·수급 SPDR 업종 ETF), 10년치는 01:20에 채움
 NEW = [("시장", "코스피", "^KS11", "지수"),
        ("시장", "Invesco QQQ Trust", "QQQ", "NAS"),
        ("시장", "Invesco S&P 500 Equal Weight ETF", "RSP", "AMS"),
@@ -222,35 +221,6 @@ def recent_prices(k, uni):
     return pd.DataFrame(out, columns=COLS)
 
 
-def history(k, no, name, tick, ex, since):
-    """since(YYYYMMDD)부터 오늘까지. 다음 조회 끝 = 받은 가장 이른 날의 전날 (12/13 교훈)."""
-    data, end = {}, NOW.strftime("%Y%m%d")
-    while end >= since:
-        if tick == "^KS11":
-            beg = max(since, (pd.Timestamp(end) - pd.Timedelta(days=60)).strftime("%Y%m%d"))
-            got = kr_index(k, "0001", beg, end, f"{tick} {beg}~{end}")
-        else:
-            got = us_daily(k, ex, tick, end)
-        if not got and data:
-            # 이미 받은 날이 있는데 더 앞이 빈 답 = 상장 전 (대표님 12/13 17:34 "10년치 없는 종목은 있는 만큼만")
-            print(f"[10년치] {tick}: {min(data)} 앞은 상장 전 (빈 답)", flush=True)
-            break
-        need(got, f"{name}({tick}) {end} 이전 가격")
-        data.update({d: v for d, v in got.items() if d >= since})
-        end = (pd.Timestamp(min(got)) - pd.Timedelta(days=1)).strftime("%Y%m%d")
-        if min(got) <= since:
-            break
-    return rows_of(no, name, tick, data)
-
-
-def day_only(df):
-    """아침 수집은 그날 것만 (대표님 12/14 01:22): 자료마다(티커·항목) 가장 마지막 날 하루 줄만 남긴다."""
-    last = df.groupby(["티커", "항목"])["날짜"].transform("max")
-    out = df[df["날짜"] == last]
-    print(f"[그날 것만] {len(df)}줄 중 {len(out)}줄 (날짜: {', '.join(sorted(out['날짜'].unique()))})", flush=True)
-    return out
-
-
 # ---------------- 시장 (센터 목록이 쓰는 것만) ----------------
 def series_rows(name, tick, s, item):
     s = pd.to_numeric(pd.Series(s, dtype="object"), errors="coerce").dropna()
@@ -271,6 +241,7 @@ def market():
     for sym, name in (("VIX", "VIX 변동성 지수"), ("VIX3M", "VIX 3개월 변동성 지수"), ("OVX", "원유 변동성 지수")):
         r = ask("GET", f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{sym}_History.csv", headers=UA)
         d = pd.read_csv(io.StringIO(r.text))
+        print(f"[Cboe] {sym} 파일 {len(r.content) // 1024}KB, {len(d)}줄 (첫 줄 {d.iloc[0, 0]}, 끝 줄 {d.iloc[-1, 0]})", flush=True)
         d.columns = [str(c).strip().upper() for c in d.columns]
         d.index = pd.to_datetime(d["DATE"]).dt.strftime("%Y-%m-%d")
         cols = [(c, it) for c, it in (("OPEN", "시가"), ("HIGH", "고가"), ("LOW", "저가"), ("CLOSE", "종가")) if c in d] or [(d.columns[-1], "종가")]
@@ -320,20 +291,6 @@ def move_rut():
     return pd.DataFrame(out, columns=COLS)
 
 
-def fear_greed_10y(names):
-    """공포와 탐욕 10년치를 시장지표_ 파일에 붙인다(처음 한 번). whit3rabbit 1번만 묻는다."""
-    CUR[0] = "whit3rabbit"
-    r = ask("GET", "https://raw.githubusercontent.com/whit3rabbit/fear-greed-data/main/fear-greed.csv", headers=UA)
-    d = pd.read_csv(io.StringIO(r.text))
-    s = pd.Series(d["Fear Greed"].values, index=pd.to_datetime(d["Date"]).dt.strftime("%Y-%m-%d"))
-    s = pd.to_numeric(s, errors="coerce").dropna()
-    s = s[s.index >= START]
-    need(len(s), "공포와 탐욕 2016년부터")
-    rows = pd.DataFrame([("시장", "공포와 탐욕 지수", "CNN_FG", i, "값", float(v)) for i, v in s.items()], columns=COLS)
-    print(f"[공포와 탐욕] {s.index.min()} ~ {s.index.max()}, {len(s)}일", flush=True)
-    return save("공포와 탐욕 10년", "시장지표_", rows, names)
-
-
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "아침"
     t0 = time.time()
@@ -349,24 +306,6 @@ def main():
             save("가격", "", day_only(recent_prices(Kis(), uni)), names)
             save("시장", "시장지표_", day_only(market()), names)
             save("MOVE·러셀2000", "move_배당_", day_only(move_rut()), names)
-        elif mode == "새가격10년":
-            k = Kis()
-            # 1단계: 1주일치 (대표님 12/13 20:22 규칙) — 14개 모두 최근 1주일 가격이 있어야 다음 단계
-            wk = (NOW - pd.Timedelta(days=7)).strftime("%Y%m%d")
-            test = pd.DataFrame([r for no, nm, t, ex in NEW for r in history(k, no, nm, t, ex, wk)], columns=COLS)
-            print(f"[1주일치] {test['티커'].nunique()}개 {len(test)}줄, {test['날짜'].min()} ~ {test['날짜'].max()}", flush=True)
-            need(test["티커"].nunique() == len(NEW), "1주일치에서 빠진 종목 " + str(sorted(set(t for _, _, t, _ in NEW) - set(test["티커"]))))
-            # 2단계: 10년치 — 14개를 다 받은 뒤 연·월·하루 파일마다 한 번씩만 다시 올림
-            # (종목마다 올리면 파일 30개를 14번 다시 올려 40분 넘게 걸림 — 01:10 첫 실행에서 확인)
-            allrows = []
-            for no, nm, t, ex in NEW:
-                rows = history(k, no, nm, t, ex, START.replace("-", ""))
-                ds = sorted({r[3] for r in rows})
-                print(f"[10년치] {t}: {ds[0]} ~ {ds[-1]}, {len(ds)}일", flush=True)
-                allrows += rows
-            save("10년치 새 가격 14개", "", pd.DataFrame(allrows, columns=COLS), names)
-        elif mode == "공포탐욕10년":
-            fear_greed_10y(names)
         else:
             raise Stop(f"모르는 실행 이름: {mode}")
     except Stop as e:
