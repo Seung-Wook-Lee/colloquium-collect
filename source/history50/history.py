@@ -92,7 +92,10 @@ INDEX = [("^GSPC", "SPX", "us"), ("^NDX", "NDX", "us"), ("^KS200", "2001", "kr")
 def drive(action, **kw):
     r = requests.post(os.environ["DRIVE_URL"], timeout=300,
                       data=json.dumps({"token": os.environ["DRIVE_TOKEN"], "action": action, **kw}))
-    out = r.json()
+    try:
+        out = r.json()
+    except ValueError:   # 창구가 JSON이 아닌 응답(오류 화면 등)을 돌려줌 → 무엇을 돌려줬는지 기록
+        raise RuntimeError(f"드라이브 {action} 응답이 JSON 아님: HTTP {r.status_code}, 앞부분 {r.text[:500]!r}")
     if not out.get("ok"):
         raise RuntimeError(f"드라이브 {action} 실패: {out.get('error')}")
     return out
@@ -124,8 +127,9 @@ class Kis:
 
     def kr(self, code, index=False):
         rows, end = {}, pd.Timestamp.now(tz="Asia/Seoul").normalize().tz_localize(None)
+        span = 60 if index else 140   # 업종지수는 한 번에 약 50줄만 줌(12/13 140일 창으로 1,432일만 받음) → 60일 창
         while end >= pd.Timestamp(START):
-            beg = max(end - pd.Timedelta(days=140), pd.Timestamp(START))
+            beg = max(end - pd.Timedelta(days=span), pd.Timestamp(START))
             if index:
                 j = self.get("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", "FHKUP03500100", {
                     "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": beg.strftime("%Y%m%d"),
@@ -221,10 +225,37 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--folder", required=True)
     a.add_argument("--dry", action="store_true", help="받기만 하고 드라이브에 쓰지 않음")
+    a.add_argument("--check", action="store_true", help="드라이브 창구만 시험(목록 1번), 한투 접속 없음")
+    a.add_argument("--reuse", default="", help="앞 실행이 남긴 받은자료.parquet 경로: 있으면 한투에 접속하지 않음")
     a = a.parse_args()
     base = f"{ROOT}/{a.folder}"
     t0 = time.time()
+    if a.check:   # 창구가 무엇을 돌려주는지만 확인
+        r = requests.post(os.environ["DRIVE_URL"], timeout=120,
+                          data=json.dumps({"token": os.environ["DRIVE_TOKEN"], "action": "list", "path": ROOT}))
+        print(f"[창구 시험] HTTP {r.status_code}, 형식 {r.headers.get('content-type')}, 앞부분 {r.text[:800]!r}")
+        return
 
+    if a.reuse:   # 앞 실행이 남긴 자료로 드라이브 올리기만 다시 함 (한투 접속 없음)
+        new = pd.read_parquet(a.reuse)
+        uni = pd.read_parquet(a.reuse.replace("받은자료", "받은대장")).itertuples(index=False, name=None)
+        uni, report = list(uni), []
+        print(f"[다시 씀] {a.reuse} {len(new):,}줄, 한투 접속 없음")
+    else:
+        new, uni, report = fetch()
+    save(new, uni)
+    upload(a, base, new, uni, report, t0)
+
+
+def save(new, uni):
+    """받은 자료를 드라이브에 올리기 전에 실행 결과물로 먼저 남김 (드라이브가 실패해도 한투에 다시 접속하지 않게)."""
+    os.makedirs("out", exist_ok=True)
+    new.to_parquet("out/받은자료.parquet", index=False, compression="zstd")
+    pd.DataFrame(uni, columns=["번호", "기업이름", "티커", "시장", "구분"]).to_parquet("out/받은대장.parquet", index=False)
+
+
+def fetch():
+    t0 = time.time()
     uni = list(UNIVERSE) + find_etf_codes()
     kis = Kis()
     parts, report = [], []
@@ -246,6 +277,11 @@ def main():
         print(f"[지수] {tick}: {len(d)}일 {d[0] if d else '-'} ~ {d[-1] if d else '-'}")
     new = pd.concat(parts, ignore_index=True)
     print(f"[한투] 요청 {kis.n}건, 받은 줄 {len(new):,}, {time.time() - t0:.0f}초")
+    return new, uni, report
+
+
+def upload(a, base, new, uni, report, t0):
+    t1 = time.time()
 
     # 파일 나누기: 끝난 해 / 올해 끝난 달 / 이번 달 하루
     last = new["날짜"].max()
@@ -262,8 +298,9 @@ def main():
     if not a.dry:
         try:
             have = {f["name"] for f in drive("list", path=base)["files"]}
-        except RuntimeError:
-            have = set()   # 폴더가 아직 없음
+        except RuntimeError as e:
+            print(f"[드라이브] 폴더 목록 못 읽음(폴더가 아직 없으면 올릴 때 만듦): {e}")
+            have = set()
     key = ["번호", "티커", "날짜", "항목"]
     out = []
     for name, g in new.groupby("_f"):
@@ -298,6 +335,7 @@ def main():
             f.write("## 종목별 받은 기간\n\n| 번호 | 이름 | 티커 | 거래소 | 일수 | 처음 | 끝 |\n|---|---|---|---|---|---|---|\n")
             f.writelines(f"| {' | '.join(map(str, r))} |\n" for r in report)
             f.write("\n## 파일\n\n" + "\n".join(lines) + "\n")
+    print(f"[드라이브] 올리기 {time.time() - t1:.0f}초")
     print(f"[끝] {time.time() - t0:.0f}초")
 
 
