@@ -1,0 +1,41 @@
+# 유니버스 50종목 + 비교 지수 3개(S&P500·나스닥100·코스피200) 10년치 가격 받기 (source/history50/history.py)
+# 수동 실행만. 예약 없음. 다시 시도 없음. 한 번 실행 = 한투 접속 1번.
+# 상장이 늦은 종목·ETF는 상장일부터만 받음(그 전 날짜는 줄 없음 = 결측).
+name: 50종목 10년치 받기
+
+on:
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: "드라이브 '콜로키움 수집데이터' 아래 폴더 이름"
+        required: true
+        default: "1_data"
+      dry:
+        description: "true면 받기만 하고 드라이브에 쓰지 않음"
+        required: true
+        default: "false"
+
+concurrency:
+  group: history50
+  cancel-in-progress: false
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyarrow pandas requests
+      - name: 받기
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
+          python source/history50/history.py --folder "${{ inputs.folder }}" $D
