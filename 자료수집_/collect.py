@@ -86,6 +86,19 @@ def ask(method, url, **kw):
     raise Stop(f"{CUR[0]} 2번 접속 모두 안 됨: {err}")
 
 
+def part(name, fn, *a):
+    """출처 하나: 2번 접속해도 안 되면 그 출처만 결측으로 비우고 넘어감, 나머지는 계속 (대표님 12/14 08:14~08:15).
+    창구(드라이브)·한투 토큰·유니버스 파일이 없을 때만 전체를 멈춤."""
+    try:
+        return fn(*a)
+    except Stop as e:
+        if CUR[0] == "창구":
+            raise
+        MISS.append(f"{name}: {e}")
+        print(f"[결측] {name}: {e} → 비워 두고 넘어감", flush=True)
+        return None
+
+
 def need(cond, msg):
     """비어 있으면 결측 목록에 적고 False. 멈추지 않고, 다시 묻지 않는다 (대표님 12/14 01:37 대원칙)."""
     if not cond:
@@ -293,35 +306,47 @@ def series_rows(name, tick, s, item):
     return [("시장", name, tick, str(d)[:10], item, float(v)) for d, v in s.items() if str(d)[:10] >= SINCE]
 
 
-def market():
-    out = []
+def m_fred(out):
     CUR[0] = "FRED"
     for sid, name in (("DGS10", "미국채 10년 금리"), ("BAMLH0A0HYM2", "하이일드 스프레드")):
-        r = ask("GET", "https://fred.stlouisfed.org/graph/fredgraph.csv", headers=UA, params={"id": sid, "cosd": SINCE})
-        d = pd.read_csv(io.StringIO(r.text))
-        rows = series_rows(name, sid, pd.Series(d.iloc[:, 1].values, index=d.iloc[:, 0].astype(str)), "값")
-        if need(rows, f"{sid} 최근 {DAYS}일"):
-            out += rows
+        def one():
+            r = ask("GET", "https://fred.stlouisfed.org/graph/fredgraph.csv", headers=UA, params={"id": sid, "cosd": SINCE})
+            d = pd.read_csv(io.StringIO(r.text))
+            rows = series_rows(name, sid, pd.Series(d.iloc[:, 1].values, index=d.iloc[:, 0].astype(str)), "값")
+            if need(rows, f"{sid} 최근 {DAYS}일"):
+                out.extend(rows)
+        part(f"FRED {sid}", one)
+
+
+def m_cboe(out):
     CUR[0] = "Cboe"
     vix_days = []
     for sym, name in (("VIX", "VIX 변동성 지수"), ("VIX3M", "VIX 3개월 변동성 지수"), ("OVX", "원유 변동성 지수")):
-        r = ask("GET", f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{sym}_History.csv", headers=UA)
-        d = pd.read_csv(io.StringIO(r.text))
-        print(f"[Cboe] {sym} 파일 {len(r.content) // 1024}KB, {len(d)}줄 (첫 줄 {d.iloc[0, 0]}, 끝 줄 {d.iloc[-1, 0]})", flush=True)
-        d.columns = [str(c).strip().upper() for c in d.columns]
-        d.index = pd.to_datetime(d["DATE"]).dt.strftime("%Y-%m-%d")
-        cols = [(c, it) for c, it in (("OPEN", "시가"), ("HIGH", "고가"), ("LOW", "저가"), ("CLOSE", "종가")) if c in d] or [(d.columns[-1], "종가")]
-        n0 = len(out)
-        for c, it in cols:
-            out += series_rows(name, sym, d[c], it)
-        need(len(out) > n0, f"{sym} 최근 {DAYS}일")
-        if sym == "VIX":
-            vix_days = sorted(i for i in d.index if i >= SINCE)
-    for day in vix_days[-1:]:   # 주식 풋콜 비율: 그날(마지막 미국 거래일) 파일 1번
-        r = ask("GET", f"https://cdn.cboe.com/data/us/options/market_statistics/daily/{day}_daily_options", headers=UA)
-        v = [x.get("value") for x in r.json().get("ratios", []) if "EQUITY" in str(x.get("name", "")).upper()]
-        if need(v, f"CPCE {day} 주식 풋콜 칸"):
-            out += series_rows("주식 풋콜 비율", "CPCE", pd.Series({day: v[0]}), "값")
+        def one():
+            r = ask("GET", f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{sym}_History.csv", headers=UA)
+            d = pd.read_csv(io.StringIO(r.text))
+            print(f"[Cboe] {sym} 파일 {len(r.content) // 1024}KB, {len(d)}줄 (첫 줄 {d.iloc[0, 0]}, 끝 줄 {d.iloc[-1, 0]})", flush=True)
+            d.columns = [str(c).strip().upper() for c in d.columns]
+            d.index = pd.to_datetime(d["DATE"]).dt.strftime("%Y-%m-%d")
+            cols = [(c, it) for c, it in (("OPEN", "시가"), ("HIGH", "고가"), ("LOW", "저가"), ("CLOSE", "종가")) if c in d] or [(d.columns[-1], "종가")]
+            n0 = len(out)
+            for c, it in cols:
+                out.extend(series_rows(name, sym, d[c], it))
+            need(len(out) > n0, f"{sym} 최근 {DAYS}일")
+            if sym == "VIX":
+                vix_days.extend(sorted(i for i in d.index if i >= SINCE))
+        part(f"Cboe {sym}", one)
+
+    def cpce():
+        for day in vix_days[-1:]:   # 주식 풋콜 비율: 그날(마지막 미국 거래일) 파일 1번
+            r = ask("GET", f"https://cdn.cboe.com/data/us/options/market_statistics/daily/{day}_daily_options", headers=UA)
+            v = [x.get("value") for x in r.json().get("ratios", []) if "EQUITY" in str(x.get("name", "")).upper()]
+            if need(v, f"CPCE {day} 주식 풋콜 칸"):
+                out.extend(series_rows("주식 풋콜 비율", "CPCE", pd.Series({day: v[0]}), "값"))
+    part("Cboe CPCE", cpce)
+
+
+def m_cftc(out):
     CUR[0] = "CFTC"
     r = ask("GET", "https://publicreporting.cftc.gov/resource/gpe5-46if.json", headers=UA, params={
         "$where": f"cftc_contract_market_code='13874A' AND report_date_as_yyyy_mm_dd >= '{(NOW - pd.Timedelta(days=21)).strftime('%Y-%m-%d')}'",
@@ -331,14 +356,26 @@ def market():
     if need(len(d), "CFTC 최근 3주 보고"):
         d.index = pd.to_datetime(d["report_date_as_yyyy_mm_dd"]).dt.strftime("%Y-%m-%d")
         nm = "CFTC E-mini S&P500 자산운용사"
-        out += [("시장", nm, "13874A", i, "매수 계약", float(v)) for i, v in d["asset_mgr_positions_long"].items()]
-        out += [("시장", nm, "13874A", i, "매도 계약", float(v)) for i, v in d["asset_mgr_positions_short"].items()]
+        out.extend(("시장", nm, "13874A", i, "매수 계약", float(v)) for i, v in d["asset_mgr_positions_long"].items())
+        out.extend(("시장", nm, "13874A", i, "매도 계약", float(v)) for i, v in d["asset_mgr_positions_short"].items())
+
+
+def m_fg(out):
     CUR[0] = "whit3rabbit"   # 공포와 탐욕 (대표님 12/14 00:23 "그 사이트에서 가져와")
     r = ask("GET", "https://raw.githubusercontent.com/whit3rabbit/fear-greed-data/main/fear-greed.csv", headers=UA)
     d = pd.read_csv(io.StringIO(r.text))
     rows = series_rows("공포와 탐욕 지수", "CNN_FG", pd.Series(d["Fear Greed"].values, index=pd.to_datetime(d["Date"]).dt.strftime("%Y-%m-%d")), "값")
     if need(rows, f"공포와 탐욕 최근 {DAYS}일"):
-        out += rows
+        out.extend(rows)
+
+
+def market():
+    """출처마다 따로: 하나가 안 되면 그 출처만 결측, 나머지는 계속"""
+    out = []
+    m_fred(out)
+    m_cboe(out)
+    part("CFTC", m_cftc, out)
+    part("공포와 탐욕", m_fg, out)
     return pd.DataFrame(out, columns=COLS)
 
 
@@ -347,7 +384,11 @@ def move_rut():
     CUR[0] = "야후"
     out = []
     for tick, no, name in (("^MOVE", "X-MOVE", "ICE BofA MOVE Index"), ("^RUT", "X-RUT", "Russell 2000")):
-        r = ask("GET", f"https://query1.finance.yahoo.com/v8/finance/chart/{tick}", headers=UA, params={"range": "1mo", "interval": "1d"})
+        try:
+            r = ask("GET", f"https://query1.finance.yahoo.com/v8/finance/chart/{tick}", headers=UA, params={"range": "1mo", "interval": "1d"})
+        except Stop as e:
+            need(False, f"{tick} {e}")
+            continue
         res = (r.json().get("chart", {}).get("result") or [{}])[0]
         ts, cl = res.get("timestamp") or [], ((res.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
         s = {pd.Timestamp(t, unit="s", tz="America/New_York").strftime("%Y-%m-%d"): c for t, c in zip(ts, cl) if c is not None}
@@ -369,16 +410,17 @@ def main():
             uni = [x for x in allu if x[3] != "한국"] + [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")]
             uni += [x for x in NEW if x[2] != "^KS11"]
             print(f"[대상] 미국 {len(uni)}개", flush=True)
-            save("가격", "", day_only(recent_prices(Kis(), uni)), names)
-            save("시장", "시장지표_", day_only(market()), names)
-            save("MOVE·러셀2000", "move_배당_", day_only(move_rut()), names)
+            part("한투 미국 가격", lambda: save("가격", "", day_only(recent_prices(Kis(), uni)), names))
+            part("시장 지표", lambda: save("시장", "시장지표_", day_only(market()), names))
+            part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", day_only(move_rut()), names))
         elif mode == "저녁":   # 그날 한국 장 하루 (순매수는 한투가 15:40~24:00에만 줌)
             kr = [x for x in allu if x[3] == "한국"]
             uni = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]
             print(f"[대상] 한국 {len(uni)}개, 순매수 {len(kr)}개", flush=True)
-            k = Kis()
-            save("가격", "", day_only(recent_prices(k, uni)), names)
-            save("순매수", "수급_", day_only(flows(k, kr)), names)
+            k = part("한투 토큰", Kis)
+            if k is not None:
+                part("한투 한국 가격", lambda: save("가격", "", day_only(recent_prices(k, uni)), names))
+                part("한투 순매수", lambda: save("순매수", "수급_", day_only(flows(k, kr)), names))
         else:
             raise Stop(f"모르는 실행 이름: {mode}")
     except Stop as e:
