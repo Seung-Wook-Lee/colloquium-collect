@@ -407,9 +407,6 @@ def quant_store(U, Cl, Vo, F):
     day = Cl.dropna(how="all").index.max()
     name = f"QuantCenter_daily_{day:%Y%m%d}.parquet"
     have = {f["name"] for f in drive("list", path=OUT).get("files", [])}
-    if "QuantCenter.parquet" in have:   # 70만 줄 옛 저장본: 읽지 않고 휴지통으로 (대표님 12/14 05:09 "70만줄 지워")
-        drive("trash", path=f"{OUT}/QuantCenter.parquet")
-        print("[지움] everydaydata/QuantCenter.parquet (70만 줄 옛 저장본) → 휴지통", flush=True)
     C = Cl.iloc[-QT.KEEP:]   # 그날 계산에 필요한 기간만 (1000일선 + 12개월)
     V = Vo.reindex(C.index)
     H, miss = QT.compute(U, C, V, F, since=C.index[-2])
