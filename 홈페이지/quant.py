@@ -1,0 +1,254 @@
+"""퀀트센터: 공식 9개가 종목마다 날마다 의견(매수 1 · 중립 0 · 매도 −1)을 냄 (대표님 12/14 04:37~04:42)
+
+대원칙: 자료가 모자라거나 비면 그 칸만 결측(빈칸)으로 두고 넘어감. 다시 묻지 않음.
+1/3 나누기는 같은 날, 같은 시장(미국·한국) 안에서 함. 50종목 모두(지수 ETF 포함).
+
+ 1 Time-Series Momentum      Moskowitz·Ooi·Pedersen 2012 JFE   12개월 수익률 > 0 매수, < 0 매도
+ 2 Maximum Drawdown Momentum Choi 2021 JRFM                    12개월 최대 낙폭 작은 1/3 매수, 큰 1/3 매도
+ 3 Residual Momentum         Blitz·Huij·Martens 2011 JEF       36개월 시장 회귀 잔차의 12-1개월 합 ÷ 표준편차, 상위 1/3 매수
+ 4 150-Day Moving Average    Brock·Lakonishok·LeBaron 1992 JF  종가 > 150일선 매수(초록불), 아래 매도
+ 5 Frog-in-the-Pan           Da·Gurun·Warachka 2014 RFS        12-1개월 오른 종목 중 꾸준한 쪽 매수, 내린 종목 중 꾸준한 쪽 매도
+ 6 Return Seasonality        Heston·Sadka 2008 JFE             지난 해들(최대 9개 해, 최소 3개 해) 같은 달 평균 수익률 상위 1/3 매수
+ 7 Trend Factor              Han·Zhou·Zhu 2016 JFE             이동평균 11개(3~1000일)÷가격으로 월마다 횡단 회귀, 지난 12개월 계수 평균 × 오늘 값 = 기대 수익, 상위 1/3 매수
+ 8 High-Volume Return Premium Gervais·Kaniel·Mingelgrin 2001 JF 오늘 거래량이 최근 50거래일 중 가장 큼 매수, 가장 작음 매도
+ 9 Price Momentum and Trading Volume Lee·Swaminathan 2000 JF   6개월 상위 1/3 중 회전율 낮은 쪽 매수, 하위 1/3 중 회전율 높은 쪽 매도 (회전율 = 거래량 ÷ 주식 수)
+ 참고 Hierarchical Risk Parity López de Prado 2016 JPM          매수 의견이 많은 종목들 사이의 비중 (1년 상관)
+"""
+import numpy as np
+import pandas as pd
+
+NAMES = {1: "Time-Series Momentum", 2: "Maximum Drawdown Momentum", 3: "Residual Momentum", 4: "150-Day Moving Average",
+         5: "Frog-in-the-Pan", 6: "Return Seasonality", 7: "Trend Factor", 8: "High-Volume Return Premium",
+         9: "Price Momentum and Trading Volume"}
+KO = {1: "시계열 모멘텀", 2: "최대 낙폭 모멘텀", 3: "잔차 모멘텀", 4: "150일 이동평균선", 5: "꾸준함 모멘텀", 6: "수익률 계절성",
+      7: "추세 요인", 8: "거래량 급증 프리미엄", 9: "거래량 모멘텀"}
+RULES = [(f"{NAMES[i]} ({KO[i]})", r, s) for i, r, s in [
+    (1, "12개월 수익률 > 0 매수, < 0 매도", "Moskowitz·Ooi·Pedersen (2012), Time Series Momentum, JFE"),
+    (2, "12개월 최대 낙폭이 같은 시장 안 작은 1/3 매수, 큰 1/3 매도", "Choi (2021), Maximum Drawdown, Recovery, and Momentum, JRFM"),
+    (3, "36개월 시장 회귀 잔차의 12-1개월 합 ÷ 표준편차, 같은 시장 안 상위 1/3 매수·하위 1/3 매도", "Blitz·Huij·Martens (2011), Residual Momentum, J. Empirical Finance"),
+    (4, "종가가 150일선 위 매수(초록불), 아래 매도", "Brock·Lakonishok·LeBaron (1992), Simple Technical Trading Rules…, JF"),
+    (5, "12-1개월 오른 종목 중 꾸준히 오른 쪽(정보 불연속성 ID 낮은 쪽) 매수, 내린 종목 중 꾸준히 내린 쪽 매도", "Da·Gurun·Warachka (2014), Frog in the Pan, RFS"),
+    (6, "지난 해들(최대 9개 해, 최소 3개 해) 같은 달 평균 수익률이 같은 시장 안 상위 1/3 매수·하위 1/3 매도", "Heston·Sadka (2008) JFE; Keloharju·Linnainmaa·Nyberg (2016) JF"),
+    (7, "이동평균 11개(3·5·10·20·50·100·200·400·600·800·1000일) ÷ 가격으로 월마다 횡단 회귀, 지난 12개월 계수 평균으로 기대 수익, 상위 1/3 매수·하위 1/3 매도", "Han·Zhou·Zhu (2016), A Trend Factor, JFE"),
+    (8, "오늘 거래량이 최근 50거래일 중 가장 큼 매수, 가장 작음 매도", "Gervais·Kaniel·Mingelgrin (2001), The High-Volume Return Premium, JF"),
+    (9, "6개월 수익률 상위 1/3 중 회전율 낮은 쪽 매수, 하위 1/3 중 회전율 높은 쪽 매도. 회전율 = 거래량 ÷ 주식 수(기업자료_), 주식 수 없는 종목은 결측", "Lee·Swaminathan (2000), Price Momentum and Trading Volume, JF"),
+]]
+IDX = {"미국": "^GSPC", "한국": "^KS11"}
+TF_L = [3, 5, 10, 20, 50, 100, 200, 400, 600, 800, 1000]
+
+
+def tert(S):
+    """같은 날 안에서 상위 1/3 = 1, 하위 1/3 = −1, 가운데 0, 결측 그대로"""
+    r = S.rank(axis=1, pct=True)
+    n = S.notna().sum(axis=1)
+    o = pd.DataFrame(np.where(r > 2 / 3, 1.0, np.where(r <= 1 / 3, -1.0, 0.0)), index=S.index, columns=S.columns)
+    o[S.isna()] = np.nan
+    o[n < 3] = np.nan
+    return o
+
+
+def below_median(S, mask):
+    """mask 안 종목끼리 그날 중앙값 이하인가"""
+    med = S.where(mask).median(axis=1)
+    return S.le(med, axis=0)
+
+
+def residual_monthly(C, ix):
+    M = C.resample("ME").last().pct_change(fill_method=None)
+    m = ix.resample("ME").last().pct_change(fill_method=None)
+    out = pd.DataFrame(np.nan, index=M.index, columns=M.columns)
+    for i in range(36, len(M)):
+        x = m.iloc[i - 35:i + 1]
+        for t in M.columns:
+            y = M[t].iloc[i - 35:i + 1]
+            ok = x.notna() & y.notna()
+            if ok.sum() < 36:
+                continue
+            b = np.polyfit(x[ok], y[ok], 1)
+            e = (y - (b[1] + b[0] * x))[ok]
+            e = e.iloc[-12:-1]
+            sd = e.std()
+            out.iloc[i, out.columns.get_loc(t)] = e.sum() / sd if sd else np.nan
+    return out
+
+
+def seasonal_monthly(C):
+    M = C.resample("ME").last().pct_change(fill_method=None)
+    lags = [M.shift(12 * k) for k in range(1, 10)]
+    st = pd.concat(lags, keys=range(9)).groupby(level=1)
+    avg, cnt = st.mean(), st.count()
+    return avg.where(cnt >= 3)   # 그 달 끝 기준: 지난 해들 같은 달 평균 (그 달 안의 날에 씀)
+
+
+def trend_daily(C):
+    A = {L: C.rolling(L, min_periods=L).mean() / C for L in TF_L}
+    me = C.resample("ME").last().index
+    days = C.index
+    last = [days[days <= d].max() for d in me if (days <= d).any()]
+    R1 = C.reindex(last).pct_change(fill_method=None).shift(-1)   # 다음 달 수익
+    betas = {}
+    for d in last:
+        X = np.column_stack([A[L].loc[d].values for L in TF_L])
+        y = R1.loc[d].values
+        ok = np.isfinite(X).all(axis=1) & np.isfinite(y)
+        if ok.sum() < len(TF_L) + 3:
+            continue
+        Xo = np.column_stack([np.ones(ok.sum()), X[ok]])
+        betas[d] = np.linalg.lstsq(Xo, y[ok], rcond=None)[0][1:]
+    if len(betas) < 12:
+        return pd.DataFrame(np.nan, index=C.index, columns=C.columns)
+    B = pd.DataFrame(betas, index=TF_L).T.sort_index()
+    Bm = B.rolling(12, min_periods=12).mean().shift(1)   # 그 달 회귀는 다음 달 수익을 알아야 하므로 한 달 늦게 씀
+    Bd = Bm.reindex(C.index, method="ffill")
+    E = sum(A[L].mul(Bd[L], axis=0) for L in TF_L)
+    return E
+
+
+def market_ops(C, V, ix, sh):
+    """시장 하나(같은 달력)의 공식별 의견·점수 → {번호: (점수, 의견)}"""
+    out = {}
+    R = C.pct_change(fill_method=None)
+    # 1
+    s1 = C / C.shift(252) - 1
+    out[1] = (s1, np.sign(s1).where(s1.notna()))
+    # 2
+    dd = C / C.rolling(252, min_periods=200).max() - 1
+    s2 = dd.rolling(252, min_periods=200).min()
+    out[2] = (s2, tert(s2))
+    # 3
+    s3 = residual_monthly(C, ix).reindex(C.index, method="ffill")
+    out[3] = (s3, tert(s3))
+    # 4
+    ma = C.rolling(150, min_periods=150).mean()
+    s4 = C / ma - 1
+    out[4] = (s4, np.sign(s4).where(s4.notna()))
+    # 5
+    ret = C.shift(21) / C.shift(252) - 1
+    pos = (R > 0).astype(float).where(R.notna()).rolling(231, min_periods=200).mean().shift(21)
+    neg = (R < 0).astype(float).where(R.notna()).rolling(231, min_periods=200).mean().shift(21)
+    ID = np.sign(ret) * (neg - pos)
+    win, lose = ret > 0, ret < 0
+    o5 = pd.DataFrame(0.0, index=C.index, columns=C.columns)
+    o5[win & below_median(ID, win)] = 1.0
+    o5[lose & below_median(ID, lose)] = -1.0
+    o5[ID.isna()] = np.nan
+    out[5] = (ID, o5)
+    # 6
+    sm = seasonal_monthly(C)
+    per = C.index.to_period("M")
+    s6 = sm.set_axis(sm.index.to_period("M")).reindex(per).set_axis(C.index)
+    out[6] = (s6, tert(s6))
+    # 7
+    s7 = trend_daily(C)
+    out[7] = (s7, tert(s7))
+    # 8
+    Vv = V.where(V > 0)
+    hi, lo = Vv.rolling(50, min_periods=50).max(), Vv.rolling(50, min_periods=50).min()
+    o8 = pd.DataFrame(0.0, index=C.index, columns=C.columns)
+    o8[Vv >= hi] = 1.0
+    o8[Vv <= lo] = -1.0
+    o8[hi.isna() | Vv.isna()] = np.nan
+    out[8] = (Vv / Vv.rolling(50, min_periods=50).mean(), o8)
+    # 9
+    r6 = C / C.shift(126) - 1
+    shd = (sh.reindex(sh.index.union(C.index)).ffill().reindex(index=C.index, columns=C.columns)
+           if len(sh) else pd.DataFrame(np.nan, index=C.index, columns=C.columns))
+    to = (V / shd).rolling(126, min_periods=100).mean()
+    t6 = tert(r6)
+    lowto = below_median(to, to.notna())
+    o9 = pd.DataFrame(0.0, index=C.index, columns=C.columns)
+    o9[(t6 == 1) & lowto] = 1.0
+    o9[(t6 == -1) & ~lowto & to.notna()] = -1.0
+    o9[to.isna() | r6.isna()] = np.nan
+    out[9] = (to, o9)
+    return out
+
+
+def shares(F):
+    s = F[F["항목"] == "주식수"].copy()
+    if not len(s):
+        return pd.DataFrame()
+    s["날짜"] = pd.to_datetime(s["날짜"].astype(str).str[:10])
+    s["티커"] = s["티커"].astype(str)
+    return s.pivot_table(index="날짜", columns="티커", values="값", aggfunc="last").sort_index()
+
+
+def compute(U, Cl, Vo, F, since=None):
+    """긴 표(날짜·티커·기업이름·공식·점수·의견). since가 있으면 그 날 뒤만."""
+    sh = shares(F)
+    names = dict(zip(U["티커"].astype(str), U["기업이름"]))
+    rows = []
+    miss = []
+    for mkt, ix_t in IDX.items():
+        ts = [str(t) for t in U.loc[U["시장"] == mkt, "티커"] if str(t) in Cl]
+        if ix_t not in Cl:
+            miss.append(f"퀀트 {mkt}: 지수 {ix_t} 없음 → 3번 잔차 모멘텀 결측")
+        base = Cl[ix_t].dropna().index if ix_t in Cl else Cl[ts].dropna(how="all").index
+        C = Cl.reindex(index=base, columns=ts)
+        V = Vo.reindex(index=base, columns=ts)
+        ix = Cl[ix_t].reindex(base) if ix_t in Cl else pd.Series(np.nan, index=base)
+        for k, (s, o) in market_ops(C, V, ix, sh).items():
+            if since is not None:
+                s, o = s[s.index > since], o[o.index > since]
+            d = pd.DataFrame({"점수": s.stack(future_stack=True), "의견": o.reindex_like(s).stack(future_stack=True)}).reset_index()
+            d.columns = ["날짜", "티커", "점수", "의견"]
+            d = d[d["의견"].notna() | d["점수"].notna()]
+            d["공식"] = k
+            rows.append(d)
+    out = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["날짜", "티커", "점수", "의견", "공식"])
+    out["기업이름"] = out["티커"].map(names)
+    out["점수"] = out["점수"].astype("float32")
+    out = out[["날짜", "티커", "기업이름", "공식", "점수", "의견"]].sort_values(["날짜", "공식", "티커"])
+    return out, miss
+
+
+def latest(H, U):
+    """시장마다 가장 최근 날의 의견 표 (행 = 종목, 열 = 공식 1~9)"""
+    tabs = {}
+    for mkt in ("미국", "한국"):
+        ts = set(U.loc[U["시장"] == mkt, "티커"].astype(str))
+        h = H[H["티커"].isin(ts)]
+        if not len(h):
+            tabs[mkt] = (None, pd.DataFrame())
+            continue
+        day = h["날짜"].max()
+        p = h[h["날짜"] == day].pivot_table(index="티커", columns="공식", values="의견", aggfunc="last")
+        p = p.reindex(columns=range(1, 10))
+        nm = dict(zip(U["티커"].astype(str), U["기업이름"]))
+        p.insert(0, "이름", [nm.get(t, t) for t in p.index])
+        p["매수 수"] = (p[list(range(1, 10))] == 1).sum(axis=1)
+        p["매도 수"] = (p[list(range(1, 10))] == -1).sum(axis=1)
+        p["계산된 수"] = p[list(range(1, 10))].notna().sum(axis=1)
+        tabs[mkt] = (day, p.sort_values(["매수 수", "매도 수"], ascending=[False, True]))
+    return tabs
+
+
+def hrp(Cl, picks, day):
+    """참고: HRP 비중 (López de Prado 2016). 1년 일별 수익률 상관."""
+    from scipy.cluster.hierarchy import leaves_list, linkage
+    from scipy.spatial.distance import squareform
+    R = Cl.reindex(columns=picks).loc[:day].pct_change(fill_method=None).iloc[-252:].dropna(axis=1, thresh=200).fillna(0)
+    if R.shape[1] < 2:
+        return pd.Series(dtype=float)
+    cov, corr = R.cov(), R.corr()
+    dist = np.sqrt(((1 - corr) / 2).clip(lower=0))
+    order = list(R.columns[leaves_list(linkage(squareform(dist.values, checks=False), "single"))])
+    w = pd.Series(1.0, index=order)
+    stack = [order]
+    while stack:
+        c = stack.pop()
+        if len(c) < 2:
+            continue
+        a, b = c[:len(c) // 2], c[len(c) // 2:]
+
+        def cv(x):
+            cc = cov.loc[x, x]
+            iv = 1 / np.diag(cc)
+            iv /= iv.sum()
+            return float(iv @ cc.values @ iv)
+        va, vb = cv(a), cv(b)
+        al = 1 - va / (va + vb)
+        w[a] *= al
+        w[b] *= 1 - al
+        stack += [a, b]
+    return w.sort_values(ascending=False)

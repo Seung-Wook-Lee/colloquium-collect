@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import centers as X  # noqa: E402
 import cta as C  # noqa: E402
 import page as P  # noqa: E402
+import quant as QT  # noqa: E402
 import turning as TB  # noqa: E402
 
 ROOT = "콜로키움 수집데이터"
@@ -359,27 +360,65 @@ def section_flow(Fd, now):
     return P.section(4, "Flow Analysis Center", "미국장 수급 먼저, 한국장 수급 다음 — 대표님 12/14 01:34", body), card, [b for b in (b_cta, b_ratio, b_dg) if b]
 
 
-def section_quant(Q):
-    on_mom = int((Q.get("2 시계열 모멘텀", pd.Series(dtype=float)) == 1).sum())
-    have = int(Q.get("2 시계열 모멘텀", pd.Series(dtype=float)).notna().sum())
-    a_today = Q.loc[Q.get("4-A 오늘", pd.Series(dtype=float)) == 1, "이름"].tolist() if len(Q) else []
-    b_today = Q.loc[Q.get("4-B 오늘", pd.Series(dtype=float)) == 1, "이름"].tolist() if len(Q) else []
-    Qs = Q.copy()
-    for c in ("2 시계열 모멘텀", "4-A 오늘", "4-B 오늘"):
-        if c in Qs:
-            Qs[c] = Qs[c].map(lambda x: "매수" if x == 1 else ("—" if x != x else "아님"))
-    cols = ["이름", "티커", "기준일", "2 시계열 모멘텀", "12개월 수익률", "150일선 대비", "4-A 오늘", "4-A 마지막", "4-B 오늘", "4-B 마지막"]
-    hi = lambda c, x: ("up" if x > 0 else "dn") if c in ("12개월 수익률", "150일선 대비") else ""  # noqa: E731
-    body = (f"<div class='ts-big'><div class='k'><b>{on_mom} / {have}</b><span>시계열 모멘텀 매수 상태 종목 수</span></div>"
-            f"<div class='k'><b>{len(a_today)}</b><span>오늘 150일선 돌파(4-A)</span></div><div class='k'><b>{len(b_today)}</b><span>오늘 150일선 되돌림(4-B)</span></div></div>"
-            + (f"<div class='ts-note'>오늘 4-A: {', '.join(a_today)}</div>" if a_today else "")
-            + (f"<div class='ts-note'>오늘 4-B: {', '.join(b_today)}</div>" if b_today else "")
-            + "<div class='ts-note'>1번 Momentum Transformer와 3번 차트 그림 CNN은 학습이 필요한 모델이라 아직 결과가 없습니다.</div>"
-            + "<h4>미국</h4>" + P.table(Qs[Qs["시장"] == "미국"], cols, hi=hi) + "<h4>한국</h4>" + P.table(Qs[Qs["시장"] == "한국"], cols, hi=hi)
-            + "<h4>모델</h4>" + P.rules(X.QUANT))
-    card = P.card(5, "Quant Center", f"{on_mom}", f"/{have}", "시계열 모멘텀 매수 상태 종목 수",
-                  [("오늘 150일선", f"돌파 {len(a_today)} · 되돌림 {len(b_today)}"), ("모델", "4개 중 2개 계산 (학습 모델 2개는 학습 전)")])
-    return P.section(5, "Quant Center", "퀀트 모델 4개 — 깃랩 #quant_test(12/9) 압축본", body), card
+def section_quant(tabs, w):
+    days = [d for d, _ in tabs.values() if d is not None]
+    cols = ["이름"] + [str(i) for i in range(1, 10)] + ["매수 수", "매도 수"]
+    word = {1.0: "매수", -1.0: "매도", 0.0: "—"}
+    hi = lambda c, x: ""  # noqa: E731
+    body = ""
+    top = []
+    for mkt in ("미국", "한국"):
+        day, p = tabs.get(mkt, (None, pd.DataFrame()))
+        if day is None or not len(p):
+            body += f"<h4>{mkt}</h4><div class='ts-note'>자료 없음 (결측)</div>"
+            continue
+        t = p.copy()
+        t.columns = [str(c) for c in t.columns]
+        for i in range(1, 10):
+            t[str(i)] = t[str(i)].map(lambda x: word.get(x, ""))
+        html = P.table(t, cols, {"매수 수": "{:.0f}", "매도 수": "{:.0f}"}, hi)
+        html = html.replace("<td class=''>매수</td>", "<td class='qb'>매수</td>").replace("<td class=''>매도</td>", "<td class='qs'>매도</td>")
+        body += f"<h4>{mkt} — 기준일 {day:%Y-%m-%d}</h4>" + html
+        top += [f"{r['이름']} {int(r['매수 수'])}" for _, r in p.head(3).iterrows()]
+    if w is not None and len(w):
+        wt = pd.DataFrame({"이름": w.index, "비중(%)": (w.values * 100)})
+        body += ("<h4>참고 — Hierarchical Risk Parity (계층적 위험 균형)</h4>"
+                 "<div class='ts-note'>공식 9개 중 매수 의견 5개 이상인 종목들 사이의 비중입니다 (1년 일별 수익률 상관, López de Prado 2016).</div>"
+                 + P.table(wt, ["이름", "비중(%)"], {"비중(%)": "{:.1f}"}))
+    body += "<h4>공식</h4>" + P.rules(QT.RULES)
+    n_buy = sum(int((p["매수 수"] >= 5).sum()) for d, p in tabs.values() if d is not None and len(p))
+    card = P.card(5, "Quant Center", f"{n_buy}", "종목", "공식 9개 중 매수 의견 5개 이상",
+                  [("가장 많은 매수", " · ".join(top[:3]) or "—")])
+    sub = "공식 9개가 종목마다 날마다 의견 — 매수 초록, 매도 핑크 (대표님 12/14 04:42)"
+    return P.section(5, "Quant Center", sub, body), card
+
+
+def quant_store(U, Cl, Vo, F):
+    """everydaydata/QuantCenter.parquet: 지난 의견은 그대로 두고 새 날만 계산해 붙임 (대표님 12/14 04:40)"""
+    path = f"{OUT}/QuantCenter.parquet"
+    old = drive("get", path=path)
+    if old.get("found"):
+        H0 = pd.read_parquet(io.BytesIO(base64.b64decode(old["data"])))
+        H0["날짜"] = pd.to_datetime(H0["날짜"])
+        since = H0["날짜"].max()
+        new, miss = QT.compute(U, Cl, Vo, F, since=since)
+        H = pd.concat([H0, new], ignore_index=True)
+        print(f"[퀀트] 저장본 {len(H0):,}줄 (~{since:%Y-%m-%d}) + 새 날 {len(new):,}줄", flush=True)
+    else:
+        H, miss = QT.compute(U, Cl, Vo, F)
+        new = H
+        print(f"[퀀트] 저장본 없음 → 처음 한 번 전체 계산 {len(H):,}줄", flush=True)
+    MISS.extend(miss)
+    if len(new):
+        buf = io.BytesIO()
+        H.to_parquet(buf, index=False, compression="zstd")
+        put_bytes(path, buf.getvalue())
+        print(f"[저장] everydaydata/QuantCenter.parquet {len(H):,}줄, {H['날짜'].min():%Y-%m-%d} ~ {H['날짜'].max():%Y-%m-%d}", flush=True)
+    tabs = QT.latest(H, U)
+    picks = [t for d, p in tabs.values() if d is not None for t in p.index[p["매수 수"] >= 5]]
+    day = max(d for d, _ in tabs.values() if d is not None)
+    w = QT.hrp(Cl, picks, day) if len(picks) >= 2 else None
+    return tabs, w
 
 
 def safe(name, f, *a):
@@ -449,8 +488,14 @@ def main():
             sec["4"], c4, pg4 = s4
             cards.append(c4)
             pages.append({"no": 4, "name": "Flow Analysis Center", "url": "", "pages": pg4})
-        Q = safe("퀀트", X.quant, U, Cl, Lo)
-        s5 = safe("퀀트 화면", section_quant, Q) if Q is not None else None
+        try:
+            tabs, w = quant_store(U, Cl, Vo, F)
+        except Stop:
+            raise
+        except Exception as e:   # noqa: BLE001
+            raise Stop(f"퀀트 계산 실패: {type(e).__name__}: {str(e)[:200]}")
+        # 계산이 실패하면 safe로 넘기지 않고 바로 멈추고 보고 (대표님 12/14 04:45)
+        s5 = safe("퀀트 화면", section_quant, tabs, w) if tabs else None
         if s5:
             sec["5"], c5 = s5
             cards.append(c5)
