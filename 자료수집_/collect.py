@@ -2,15 +2,16 @@
 
 실행 (하루 2번, 대표님 12/14 01:30)
   아침 8시: 밤사이 미국 장 하루 — 미국 가격, VIX·VIX3M·OVX·풋콜, 하이일드·10년물, CFTC, 공포와 탐욕, MOVE·러셀2000
-  저녁 8시: 그날 한국 장 하루 — 한국 종목·ETF 가격, 코스피200·코스피, 외국인·기관 순매수(수급_ 파일)
+  저녁 8시: 그날 한국 장 하루 — 한국 종목·ETF 가격, 코스피200·코스피, 외국인·기관·개인 순매수(시장 전체 + 종목, 수급_ 파일)
   조회는 주말·휴일을 넘기려 최근 며칠 구간으로 묻고, 자료마다 마지막 날 하루만 붙인다.
   (DB 10년치 채우기 코드는 12/14 01:24 다 채운 뒤 지움 — 대표님 01:23)
 
 모든 코드의 기본 (대표님 12/13·12/14)
   1. 매일 수집은 그날 것만 받는다 (12/14 01:22).
   2. 모든 요청은 ask() 하나로: 접속이 안 되면(접속 실패·HTTP 오류) 딱 1번만 더 해 보고, 그래도 안 되면 멈춘다.
-  3. 접속은 됐는데 거절·빈 답·자료 없음이면 다시 묻지 않고 "없다"는 에러를 내고 멈춘다. 다른 곳에서 찾지 않는다.
-     실행은 실패로 끝나 깃허브가 알린다.
+  3. ★대원칙 (대표님 12/14 01:37): 비어 있거나 없으면 그냥 넘어가고 결측치로 비워 둔다.
+     다시 묻지 않고, 다른 곳에서 찾지 않고, 실행을 멈추지도 않는다. 빈 것은 '결측' 목록에 적어 나중에 검토한다.
+     (상장 전 날짜, 휴장일, 한투 거절·빈 답 모두 같다.)
   4. 10년치를 다시 받지 않는다. 최근 며칠만 묻고, 드라이브에 이미 있는 (티커·항목·날짜)는 버린다.
   5. 받은 묶음(가격, 시장, MOVE)은 받자마자 드라이브에 올린다.
 
@@ -59,8 +60,11 @@ N = {}
 CUR = ["창구"]
 
 
+MISS = []   # 결측 목록 (대표님 12/14 01:37: 비면 비워 두고 나중에 검토)
+
+
 class Stop(Exception):
-    """1번 시도해서 안 됨 또는 자료 없음: 다시 시도하지 않고 멈춘다."""
+    """접속이 2번 모두 안 됨: 멈춘다. (자료가 비어 있는 것은 멈추지 않는다 — need())"""
 
 
 def ask(method, url, **kw):
@@ -83,8 +87,11 @@ def ask(method, url, **kw):
 
 
 def need(cond, msg):
+    """비어 있으면 결측 목록에 적고 False. 멈추지 않고, 다시 묻지 않는다 (대표님 12/14 01:37 대원칙)."""
     if not cond:
-        raise Stop(f"{CUR[0]} 자료 없음: {msg}")
+        MISS.append(f"{CUR[0]}: {msg}")
+        print(f"[결측] {CUR[0]}: {msg} → 비워 두고 넘어감", flush=True)
+    return bool(cond)
 
 
 # ---------------- 드라이브 창구 ----------------
@@ -103,7 +110,7 @@ def drive(action, **kw):
 def get_parquet(name):
     out = drive("get", path=f"{FOLDER}/{name}")
     if not out.get("found"):
-        raise Stop(f"창구 자료 없음: {name}")
+        raise Stop(f"창구 자료 없음: {name}")   # 유니버스 파일이 없으면 무엇을 받을지 모르므로 멈춤
     return pd.read_parquet(io.BytesIO(base64.b64decode(out["data"])))
 
 
@@ -123,7 +130,8 @@ def file_for(prefix, d, names):
 
 def save(kind, prefix, new, names):
     """new 줄을 날짜에 맞는 파일(연·월·하루)에 붙여 다시 올린다. 이미 있는 (티커·항목·날짜)는 버린다."""
-    need(not new.empty, f"{kind} 받은 줄 0")
+    if not need(not new.empty, f"{kind} 받은 줄 0"):
+        return
     new = new[COLS].copy()
     new["날짜"] = new["날짜"].astype(str)
     new = new.drop_duplicates(["티커", "항목", "날짜"], keep="last")
@@ -152,7 +160,8 @@ class Kis:
         self.key, self.secret = os.environ["KIS_APP_KEY"], os.environ["KIS_APP_SECRET"]
         r = ask("POST", f"{KIS}/oauth2/tokenP", json={"grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret})
         self.token = r.json().get("access_token")
-        need(self.token, f"토큰 {r.text[:200]!r}")
+        if not self.token:
+            raise Stop(f"한투 토큰 못 받음 {r.text[:200]!r}")   # 토큰이 없으면 아무것도 못 받으므로 멈춤
         print("[한투] 접속 1번 (토큰 받음)", flush=True)
 
     def get(self, path, tr_id, params, what):
@@ -161,7 +170,8 @@ class Kis:
         time.sleep(0.1)   # 한투 초당 요청 한도 (대표님 12/13 23:59 "요청 사이를 띄워")
         j = ask("GET", f"{KIS}{path}", headers=h, params=params).json()
         if j.get("rt_cd") != "0":
-            raise Stop(f"한투 거절: {what} {tr_id} {j.get('msg_cd')} {j.get('msg1')}")
+            need(False, f"한투 거절 {what} {tr_id} {j.get('msg_cd')} {j.get('msg1')}")
+            return {}
         return j
 
 
@@ -186,6 +196,49 @@ def us_daily(k, ex, tick, bymd):
     ks = ("open", "high", "low", "clos", "tvol")
     return {x["xymd"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
             if x.get("xymd") and str(x.get("clos")).strip() not in ("", "0", "0.0000")}
+
+
+FLOW = {"frgn_ntby_tr_pbmn": "외국인 순매수(백만원)", "orgn_ntby_tr_pbmn": "기관 순매수(백만원)", "prsn_ntby_tr_pbmn": "개인 순매수(백만원)"}
+MKT_FLOW = (("코스피", "KOSPI", "0001", "KSP"), ("코스닥", "KOSDAQ", "1001", "KSQ"))
+
+
+def flow_rows(no, name, tick, rows):
+    """한투 투자자 순매수 줄 → 6칸 (최근 DAYS일, 값이 비거나 모두 0인 줄은 결측으로 둠)"""
+    out = []
+    for x in ([rows] if isinstance(rows, dict) else (rows or [])):
+        d = str(x.get("stck_bsop_date") or "")
+        if len(d) != 8 or f"{d[:4]}-{d[4:6]}-{d[6:]}" < SINCE:
+            continue
+        v = {}
+        for c, it in FLOW.items():
+            try:
+                v[it] = num(x.get(c))
+            except (TypeError, ValueError):
+                pass
+        if v and any(a != 0 for a in v.values()):
+            out += [(no, name, tick, f"{d[:4]}-{d[4:6]}-{d[6:]}", it, a) for it, a in v.items()]
+    return out
+
+
+def flows(k, kr):
+    """그날 한국 장 투자자별 순매수(외국인·기관·개인): 시장 전체(코스피·코스닥) + 한국 종목마다 1번 (한투 15:40~24:00에만 줌)"""
+    today = NOW.strftime("%Y%m%d")
+    out = []
+    for name, tick, iscd, m in MKT_FLOW:   # 시장 전체 (FHPTJ04040000)
+        j = k.get("/uapi/domestic-stock/v1/quotations/inquire-investor-daily-by-market", "FHPTJ04040000", {
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_INPUT_DATE_1": today,
+            "FID_INPUT_ISCD_1": m, "FID_INPUT_DATE_2": today, "FID_INPUT_ISCD_2": iscd}, f"{name} 시장 순매수")
+        rows = flow_rows("시장", name, tick, j.get("output") or j.get("output1"))
+        if need(rows, f"{name} 시장 순매수 최근 {DAYS}일"):
+            out += rows
+    for no, name, tick, _ in kr:          # 종목마다 (FHPTJ04160001)
+        j = k.get("/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily", "FHPTJ04160001", {
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": today,
+            "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""}, f"{name}({tick}) 순매수")
+        rows = flow_rows(no, name, tick, j.get("output2"))
+        if need(rows, f"{name}({tick}) 순매수 최근 {DAYS}일"):
+            out += rows
+    return pd.DataFrame(out, columns=COLS)
 
 
 def rows_of(no, name, tick, data):
@@ -218,9 +271,20 @@ def recent_prices(k, uni):
                 data = {d: v for d, v in us_daily(k, ex, tick, "").items() if d >= beg}
                 if data:
                     break
-        need(data, f"{name}({tick}) 최근 {DAYS}일 가격")
+        if not need(data, f"{name}({tick}) 최근 {DAYS}일 가격"):
+            continue
         out += rows_of(no, name, tick, data)
     return pd.DataFrame(out, columns=COLS)
+
+
+def day_only(df):
+    """매일 수집은 그날 것만 (대표님 12/14 01:22): 자료마다(티커·항목) 가장 마지막 날 하루 줄만 남긴다."""
+    if df.empty:
+        return df
+    last = df.groupby(["티커", "항목"])["날짜"].transform("max")
+    out = df[df["날짜"] == last]
+    print(f"[그날 것만] {len(df)}줄 중 {len(out)}줄 (날짜: {', '.join(sorted(out['날짜'].unique()))})", flush=True)
+    return out
 
 
 # ---------------- 시장 (센터 목록이 쓰는 것만) ----------------
@@ -236,8 +300,8 @@ def market():
         r = ask("GET", "https://fred.stlouisfed.org/graph/fredgraph.csv", headers=UA, params={"id": sid, "cosd": SINCE})
         d = pd.read_csv(io.StringIO(r.text))
         rows = series_rows(name, sid, pd.Series(d.iloc[:, 1].values, index=d.iloc[:, 0].astype(str)), "값")
-        need(rows, f"{sid} 최근 {DAYS}일")
-        out += rows
+        if need(rows, f"{sid} 최근 {DAYS}일"):
+            out += rows
     CUR[0] = "Cboe"
     vix_days = []
     for sym, name in (("VIX", "VIX 변동성 지수"), ("VIX3M", "VIX 3개월 변동성 지수"), ("OVX", "원유 변동성 지수")):
@@ -256,25 +320,25 @@ def market():
     for day in vix_days[-1:]:   # 주식 풋콜 비율: 그날(마지막 미국 거래일) 파일 1번
         r = ask("GET", f"https://cdn.cboe.com/data/us/options/market_statistics/daily/{day}_daily_options", headers=UA)
         v = [x.get("value") for x in r.json().get("ratios", []) if "EQUITY" in str(x.get("name", "")).upper()]
-        need(v, f"CPCE {day} 주식 풋콜 칸")
-        out += series_rows("주식 풋콜 비율", "CPCE", pd.Series({day: v[0]}), "값")
+        if need(v, f"CPCE {day} 주식 풋콜 칸"):
+            out += series_rows("주식 풋콜 비율", "CPCE", pd.Series({day: v[0]}), "값")
     CUR[0] = "CFTC"
     r = ask("GET", "https://publicreporting.cftc.gov/resource/gpe5-46if.json", headers=UA, params={
         "$where": f"cftc_contract_market_code='13874A' AND report_date_as_yyyy_mm_dd >= '{(NOW - pd.Timedelta(days=21)).strftime('%Y-%m-%d')}'",
         "$select": "report_date_as_yyyy_mm_dd,asset_mgr_positions_long,asset_mgr_positions_short",
         "$order": "report_date_as_yyyy_mm_dd"})
     d = pd.DataFrame(r.json())
-    need(len(d), "CFTC 최근 3주 보고")
-    d.index = pd.to_datetime(d["report_date_as_yyyy_mm_dd"]).dt.strftime("%Y-%m-%d")
-    nm = "CFTC E-mini S&P500 자산운용사"
-    out += [("시장", nm, "13874A", i, "매수 계약", float(v)) for i, v in d["asset_mgr_positions_long"].items()]
-    out += [("시장", nm, "13874A", i, "매도 계약", float(v)) for i, v in d["asset_mgr_positions_short"].items()]
+    if need(len(d), "CFTC 최근 3주 보고"):
+        d.index = pd.to_datetime(d["report_date_as_yyyy_mm_dd"]).dt.strftime("%Y-%m-%d")
+        nm = "CFTC E-mini S&P500 자산운용사"
+        out += [("시장", nm, "13874A", i, "매수 계약", float(v)) for i, v in d["asset_mgr_positions_long"].items()]
+        out += [("시장", nm, "13874A", i, "매도 계약", float(v)) for i, v in d["asset_mgr_positions_short"].items()]
     CUR[0] = "whit3rabbit"   # 공포와 탐욕 (대표님 12/14 00:23 "그 사이트에서 가져와")
     r = ask("GET", "https://raw.githubusercontent.com/whit3rabbit/fear-greed-data/main/fear-greed.csv", headers=UA)
     d = pd.read_csv(io.StringIO(r.text))
     rows = series_rows("공포와 탐욕 지수", "CNN_FG", pd.Series(d["Fear Greed"].values, index=pd.to_datetime(d["Date"]).dt.strftime("%Y-%m-%d")), "값")
-    need(rows, f"공포와 탐욕 최근 {DAYS}일")
-    out += rows
+    if need(rows, f"공포와 탐욕 최근 {DAYS}일"):
+        out += rows
     return pd.DataFrame(out, columns=COLS)
 
 
@@ -288,8 +352,8 @@ def move_rut():
         ts, cl = res.get("timestamp") or [], ((res.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
         s = {pd.Timestamp(t, unit="s", tz="America/New_York").strftime("%Y-%m-%d"): c for t, c in zip(ts, cl) if c is not None}
         rows = [(no, name, tick, d, "종가", float(v)) for d, v in s.items() if d >= SINCE]
-        need(rows, f"{tick} 최근 {DAYS}일")
-        out += rows
+        if need(rows, f"{tick} 최근 {DAYS}일"):
+            out += rows
     return pd.DataFrame(out, columns=COLS)
 
 
@@ -324,6 +388,9 @@ def main():
         print(f"[요청 수] {N}  [걸린 시간] {time.time() - t0:.0f}초")
         print("[실패로 끝냄] 다시 시도하지 않음. 깃허브가 실패를 알립니다.")
         sys.exit(1)
+    print(f"[결측 {len(MISS)}개] 비워 두고 넘어간 것 (나중에 검토):", flush=True)
+    for m in MISS:
+        print(f"  - {m}", flush=True)
     print(f"[끝] 요청 수 {N}, 걸린 시간 {time.time() - t0:.0f}초")
 
 
