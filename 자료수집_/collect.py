@@ -5,11 +5,12 @@
   새가격10년 : 1_data에 없는 한투 가격 14개(코스피 지수 + ETF 13개)를 1주일치 먼저, 문제없으면 10년치
 
 모든 코드의 기본 (대표님 12/13·12/14)
-  1. 모든 요청(드라이브 창구·한투·Cboe·FRED·야후·whit3rabbit·CFTC)은 ask() 하나로 딱 1번만 묻는다.
-  2. 거절·HTTP 오류·접속 실패·빈 답·자료 없음이면 "없다"는 에러를 내고 그 자리에서 전체를 멈춘다.
-     다시 묻지 않고, 다른 곳에서 찾지 않는다. 실행은 실패로 끝나 깃허브가 알린다.
-  3. 10년치를 다시 받지 않는다. 최근 며칠만 묻고, 드라이브에 이미 있는 (티커·항목·날짜)는 버린다.
-  4. 받은 묶음(가격, 시장, MOVE)은 받자마자 드라이브에 올린다.
+  1. 맨 앞에서 1주일치를 먼저 돌려 본다. 안 되면 바로 멈추고 에러를 낸다.
+  2. 모든 요청은 ask() 하나로: 접속이 안 되면(접속 실패·HTTP 오류) 딱 1번만 더 해 보고, 그래도 안 되면 멈춘다.
+  3. 접속은 됐는데 거절·빈 답·자료 없음이면 다시 묻지 않고 "없다"는 에러를 내고 멈춘다. 다른 곳에서 찾지 않는다.
+     실행은 실패로 끝나 깃허브가 알린다.
+  4. 10년치를 다시 받지 않는다. 최근 며칠만 묻고, 드라이브에 이미 있는 (티커·항목·날짜)는 버린다.
+  5. 받은 묶음(가격, 시장, MOVE)은 받자마자 드라이브에 올린다.
 
 저장 모양 (지금 1_data 그대로, 대표님 12/9 결정)
   Parquet 6칸: 번호·기업이름·티커·날짜·항목·값
@@ -62,15 +63,22 @@ class Stop(Exception):
 
 
 def ask(method, url, **kw):
-    N[CUR[0]] = N.get(CUR[0], 0) + 1
+    """접속 1번, 안 되면(접속 실패·HTTP 오류) 딱 1번만 더, 그래도 안 되면 멈춤 (대표님 12/14 01:13)."""
     kw.setdefault("timeout", 120)
-    try:
-        r = S.request(method, url, **kw)
-    except requests.RequestException as e:
-        raise Stop(f"{CUR[0]} 접속 실패 {type(e).__name__}: {e}")
-    if r.status_code != 200:
-        raise Stop(f"{CUR[0]} HTTP {r.status_code} {r.text[:300]!r}")
-    return r
+    err = ""
+    for t in (1, 2):
+        N[CUR[0]] = N.get(CUR[0], 0) + 1
+        try:
+            r = S.request(method, url, **kw)
+            if r.status_code == 200:
+                return r
+            err = f"HTTP {r.status_code} {r.text[:300]!r}"
+        except requests.RequestException as e:
+            err = f"접속 실패 {type(e).__name__}: {e}"
+        print(f"[{CUR[0]}] {t}번째 접속 안 됨: {err}", flush=True)
+        if t == 1:
+            time.sleep(3)
+    raise Stop(f"{CUR[0]} 2번 접속 모두 안 됨: {err}")
 
 
 def need(cond, msg):
@@ -326,7 +334,11 @@ def main():
             uni += [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", ""), ("시장", "^KS200", "^KS200", "")]
             uni += [(no, nm, t, ex) for no, nm, t, ex in NEW]
             print(f"[대상] 유니버스 {len(u)}개 + 지수 3개 + 새 가격 {len(uni) - len(u) - 3}개", flush=True)
-            save("가격", "", recent_prices(Kis(), uni), names)
+            px = recent_prices(Kis(), uni)
+            # 맨 앞 확인: 받은 가격에 최근 1주일 날짜가 있어야 함 (없으면 멈춤)
+            wk = (NOW - pd.Timedelta(days=7)).strftime("%Y-%m-%d")
+            need((px["날짜"] >= wk).any(), f"가격에 최근 1주일({wk}~) 날짜가 없음")
+            save("가격", "", px, names)
             save("시장", "시장지표_", market(), names)
             save("MOVE·러셀2000", "move_배당_", move_rut(), names)
         elif mode == "새가격10년":
@@ -351,6 +363,8 @@ def main():
             raise Stop(f"모르는 실행 이름: {mode}")
     except Stop as e:
         print(f"[멈춤] {e}", flush=True)
+        with open("멈춤.txt", "w") as f:   # 깃허브가 이 글을 PR에 올려 클로드에게 알림 (대표님 12/14 01:13)
+            f.write(f"자료수집_ '{mode}' 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: {e}\n요청 수: {N}\n")
         print(f"[요청 수] {N}  [걸린 시간] {time.time() - t0:.0f}초")
         print("[실패로 끝냄] 다시 시도하지 않음. 깃허브가 실패를 알립니다.")
         sys.exit(1)
