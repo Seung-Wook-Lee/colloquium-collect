@@ -18,7 +18,7 @@
   증시자금_     한투 국내 증시자금 종합 FHKST649100C0: 신용잔고·고객예탁금(억원)
   외국인보유율_ 한투 주식현재가 일자별 FHKST01010400: 한국 개별주 10개(한투는 최근 30거래일만 준다)
   공매도_       FINRA 공매도 잔고: 미국 29개, 결제일(한 달 2번) 값
-  공포탐욕_     CNN 공포와 탐욕 지수: CNN 공식 주소 → 안 되면 whit3rabbit 공개 자료 1번(대표님 12/13 23:22 허락)
+  공포탐욕_     CNN 공식 주소 하나: 공포와 탐욕 지수 + 그 지수를 만드는 7개 지표 (다른 출처로 넘어가지 않음)
   한투 주소·요청 칸·응답 칸 이름은 예전 깃허브 수집 코드(source/stock/collect.py·foreign_hold.py,
   source/stock/fill_one.py, 12/2~12/8)가 쓰던 그대로다. 주소를 짐작하거나 후보를 돌려 보지 않는다.
   한투는 같은 주소를 앞 날짜로 거슬러 묻는다. 더 앞 날짜를 주지 않으면 거기서 끝 = 한투가 주는 만큼만 저장.
@@ -32,6 +32,7 @@ import json
 import os
 import re
 import sys
+import time
 
 import pandas as pd
 import requests
@@ -106,6 +107,7 @@ class Kis:
     def get(self, path, tr_id, params):
         h = {"authorization": f"Bearer {self.token}", "appkey": self.key, "appsecret": self.secret,
              "tr_id": tr_id, "custtype": "P"}
+        time.sleep(0.1)   # 한투 초당 요청 한도(EGW00201) 때문에 요청 사이 0.1초 (대표님 허락 대기)
         r = ask("GET", f"{KIS}{path}", headers=h, params=params)
         try:
             j = r.json()
@@ -303,54 +305,37 @@ CNN_H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
                        "Chrome/120.0 Safari/537.36", "Referer": "https://edition.cnn.com/", "Accept": "application/json"}
 
 
-W3R = "https://raw.githubusercontent.com/whit3rabbit/fear-greed-data/main/fear-greed.csv"
+CNN_PARTS = {"fear_and_greed_historical": "공포와 탐욕 지수", "market_momentum_sp500": "S&P500 모멘텀",
+             "stock_price_strength": "주가 강도(52주 신고가-신저가)", "stock_price_breadth": "주가 폭(맥클렐런 거래량)",
+             "put_call_options": "풋콜 옵션 비율", "market_volatility_vix": "시장 변동성(VIX)",
+             "junk_bond_demand": "정크본드 수요", "safe_haven_demand": "안전자산 수요"}
 
 
 def fear_greed(uni):
-    """공포탐욕 (같은 주소를 다시 묻는 일은 없다)
-    1단계: CNN 공식 주소 — 최근 1주일 1번 → 통과하면 2016-01-01부터 1번.
-    2단계: 1단계가 거절·빈 답·날짜 틀림이면, 예전 코드(source/market/collect.py, 11/27)가 쓰던 whit3rabbit 공개 자료
-           (CNN 값을 모아 둔 GitHub 파일, 대표님 12/13 23:22 허락)를 1번 받는다. 파일 하나에 모든 날짜가 들어 있어
-           1주일만 따로 묻는 길이 없으므로, 받은 뒤 같은 확인(빈 답 아님·오늘 뒤 날짜 없음·최근 1주일 날짜 있음)을 한다.
-    2단계도 문제면 멈춘다."""
+    """공포탐욕: CNN 공식 주소 하나에서 지수와 그 지수를 만드는 7개 지표를 함께 받는다.
+    최근 1주일 1번 → 통과하면 2016-01-01부터 1번. 다른 출처로 넘어가지 않는다(대표님 허락 없음)."""
     def at(start):
         r = ask("GET", CNN.format(start), headers=CNN_H)
         try:
-            pts = r.json()["fear_and_greed_historical"]["data"]
-        except (ValueError, KeyError, TypeError):
-            raise Stop(f"CNN: 모양이 다른 답 {r.text[:300]!r}")
-        return {pd.Timestamp(int(x["x"]), unit="ms").strftime("%Y-%m-%d"): {"값": float(x["y"])} for x in pts}
+            j = r.json()
+        except ValueError:
+            raise Stop(f"CNN: JSON 아닌 답 {r.text[:300]!r}")
+        out = {}
+        for key, name in CNN_PARTS.items():
+            for x in (j.get(key) or {}).get("data") or []:
+                d = pd.Timestamp(int(x["x"]), unit="ms").strftime("%Y-%m-%d")
+                out.setdefault(d, {})[name] = float(x["y"])
+        return out
 
-    row = lambda data: to_df([("시장", "CNN 공포와 탐욕 지수", "CNN_FG", data)])   # noqa: E731
-    week = {}
-    try:
-        got = at((NOW - pd.Timedelta(days=7)).strftime("%Y-%m-%d"))
-        check_week(list(got), 7, "공포탐욕 CNN 공식")
-        week = got
-        print(f"[공포탐욕] CNN 공식 1주일치 통과 {len(week)}일 → 10년치 계속")
-        data = {d: v for d, v in at(START).items() if d >= START}
-        ds = sorted(data)
-        print(f"[공포탐욕] CNN 공식 {len(ds)}일 {ds[0] if ds else '-'} ~ {ds[-1] if ds else '-'}")
-        return row(data), ["CNN 공식"]
-    except Stop as e:
-        why = str(e)
-        print(f"[공포탐욕] CNN 공식 실패: {why} → 2단계 whit3rabbit 1번")
-    r = ask("GET", W3R)
-    try:
-        d = pd.read_csv(io.StringIO(r.text))
-        days = pd.to_datetime(d["Date"]).dt.strftime("%Y-%m-%d")
-        vals = pd.to_numeric(d["Fear Greed"], errors="coerce")
-    except (KeyError, ValueError) as e:
-        raise Stop(f"whit3rabbit: 모양이 다른 답 {type(e).__name__} {r.text[:200]!r}")
-    data = {k: {"값": float(v)} for k, v in zip(days, vals) if k >= START and v == v}
-    check_week(list(data), 7, "공포탐욕 whit3rabbit")
-    data.update(week)   # 1단계에서 확인을 통과한 최근 1주일은 CNN 공식 값
+    week = at((NOW - pd.Timedelta(days=7)).strftime("%Y-%m-%d"))
+    check_week(list(week), 7, "공포탐욕 CNN")
+    print(f"[공포탐욕] 1주일치 통과 {len(week)}일 → 10년치 계속", flush=True)
+    data = {d: v for d, v in at(START).items() if d >= START}
     ds = sorted(data)
-    print(f"[공포탐욕] whit3rabbit {len(ds)}일 {ds[0]} ~ {ds[-1]}" + (f", 최근 {len(week)}일은 CNN 공식" if week else ""))
-    return row(data), [f"CNN 공식 실패({why[:80]}) → whit3rabbit" + (", 최근 1주일은 CNN 공식" if week else "")]
+    print(f"[공포탐욕] {len(ds)}일 {ds[0] if ds else '-'} ~ {ds[-1] if ds else '-'}", flush=True)
+    return to_df([("시장", "CNN 공포와 탐욕", "CNN_FG", data)]), ([f"CNN이 {ds[0]}부터 줌"] if ds and ds[0] > "2016-01-10" else [])
 
 
-# 순서: 한투 → FINRA → CNN (CNN은 19:40 실행에서 10년치 요청이 HTTP 500이라 맨 끝)
 def flow_all(uni):
     """순매수(종목 21개·코스피·코스닥)와 증시자금을 한 묶음(수급_)으로"""
     parts = [stock_flow(uni), market_flow(uni), market_funds(uni)]
