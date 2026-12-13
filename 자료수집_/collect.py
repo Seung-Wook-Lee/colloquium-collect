@@ -130,7 +130,7 @@ def save(kind, prefix, new, names):
     for nm, part in new.groupby(new["날짜"].map(lambda d: file_for(prefix, d, names))):
         old = get_parquet(nm) if nm in names else None
         if old is not None:
-            have = set(zip(old["티커"], old["항목"], old["날짜"].astype(str)))
+            have = set(zip(old["티커"], old["항목"], old["날짜"].astype(str).str[:10]))
             part = part[[k not in have for k in zip(part["티커"], part["항목"], part["날짜"])]]
         if part.empty:
             continue
