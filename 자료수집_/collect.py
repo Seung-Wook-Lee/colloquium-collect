@@ -1,6 +1,8 @@
 """자료 수집 → 구글 드라이브 '콜로키움 수집데이터/1_data'
 
-실행: 아침 하나 (수동). 그날 것만 받아 하루 파일로 붙인다 (미국 장 끝난 뒤 아침 8시).
+실행 (하루 2번, 대표님 12/14 01:30)
+  아침 8시: 밤사이 미국 장 하루 — 미국 가격, VIX·VIX3M·OVX·풋콜, 하이일드·10년물, CFTC, 공포와 탐욕, MOVE·러셀2000
+  저녁 8시: 그날 한국 장 하루 — 한국 종목·ETF 가격, 코스피200·코스피, 외국인·기관 순매수(수급_ 파일)
   조회는 주말·휴일을 넘기려 최근 며칠 구간으로 묻고, 자료마다 마지막 날 하루만 붙인다.
   (DB 10년치 채우기 코드는 12/14 01:24 다 채운 뒤 지움 — 대표님 01:23)
 
@@ -14,7 +16,7 @@
 
 저장 모양 (지금 1_data 그대로, 대표님 12/9 결정)
   Parquet 6칸: 번호·기업이름·티커·날짜·항목·값
-  가격(앞이름 없음) / 시장지표_ / move_배당_  ×  연 파일 YYYY / 월 파일 YYYY-MM / 하루 파일 daily_YYYYMMDD
+  가격(앞이름 없음) / 시장지표_ / move_배당_ / 수급_  ×  연 파일 YYYY / 월 파일 YYYY-MM / 하루 파일 daily_YYYYMMDD
 필요한 시크릿: KIS_APP_KEY, KIS_APP_SECRET, DRIVE_URL, DRIVE_TOKEN
 """
 import base64
@@ -297,15 +299,22 @@ def main():
     try:
         names = {f["name"] for f in drive("list", path=FOLDER)["files"]}
         print(f"[창구] 정상, 1_data 파일 {len(names)}개, 실행 = {mode}", flush=True)
-        if mode == "아침":
-            u = get_parquet("유니버스50.parquet")
-            uni = [(r["번호"], r["기업이름"], str(r["티커"]), r.get("시장", "")) for _, r in u.iterrows()]
-            uni += [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", ""), ("시장", "^KS200", "^KS200", "")]
-            uni += [(no, nm, t, ex) for no, nm, t, ex in NEW]
-            print(f"[대상] 유니버스 {len(u)}개 + 지수 3개 + 새 가격 {len(uni) - len(u) - 3}개", flush=True)
+        u = get_parquet("유니버스50.parquet")
+        allu = [(r["번호"], r["기업이름"], str(r["티커"]), r.get("시장", "")) for _, r in u.iterrows()]
+        if mode == "아침":     # 밤사이 미국 장 하루
+            uni = [x for x in allu if x[3] != "한국"] + [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")]
+            uni += [x for x in NEW if x[2] != "^KS11"]
+            print(f"[대상] 미국 {len(uni)}개", flush=True)
             save("가격", "", day_only(recent_prices(Kis(), uni)), names)
             save("시장", "시장지표_", day_only(market()), names)
             save("MOVE·러셀2000", "move_배당_", day_only(move_rut()), names)
+        elif mode == "저녁":   # 그날 한국 장 하루 (순매수는 한투가 15:40~24:00에만 줌)
+            kr = [x for x in allu if x[3] == "한국"]
+            uni = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]
+            print(f"[대상] 한국 {len(uni)}개, 순매수 {len(kr)}개", flush=True)
+            k = Kis()
+            save("가격", "", day_only(recent_prices(k, uni)), names)
+            save("순매수", "수급_", day_only(flows(k, kr)), names)
         else:
             raise Stop(f"모르는 실행 이름: {mode}")
     except Stop as e:
