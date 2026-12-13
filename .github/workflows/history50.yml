@@ -14,6 +14,14 @@ on:
         description: "true면 받기만 하고 드라이브에 쓰지 않음"
         required: true
         default: "false"
+      check:
+        description: "true면 드라이브 창구만 시험(한투 접속 없음)"
+        required: true
+        default: "false"
+      reuse_run:
+        description: "앞 실행 번호(run id): 그 실행이 남긴 받은자료로 드라이브 올리기만 다시 함(한투 접속 없음)"
+        required: false
+        default: ""
 
 concurrency:
   group: history50
@@ -23,12 +31,23 @@ jobs:
   history:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install pyarrow pandas requests
+      - name: 앞 실행 받은자료 가져오기
+        if: inputs.reuse_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: 받은자료
+          path: prev
+          run-id: ${{ inputs.reuse_run }}
+          github-token: ${{ github.token }}
       - name: 받기
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
@@ -38,4 +57,13 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: |
           [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
+          [ "${{ inputs.check }}" = "true" ] && D="$D --check"
+          [ -n "${{ inputs.reuse_run }}" ] && D="$D --reuse prev/받은자료.parquet"
           python source/history50/history.py --folder "${{ inputs.folder }}" $D
+      - name: 받은자료 남기기 (드라이브가 실패해도)
+        if: always() && hashFiles('out/받은자료.parquet') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: 받은자료
+          path: out/
+          retention-days: 7
