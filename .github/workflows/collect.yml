@@ -1,0 +1,44 @@
+name: 자료수집_
+# 수동 실행만. 예약·push 실행·다시 돌리기 없음. 실패하면 다시 시도하지 않고 실패로 끝남.
+# 고르는 실행: 아침 / 새가격10년 / 공포탐욕10년
+# PR에 라벨 '수집 아침'·'수집 새가격10년'·'수집 공포탐욕10년'을 붙이면 그 실행 1번.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "아침 / 새가격10년 / 공포탐욕10년"
+        default: "아침"
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: collect
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.label.name, '수집 ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pandas pyarrow requests
+      - name: 수집
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          MODE: ${{ github.event.inputs.mode || github.event.label.name }}
+        run: python -u 자료수집_/collect.py "${MODE#수집 }"
+      - name: 멈추면 PR에 까닭을 올려 클로드에게 알림
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f 멈춤.txt ] || echo "자료수집_ 실패 (까닭 파일 없음, 실행 기록 확인 필요)" > 멈춤.txt
+          gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file 멈춤.txt
