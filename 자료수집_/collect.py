@@ -336,11 +336,15 @@ def main():
             test = pd.DataFrame([r for no, nm, t, ex in NEW for r in history(k, no, nm, t, ex, wk)], columns=COLS)
             print(f"[1주일치] {test['티커'].nunique()}개 {len(test)}줄, {test['날짜'].min()} ~ {test['날짜'].max()}", flush=True)
             need(test["티커"].nunique() == len(NEW), "1주일치에서 빠진 종목 " + str(sorted(set(t for _, _, t, _ in NEW) - set(test["티커"]))))
-            # 2단계: 10년치 — 종목마다 받자마자 드라이브에 붙임
+            # 2단계: 10년치 — 14개를 다 받은 뒤 연·월·하루 파일마다 한 번씩만 다시 올림
+            # (종목마다 올리면 파일 30개를 14번 다시 올려 40분 넘게 걸림 — 01:10 첫 실행에서 확인)
+            allrows = []
             for no, nm, t, ex in NEW:
-                rows = pd.DataFrame(history(k, no, nm, t, ex, START.replace("-", "")), columns=COLS)
-                print(f"[10년치] {t}: {rows['날짜'].min()} ~ {rows['날짜'].max()}, {rows['날짜'].nunique()}일", flush=True)
-                save(f"10년치 {t}", "", rows, names)
+                rows = history(k, no, nm, t, ex, START.replace("-", ""))
+                ds = sorted({r[3] for r in rows})
+                print(f"[10년치] {t}: {ds[0]} ~ {ds[-1]}, {len(ds)}일", flush=True)
+                allrows += rows
+            save("10년치 새 가격 14개", "", pd.DataFrame(allrows, columns=COLS), names)
         elif mode == "공포탐욕10년":
             fear_greed_10y(names)
         else:
