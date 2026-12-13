@@ -321,7 +321,10 @@ def upload(a, base, new, uni, report, t0):
     out.append(("유니버스50.parquet", led, pack(led)))
 
     lines = ["| 파일 | 줄 | 날짜 수 | 크기(B) |", "|---|---|---|---|"]
+    os.makedirs(os.path.join("out", a.folder), exist_ok=True)
     for name, g, raw in out:
+        with open(os.path.join("out", a.folder, name), "wb") as f:   # 드라이브에 올릴 파일을 그대로 실행 결과물 '받은자료'에도 남김
+            f.write(raw)
         if not a.dry:
             drive("put", path=f"{base}/{name}", data=base64.b64encode(raw).decode(), mime="application/octet-stream")
         nd = g["날짜"].nunique() if "날짜" in g else "-"

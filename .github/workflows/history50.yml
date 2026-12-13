@@ -22,6 +22,10 @@ on:
         description: "앞 실행 번호(run id): 그 실행이 남긴 받은자료로 드라이브 올리기만 다시 함(한투 접속 없음)"
         required: false
         default: ""
+      log_data:
+        description: "true면 드라이브에 올릴 parquet 파일들을 실행 기록에도 글자(base64)로 남김 (실행 기록으로 파일을 되돌려 드라이브에 올릴 때)"
+        required: true
+        default: "false"
 
 concurrency:
   group: history50
@@ -67,3 +71,29 @@ jobs:
           name: 받은자료
           path: out/
           retention-days: 7
+
+  # 실행 결과물 '받은자료'의 parquet 파일들을 실행 기록에 글자(base64)로 남김.
+  # 비밀 값을 쓰지 않는 별도 작업이라, 비밀 값 가리기(***)가 글자를 바꿀 일이 없음.
+  log:
+    needs: history
+    if: always() && inputs.log_data == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+    steps:
+      - name: 받은자료 가져오기
+        uses: actions/download-artifact@v4
+        with:
+          name: 받은자료
+          path: art
+      - name: parquet 파일을 실행 기록에 글자(base64)로 남기기
+        env:
+          FOLDER: ${{ inputs.folder }}
+        run: |
+          cd "art/$FOLDER"
+          for f in *.parquet; do
+            echo "@@BEGIN $f $(stat -c%s "$f") $(sha256sum "$f" | cut -d' ' -f1)"
+            base64 -w 4000 "$f"
+            echo "@@END $f"
+          done
