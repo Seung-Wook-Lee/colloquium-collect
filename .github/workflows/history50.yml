@@ -1,6 +1,7 @@
 # 유니버스 50종목 + 비교 지수 3개(S&P500·나스닥100·코스피200) 10년치 가격 받기 (source/history50/history.py)
 # 수동 실행만. 예약 없음. 다시 시도 없음. 한 번 실행 = 한투 접속 1번.
 # 상장이 늦은 종목·ETF는 상장일부터만 받음(그 전 날짜는 줄 없음 = 결측).
+# only에 티커를 적으면(예: ^GSPC,^NDX) 그 티커만 받음.
 name: 50종목 10년치 받기
 
 on:
@@ -26,6 +27,10 @@ on:
         description: "true면 드라이브에 올릴 parquet 파일들을 실행 기록에도 글자(base64)로 남김 (실행 기록으로 파일을 되돌려 드라이브에 올릴 때)"
         required: true
         default: "false"
+      only:
+        description: "받을 티커만 쉼표로 (예: ^GSPC,^NDX). 빈칸이면 53개 모두"
+        required: false
+        default: ""
 
 concurrency:
   group: history50
@@ -58,12 +63,13 @@ jobs:
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          ONLY: ${{ inputs.only }}
           PYTHONUNBUFFERED: "1"
         run: |
           [ "${{ inputs.dry }}" = "true" ] && D="--dry" || D=""
           [ "${{ inputs.check }}" = "true" ] && D="$D --check"
           [ -n "${{ inputs.reuse_run }}" ] && D="$D --reuse prev/받은자료.parquet"
-          python source/history50/history.py --folder "${{ inputs.folder }}" $D
+          python source/history50/history.py --folder "${{ inputs.folder }}" $D ${ONLY:+--only "$ONLY"}
       - name: 받은자료 남기기 (드라이브가 실패해도)
         if: always() && hashFiles('out/받은자료.parquet') != ''
         uses: actions/upload-artifact@v4

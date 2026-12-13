@@ -11,6 +11,8 @@
     대장  유니버스50.parquet
   같은 이름 파일이 이미 있으면 내려받아 합친다(가격 5개 항목은 이번에 받은 값이 이김, 그 밖의 항목은 그대로 둠).
 - 파일마다 크기를 재서 10MB를 넘으면 올리지 않고 멈춘다.
+- --only ^GSPC,^NDX 처럼 티커를 적으면 그 티커만 한투에서 받는다(대장 유니버스50.parquet은 늘 50개 모두).
+  드라이브에 같은 이름 파일이 있으면 위처럼 합치므로, 고른 티커의 줄만 이번 값으로 바뀌고 다른 티커 줄은 그대로 남는다.
 필요한 시크릿: KIS_APP_KEY, KIS_APP_SECRET, DRIVE_URL, DRIVE_TOKEN
 """
 import argparse
@@ -173,8 +175,10 @@ class Kis:
 
     def us_index(self, code):
         rows, end = {}, pd.Timestamp.now(tz="America/New_York").normalize().tz_localize(None)
+        # 140일 창은 창마다 앞쪽 1~5일이 잘림(12/13 run 49093057587: 창 29개 중 24개, ^GSPC·^NDX 각 69일 빠짐,
+        # 한 창에서 받은 날 92~98일) → 60일 창(거래일 많아야 약 43일)
         while end >= pd.Timestamp(START):
-            beg = max(end - pd.Timedelta(days=140), pd.Timestamp(START))
+            beg = max(end - pd.Timedelta(days=60), pd.Timestamp(START))
             j = self.get("/uapi/overseas-price/v1/quotations/inquire-daily-chartprice", "FHKST03030100", {
                 "FID_COND_MRKT_DIV_CODE": "N", "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": beg.strftime("%Y%m%d"),
                 "FID_INPUT_DATE_2": end.strftime("%Y%m%d"), "FID_PERIOD_DIV_CODE": "D"})
@@ -227,6 +231,7 @@ def main():
     a.add_argument("--dry", action="store_true", help="받기만 하고 드라이브에 쓰지 않음")
     a.add_argument("--check", action="store_true", help="드라이브 창구만 시험(목록 1번), 한투 접속 없음")
     a.add_argument("--reuse", default="", help="앞 실행이 남긴 받은자료.parquet 경로: 있으면 한투에 접속하지 않음")
+    a.add_argument("--only", default="", help="받을 티커만 쉼표로 (예: ^GSPC,^NDX). 빈칸이면 53개 모두")
     a = a.parse_args()
     base = f"{ROOT}/{a.folder}"
     t0 = time.time()
@@ -245,7 +250,7 @@ def main():
         if not a.dry:   # 한투에 접속하기 전에 창구부터 확인: 창구가 안 되면 한투 접속 없이 멈춤
             drive("list", path=ROOT)
             print("[창구] 정상, 한투 받기 시작")
-        new, uni, report = fetch()
+        new, uni, report = fetch([t.strip() for t in a.only.split(",") if t.strip()])
     save(new, uni)
     upload(a, base, new, uni, report, t0)
 
@@ -257,12 +262,19 @@ def save(new, uni):
     pd.DataFrame(uni, columns=["번호", "기업이름", "티커", "시장", "구분"]).to_parquet("out/받은대장.parquet", index=False)
 
 
-def fetch():
+def fetch(only=()):
     t0 = time.time()
-    uni = list(UNIVERSE) + find_etf_codes()
+    uni = list(UNIVERSE) + find_etf_codes()   # 대장은 고른 티커와 상관없이 50개 모두
+    unknown = set(only) - {u[2] for u in uni} - {i[0] for i in INDEX}
+    if unknown:   # 잘못 적은 티커: 한투에 접속하기 전에 멈춤
+        raise SystemExit(f"[멈춤] 유니버스·지수에 없는 티커 {sorted(unknown)} — 한투 접속 안 함")
+    if only:
+        print(f"[고른 티커만] {', '.join(only)}")
     kis = Kis()
     parts, report = [], []
     for no, name, tick, mkt, kind in uni:
+        if only and tick not in only:
+            continue
         if mkt == "한국":
             data, ex = kis.kr(tick), "KRX"
         else:
@@ -273,6 +285,8 @@ def fetch():
         report.append((no, name, tick, ex, len(d), d[0] if d else "-", d[-1] if d else "-"))
         print(f"[{no}] {name} {tick} {ex}: {len(d)}일 {d[0] if d else '-'} ~ {d[-1] if d else '-'}")
     for tick, code, mkt in INDEX:
+        if only and tick not in only:
+            continue
         data = kis.kr(code, index=True) if mkt == "kr" else kis.us_index(code)
         parts.append(to_rows("시장", tick, tick, data))
         d = sorted(data)
