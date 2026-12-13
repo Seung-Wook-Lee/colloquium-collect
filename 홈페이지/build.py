@@ -1,8 +1,9 @@
-"""홈페이지: 마켓센터 M01~M10 계산 → 드라이브 everydaydata 저장 → 홈페이지(HTML) 만들기
+"""홈페이지: 다섯 센터(마켓·밸류·차트·수급·퀀트) 계산 → 예전 잠금 홈페이지(깃허브 페이지)로 올림 + 마켓센터 결과 드라이브 everydaydata 저장
 
 모든 코드의 기본 (대표님 12/13·12/14)
   1. 드라이브 창구 접속이 안 되면(접속 실패·HTTP 오류) 딱 1번만 더 해 보고, 그래도 안 되면 멈춘다.
-  2. 자료가 없으면 "없다"는 에러를 내고 멈춘다. 다른 곳에서 받아 오지 않는다 (드라이브 자료만 씀).
+  2. ★대원칙 (12/14 01:37): 자료가 비어 있거나 없으면 결측치로 비워 두고 넘어간다. 그 칸·그 그림만 비고 나머지는 다 만든다.
+     다른 곳에서 받아 오지 않는다 (드라이브 자료만 씀). 결측 목록은 실행 기록 끝에 찍는다.
   3. 그날 값이 비면 전날 값을 쓴다(최대 3거래일). 상장 전처럼 처음부터 없는 날은 비워 둔다.
   4. 멈추면 까닭을 멈춤.txt에 적고, 깃허브가 PR에 올려 클로드에게 알린다.
 
@@ -10,13 +11,14 @@
   드라이브 1_data 사본을 깃허브 캐시(폴더 사본/)에 둔다. 드라이브에는 목록을 1번 묻고,
   사본에 없거나 바뀐 파일(창구가 주는 id·크기가 다른 파일)만 받는다. 10년치를 매번 받지 않는다.
 
-저장
+내보내기
   everydaydata/MarketCenter.parquet  6칸(번호·기업이름·티커·날짜·항목·값), 항목 = 값/켜짐, 묶음 줄 = 켜진 수·자료 수
-  everydaydata/MarketCenter.html     홈페이지 (깃허브 실행 산출물 '홈페이지'로도 받음)
+  _site/index.html + _site/content.enc.json  예전 잠금 홈페이지(StaticCrypt 비밀번호 화면 + 공개키로 잠근 묶음) → 깃허브 페이지
 기준: 깃랩 MarketCenter/vote.py(162bd23), 대표님 12/14 00:50~00:52 번호 M01~M10, M05 그대로, M10 = 자산운용사 순매수 비율
 필요한 시크릿: DRIVE_URL, DRIVE_TOKEN
 """
 import base64
+import gzip
 import io
 import json
 import os
@@ -26,10 +28,15 @@ import time
 import numpy as np
 import pandas as pd
 import requests
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import centers as X  # noqa: E402
 import cta as C  # noqa: E402
 import page as P  # noqa: E402
+import turning as TB  # noqa: E402
 
 ROOT = "콜로키움 수집데이터"
 SRC = f"{ROOT}/1_data"
@@ -43,6 +50,8 @@ RULE = {"M01": "15 이하", "M02": "0.7 이상", "M03": "−3σ 이하", "M04": 
         "M06": "99.75 이상, 5거래일 유지", "M07": "47.5 이상", "M08": "3.7% 이상", "M09": "4.8% 이상", "M10": "최근 52주 하위 10%"}
 WANT = {"^GSPC", "^NDX", "^RUT", "^MOVE", "VIX", "VIX3M", "OVX", "CPCE", "DGS10", "BAMLH0A0HYM2", "13874A", "CNN_FG"}
 N = [0]
+MISS = []   # 결측 목록 (대표님 12/14 01:37)
+PRICE = ["시가", "고가", "저가", "종가", "거래량"]
 
 
 class Stop(Exception):
@@ -107,20 +116,35 @@ def sync():
 
 
 def load():
-    parts = []
+    """사본 전체 → L(긴 표: 가격·시장·MOVE·배당·수급), F(기업자료_ 분기 재무), U(유니버스50)"""
+    parts, fin = [], []
     for name in sorted(os.listdir(COPY)):
-        if name.endswith(".parquet") and not name.startswith(("기업자료_", "유니버스")):
-            d = pd.read_parquet(os.path.join(COPY, name))
-            parts.append(d[d["티커"].astype(str).isin(WANT)])
-    d = pd.concat(parts)
-    d["날짜"] = pd.to_datetime(d["날짜"].astype(str).str[:10])
-    d = d.drop_duplicates(["티커", "항목", "날짜"], keep="last")
-    return d.pivot(index="날짜", columns=["티커", "항목"], values="값").sort_index()
+        if not name.endswith(".parquet") or name.startswith("유니버스"):
+            continue
+        d = pd.read_parquet(os.path.join(COPY, name))
+        (fin if name.startswith("기업자료_") else parts).append(d)
+    L = pd.concat(parts)
+    L["티커"] = L["티커"].astype(str)
+    L["날짜"] = pd.to_datetime(L["날짜"].astype(str).str[:10])
+    L = L.drop_duplicates(["티커", "항목", "날짜"], keep="last")
+    F = pd.concat(fin) if fin else pd.DataFrame(columns=COLS)
+    F["티커"] = F["티커"].astype(str)
+    U = pd.read_parquet(os.path.join(COPY, "유니버스50.parquet"))
+    U["티커"] = U["티커"].astype(str)
+    print(f"[읽음] {len(L):,}줄 (티커 {L['티커'].nunique()}), 분기 재무 {len(F):,}줄, 유니버스 {len(U)}", flush=True)
+    return L, F, U
+
+
+def market_wide(L):
+    x = L[L["티커"].isin(WANT)]
+    return x.pivot(index="날짜", columns=["티커", "항목"], values="값").sort_index()
 
 
 def col(W, tick, item):
+    """자료가 없으면 결측(빈 줄)으로 두고 넘어감 (대원칙)"""
     if (tick, item) not in W:
-        raise Stop(f"드라이브 1_data에 자료 없음: {tick} {item}")
+        MISS.append(f"마켓: 드라이브 1_data에 {tick} {item} 없음")
+        return pd.Series(dtype=float)
     return W[(tick, item)].dropna()
 
 
@@ -170,26 +194,278 @@ def compute(W):
     return out, val, lit, p10
 
 
+def lock_bytes(raw, pubkey_path):
+    """예전 잠금 그대로 (analysis/report/site_pack.py): 묶음은 AES-256-GCM, 그 열쇠는 공개키(RSA-OAEP SHA-256)로 잠금.
+    푸는 개인키는 비밀번호로 잠근 첫 화면(site/index.html) 안에만 있다."""
+    pub = serialization.load_pem_public_key(open(pubkey_path, "rb").read())
+    key, iv = AESGCM.generate_key(bit_length=256), os.urandom(12)
+    data = AESGCM(key).encrypt(iv, raw, None)
+    ek = pub.encrypt(key, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+    b = lambda x: base64.b64encode(x).decode()   # noqa: E731
+    return {"key": b(ek), "iv": b(iv), "data": b(data)}
+
+
+def turning_input(L):
+    """바닥 찾기 그래프 입력 (turning.py가 쓰는 칸 이름)"""
+    W = L[L["항목"].isin(PRICE)].pivot_table(index="날짜", columns=["티커", "항목"], values="값", aggfunc="last").sort_index()
+    D = pd.DataFrame(index=W.index)
+    for t, k in (("^GSPC", "SPX"), ("QQQ", "QQQ"), ("RSP", "RSP"), ("NVDA", "NVDA"), ("SPYG", "SPYG"), ("BIL", "BIL"),
+                 ("IWF", "IWF"), ("IWD", "IWD"), ("MGK", "MGK")):
+        for it, suf in (("종가", ""), ("고가", "_HIGH"), ("저가", "_LOW"), ("거래량", "_VOL")):
+            if (t, it) in W:
+                D[k + suf] = W[(t, it)]
+    return D
+
+
+def section_market(val, lit, p10, now):
+    last = val.dropna(how="all").index.max()
+    lt = lit.loc[last] if last is not None and last == last else pd.Series(dtype=float)
+    rows = []
+    for k in NAMES:
+        v = val[k].dropna()
+        o = lt.get(k, np.nan)
+        rows.append({"번호": k, "지표": NAMES[k], "켜짐 기준": RULE[k],
+                     "값": (f"{v.iloc[-1]:.2f}" if len(v) else "") + (f" (52주 백분위 {p10.dropna().iloc[-1]:.0f})" if k == "M10" and p10.notna().any() else ""),
+                     "날짜": f"{v.index[-1]:%Y-%m-%d}" if len(v) else "", "오늘": "켜짐" if o == 1 else ("꺼짐" if o == 0 else "")})
+    T = pd.DataFrame(rows)
+    imgs = [P.bars(k, NAMES[k], RULE[k], val[k], lit[k], now) for k in NAMES]
+    n_on, n_have = int(lt.sum()) if len(lt) else 0, int(lt.notna().sum()) if len(lt) else 0
+    body = (f"<div class='ts-big'><div class='k'><b>{n_on} / {n_have}</b><span>켜진 기준 수 / 자료 있는 기준 수 · 기준일 {last:%Y-%m-%d}</span></div>"
+            f"<div class='k'><b>산다스</b><span>바닥 신호 (지금 10개 기준) · 판다스(고점 경고)는 구성 대기</span></div></div>"
+            + P.table(T, ["번호", "지표", "켜짐 기준", "값", "날짜", "오늘"], hi=None)
+            + "<h4>그래프 (켜진 날 빨간 막대, 점선 = 켜짐 기준)</h4><div class='ts-grid'>" + "".join(P.img(b, NAMES[k]) for b, k in zip(imgs, NAMES)) + "</div>")
+    card = P.card(1, "Market Center", f"{n_on}", f"/{n_have}", f"켜진 바닥 기준 수 (기준일 {last:%Y-%m-%d})",
+                  [("켜진 것", ", ".join(NAMES[k] for k in NAMES if lt.get(k) == 1) or "없음")])
+    return P.section(1, "Market Center", "바닥 신호(산다스) 10개 — 대표님 12/14 확정 목록", body), card, [b for b in imgs if b]
+
+
+def section_value(V):
+    cols = ["이름", "티커"] + [n for n, *_ in X.VALUE]
+    us = V[V["시장"] == "미국"]
+    weak = int((us["상대 강도 (나스닥100)"] < 0).sum()) if "상대 강도 (나스닥100)" in us else 0
+    have = int(us["상대 강도 (나스닥100)"].notna().sum()) if "상대 강도 (나스닥100)" in us else 0
+    hi = lambda c, x: ("up" if x >= 7 else ("dn" if x <= 3 else "")) if c == "피오트로스키 F점수" else (("up" if x > 0 else "dn") if c.startswith("상대 강도") else "")  # noqa: E731
+    fmt = {"PBR": "{:.2f}", "피오트로스키 F점수": "{:.0f}", "실적 발표 뒤 흐름": "{:.2f}"}
+    body = (f"<div class='ts-big'><div class='k'><b>{weak} / {have}</b><span>3개월 동안 나스닥100보다 약한 미국 종목 수</span></div></div>"
+            "<div class='ts-note'>분기 재무는 드라이브 기업자료_(DART·SEC)에 있는 34종목만 계산됩니다. ETF와 재무가 없는 종목은 결측(—)입니다. "
+            "배당수익률은 미국만(한국 배당 자료 없음), 상대 강도는 미국만(대표님 11/29).</div>"
+            "<h4>미국</h4>" + P.table(V[V["시장"] == "미국"], cols, fmt, hi)
+            + "<h4>한국</h4>" + P.table(V[V["시장"] == "한국"], cols, fmt, hi)
+            + "<h4>기준</h4>" + P.rules(X.VALUE))
+    card = P.card(2, "Value Center", f"{weak}", f"/{have}", "나스닥100보다 약한 미국 종목 수 (3개월)",
+                  [("F점수 7 이상", ", ".join(V.loc[V.get("피오트로스키 F점수", pd.Series(dtype=float)) >= 7, "이름"].astype(str).head(6)) or "없음")])
+    return P.section(2, "Value Center", "밸류 기준 10개 — 대표님 12/14 확정 목록 (실적 발표 뒤 흐름은 남길지 결정 대기)", body), card
+
+
+def section_chart(T, figs, lines):
+    cols = ["이름", "티커"] + [n for n, *_ in X.CHART]
+    up5 = int((T.get("5개월선 대비", pd.Series(dtype=float)) > 0).sum())
+    have5 = int(T.get("5개월선 대비", pd.Series(dtype=float)).notna().sum())
+
+    def hi(c, x):
+        if c == "RSI(14일)":
+            return "up" if x <= 30 else ("dn" if x >= 70 else "")
+        if c == "스토캐스틱(14·3일)":
+            return "up" if x <= 20 else ("dn" if x >= 80 else "")
+        if c == "볼린저 밴드 위치":
+            return "up" if x < 0 else ("dn" if x > 1 else "")
+        if c in ("MACD(12·26·9일)", "50일선 − 200일선", "5개월선 대비", "OBV 20일 변화", "장기선 대비 (미국 150일·한국 120일)", "200일선 대비"):
+            return "up" if x > 0 else "dn"
+        return ""
+    fmt = {"볼린저 밴드 위치": "{:.2f}", "업종 안 순위": "{:.0f}", "MACD(12·26·9일)": "{:.2f}"}
+    TITLE = {1: "1. QQQ:RSP 앵커드 VWAP", 2: "2. S&P500 2023~2026 + CTM", 4: "3. NVDA 앵커드 VWAP·피보나치", 6: "4. S&P500 이동평균 묶음 (지금)",
+             7: "5. SPYG:BIL 일목", 8: "6. IWF:IWD 월봉 + 2016 추세선", 9: "7. MGK 주봉 + CTM-MGK"}
+    def near(z):
+        """11/23 대표님 "너무 복잡하지 않게": 돌파·닿은 선 + 바로 위·아래 선만 (대상마다)"""
+        out = []
+        for _, g_ in z.groupby("대상", sort=False):
+            gap = pd.to_numeric(g_["차이"].astype(str).str.replace("%", "").str.replace("점", ""), errors="coerce")
+            keep = g_["상태"].astype(str).str.contains("돌파|닿음")
+            up, dn = gap[gap > 0], gap[gap < 0]
+            if len(up):
+                keep |= g_.index == up.idxmin()
+            if len(dn):
+                keep |= g_.index == dn.idxmax()
+            out.append(g_[keep])
+        return pd.concat(out) if out else z.iloc[:0]
+    g = ""
+    for i in (1, 2, 4, 6, 7, 8, 9):
+        g += f"<h4>{TITLE[i]}</h4>" + (P.img(figs[i], TITLE[i]) if figs.get(i) else "<div class='ts-note'>결측: 이 그래프에 쓸 자료가 비어 그리지 못했습니다.</div>")
+        if lines is not None and len(lines):
+            z = near(lines[lines["그림"] == i])
+            if len(z):
+                g += P.table(z, ["대상", "대상 값", "기준선", "선 값", "차이", "상태", "기준일"], hi=None)
+        if i == 2:
+            g += "<h4>2-1. 비교: S&P500 1994~2002 + CTM (닷컴 붕괴)</h4>" + P.img(figs.get("2-1"), "2-1")
+        if i == 6:
+            g += "<h4>4-1. 비교: S&P500 1999~2000 이동평균 묶음</h4>" + P.img(figs.get("4-1"), "4-1")
+    body = (f"<div class='ts-big'><div class='k'><b>{up5} / {have5}</b><span>5개월선 위 종목 수 (미국·한국)</span></div></div>"
+            "<h4>기준 12개 — 미국</h4>" + P.table(T[T["시장"] == "미국"], cols, fmt, hi)
+            + "<h4>기준 12개 — 한국</h4>" + P.table(T[T["시장"] == "한국"], cols, fmt, hi)
+            + "<div class='ts-note'>2-1·4-1은 혼자 보는 기준이 아니라 바로 위 그래프와 비교하는 그림입니다(대표님 12/14). "
+              "우리 DB가 2016년부터라 1994~2002년은 다시 그릴 수 없어 그때 받은 그림을 그대로 둡니다.</div>"
+            + "<h4 style='font-size:1.25rem'>바닥 찾기 그래프 7장</h4>" + g + "<h4>기준</h4>" + P.rules(X.CHART))
+    card = P.card(3, "Chart Center", f"{up5}", f"/{have5}", "5개월선 위 종목 수 (미국·한국)",
+                  [("바닥 찾기 그래프", f"{sum(1 for i in (1, 2, 4, 6, 7, 8, 9) if figs.get(i))} / 7장 그림")])
+    return P.section(3, "Chart Center", "차트 기준 12개 + 바닥 찾기 그래프 7장 — 대표님 12/14 확정", body), card
+
+
+def section_flow(Fd, now):
+    cta = Fd["cta"]
+    b_cta = P.line(cta, "CTA 포지션 (σ, 점선 −3σ)", "σ", [-3.0], 3, now)
+    b_ratio = P.line(Fd["ratio"], "자산운용사 순매수 비율 (%)", "%", None, 3, now)
+    dg = Fd["dg"]
+    dg20 = (dg / dg.shift(20) - 1) * 100 if len(dg) else dg
+    b_dg = P.line(dg, "SPDR 업종 ETF 방어(XLP·XLU·XLV) ÷ 성장(XLK·XLY·XLC)", "", None, 3, now)
+    c_last = cta.dropna().iloc[-1] if len(cta.dropna()) else np.nan
+    us = (f"<div class='ts-big'><div class='k'><b>{P.num(c_last, '{:.2f}σ') or '—'}</b><span>CTA 포지션 (−3σ 이하 = 많이 판 상태)</span></div>"
+          f"<div class='k'><b>{P.num(Fd['ratio'].dropna().iloc[-1] if len(Fd['ratio'].dropna()) else np.nan, '{:.1f}%') or '—'}</b><span>자산운용사 순매수 비율</span></div>"
+          f"<div class='k'><b>{P.num(dg20.dropna().iloc[-1] if len(dg20.dropna()) else np.nan, '{:+.1f}%') or '—'}</b><span>방어÷성장 20일 변화 (오르면 방어 쏠림)</span></div></div>"
+          + "<div class='ts-grid'>" + P.img(b_cta, "CTA") + P.img(b_ratio, "자산운용사") + P.img(b_dg, "방어 대 성장") + "</div>"
+          + "<div class='ts-note'>미국 공매도 잔고 일수·증감(FINRA)과 미국 ETF 좌수는 드라이브에 자료가 없어 결측입니다. "
+            "SPDR 업종 ETF는 자금 유입 자료가 없어 가격 비율로 봅니다.</div>")
+    day = Fd["kr_day"]
+    if day is None:
+        kr = "<div class='ts-note'>한국장 수급(외국인·기관·개인 그날 순매수)은 월요일 저녁 8시 수집 뒤 채워집니다. 한투가 오후 3시 40분 전에는 이 자료를 주지 않습니다.</div>"
+        kr_n, kr_sub = "—", "저녁 8시 수집 뒤 채움"
+    else:
+        mk, st = Fd["kr_mkt"], Fd["kr_stock"]
+        mrow = mk.reset_index().rename(columns={"티커": "시장"}) if len(mk) else pd.DataFrame()
+        both = st[(st.get("외국인", 0) > 0) & (st.get("기관", 0) > 0)]["이름"].tolist() if len(st) else []
+        kr = (f"<div class='ts-sub'>기준일 {day:%Y-%m-%d}</div>"
+              + (P.table(mrow, ["시장", "외국인", "기관", "개인"], {"외국인": "{:,.0f}", "기관": "{:,.0f}", "개인": "{:,.0f}"},
+                         lambda c, x: "up" if x > 0 else "dn") if len(mrow) else "")
+              + "<div class='ts-grid'>" + "".join(P.img(P.hbar(st.set_index("이름")[who], f"{who} 순매수 {day:%m-%d}"), who)
+                                                  for who in ("외국인", "기관", "개인") if who in st) + "</div>"
+              + f"<div class='ts-note'>외국인·기관 동시 순매수: {', '.join(both) or '없음'}. 한국 ETF 좌수·공매도는 드라이브에 자료가 없어 결측입니다.</div>")
+        n_buy = int((st.get("외국인", pd.Series(dtype=float)) > 0).sum()) if len(st) else 0
+        kr_n, kr_sub = f"{n_buy}", f"한국 외국인 순매수 종목 수 ({day:%m-%d})"
+    body = ("<h4 style='font-size:1.25rem'>1. 미국장 수급 — 헤지펀드·CTA</h4>" + us
+            + "<h4 style='font-size:1.25rem'>2. 한국장 수급 — 외국인·기관·개인 그날 매수·매도</h4>" + kr
+            + "<h4>기준</h4>" + P.rules(X.FLOW_US + [(a, b) for a, b in X.FLOW_KR]))
+    card = P.card(4, "Flow Analysis Center", f"{P.num(c_last, '{:.1f}')}σ", "", "CTA 포지션 (미국장 먼저)",
+                  [("한국장", f"{kr_n} · {kr_sub}")])
+    return P.section(4, "Flow Analysis Center", "미국장 수급 먼저, 한국장 수급 다음 — 대표님 12/14 01:34", body), card, [b for b in (b_cta, b_ratio, b_dg) if b]
+
+
+def section_quant(Q):
+    on_mom = int((Q.get("2 시계열 모멘텀", pd.Series(dtype=float)) == 1).sum())
+    have = int(Q.get("2 시계열 모멘텀", pd.Series(dtype=float)).notna().sum())
+    a_today = Q.loc[Q.get("4-A 오늘", pd.Series(dtype=float)) == 1, "이름"].tolist() if len(Q) else []
+    b_today = Q.loc[Q.get("4-B 오늘", pd.Series(dtype=float)) == 1, "이름"].tolist() if len(Q) else []
+    Qs = Q.copy()
+    for c in ("2 시계열 모멘텀", "4-A 오늘", "4-B 오늘"):
+        if c in Qs:
+            Qs[c] = Qs[c].map(lambda x: "매수" if x == 1 else ("—" if x != x else "아님"))
+    cols = ["이름", "티커", "기준일", "2 시계열 모멘텀", "12개월 수익률", "150일선 대비", "4-A 오늘", "4-A 마지막", "4-B 오늘", "4-B 마지막"]
+    hi = lambda c, x: ("up" if x > 0 else "dn") if c in ("12개월 수익률", "150일선 대비") else ""  # noqa: E731
+    body = (f"<div class='ts-big'><div class='k'><b>{on_mom} / {have}</b><span>시계열 모멘텀 매수 상태 종목 수</span></div>"
+            f"<div class='k'><b>{len(a_today)}</b><span>오늘 150일선 돌파(4-A)</span></div><div class='k'><b>{len(b_today)}</b><span>오늘 150일선 되돌림(4-B)</span></div></div>"
+            + (f"<div class='ts-note'>오늘 4-A: {', '.join(a_today)}</div>" if a_today else "")
+            + (f"<div class='ts-note'>오늘 4-B: {', '.join(b_today)}</div>" if b_today else "")
+            + "<div class='ts-note'>1번 Momentum Transformer와 3번 차트 그림 CNN은 학습이 필요한 모델이라 아직 결과가 없습니다.</div>"
+            + "<h4>미국</h4>" + P.table(Qs[Qs["시장"] == "미국"], cols, hi=hi) + "<h4>한국</h4>" + P.table(Qs[Qs["시장"] == "한국"], cols, hi=hi)
+            + "<h4>모델</h4>" + P.rules(X.QUANT))
+    card = P.card(5, "Quant Center", f"{on_mom}", f"/{have}", "시계열 모멘텀 매수 상태 종목 수",
+                  [("오늘 150일선", f"돌파 {len(a_today)} · 되돌림 {len(b_today)}"), ("모델", "4개 중 2개 계산 (학습 모델 2개는 학습 전)")])
+    return P.section(5, "Quant Center", "퀀트 모델 4개 — 깃랩 #quant_test(12/9) 압축본", body), card
+
+
+def safe(name, f, *a):
+    """센터 하나가 자료 결측으로 실패해도 나머지 센터는 만든다 (대원칙)"""
+    try:
+        return f(*a)
+    except Exception as e:   # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        MISS.append(f"{name}: 계산 못 함 ({type(e).__name__}: {str(e)[:150]})")
+        return None
+
+
 def main():
     t0 = time.time()
     try:
         sync()
-        out, val, lit, p10 = compute(load())
+        L, F, U = load()
+        # ---- 1 마켓 (everydaydata 저장)
+        out, val, lit, p10 = compute(market_wide(L))
         buf = io.BytesIO()
         out.to_parquet(buf, index=False, compression="zstd")
         put_bytes(f"{OUT}/MarketCenter.parquet", buf.getvalue())
         print(f"[저장] everydaydata/MarketCenter.parquet {len(out)}줄, {out['날짜'].min()} ~ {out['날짜'].max()}", flush=True)
-        html = P.build(val, lit, p10, NAMES, RULE, NOW)
-        os.makedirs("site", exist_ok=True)
-        open("site/index.html", "w").write(html)
-        put_bytes(f"{OUT}/MarketCenter.html", html.encode())
-        print(f"[저장] everydaydata/MarketCenter.html ({len(html) // 1024}KB)", flush=True)
+        # ---- 공용 표
+        Cl, Hi, Lo, Vo = (X.wide(L, it) for it in ("종가", "고가", "저가", "거래량"))
+        dv = L[L["항목"] == "배당"]
+        DIV = {t: g.set_index("날짜")["값"].sort_index() for t, g in dv.groupby("티커")}
+        sec, cards, pages = {}, [], []
+        s1 = safe("마켓 화면", section_market, val, lit, p10, NOW)
+        if s1:
+            sec["1"], c1, pg = s1
+            cards.append(c1)
+            pages.append({"no": 1, "name": "Market Center", "url": "", "pages": pg})
+        V = safe("밸류", X.value, U, F, Cl, DIV)
+        s2 = safe("밸류 화면", section_value, V) if V is not None else None
+        if s2:
+            sec["2"], c2 = s2
+            cards.append(c2)
+        T = safe("차트", X.chart, U, Cl, Hi, Lo, Vo)
+        tb = safe("바닥 찾기 그래프", TB.draw, turning_input(L), "그림_오늘")
+        figs, lines = {}, None
+        if tb:
+            res, lines = tb
+            for i, r in res.items():
+                if r == "그림":
+                    figs[i] = base64.b64encode(open(f"그림_오늘/turn_{i}.png", "rb").read()).decode()
+                else:
+                    MISS.append(f"바닥 찾기 그래프 {i}: {r}")
+        for k, f in (("2-1", "비교_2-1_닷컴붕괴_1994-2002.png"), ("4-1", "비교_4-1_2000년_이평묶음.png")):
+            figs[k] = base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "그림", f), "rb").read()).decode()
+        s3 = safe("차트 화면", section_chart, T, figs, lines) if T is not None else None
+        if s3:
+            sec["3"], c3 = s3
+            cards.append(c3)
+            pages.append({"no": 3, "name": "Chart Center", "url": "", "pages": [figs[i] for i in (1, 2, "2-1", 4, 6, "4-1", 7, 8, 9) if figs.get(i)]})
+        try:
+            m = pd.DataFrame({"SPX": Cl.get("^GSPC"), "NDX": Cl.get("^NDX"), "RUT": Cl.get("^RUT")}).ffill(limit=3).dropna()
+            cta_df = C.cta(m)
+        except Exception as e:   # noqa: BLE001
+            MISS.append(f"CTA: 계산 못 함 ({e})")
+            cta_df = None
+        Lg, Sh = val.get("M10"), None
+        Fd = safe("수급", X.flow, U, L, Cl, cta_df, Lg if Lg is not None else pd.Series(dtype=float))
+        s4 = safe("수급 화면", section_flow, Fd, NOW) if Fd else None
+        if s4:
+            sec["4"], c4, pg4 = s4
+            cards.append(c4)
+            pages.append({"no": 4, "name": "Flow Analysis Center", "url": "", "pages": pg4})
+        Q = safe("퀀트", X.quant, U, Cl, Lo)
+        s5 = safe("퀀트 화면", section_quant, Q) if Q is not None else None
+        if s5:
+            sec["5"], c5 = s5
+            cards.append(c5)
+        # ---- 묶음 → 잠금 → _site
+        ui = P.ui()
+        made = f"{NOW:%Y-%m-%d %H:%M}"
+        payload = {"made": made,
+                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(cards), "sections": sec, "figs": [],
+                               "bong": [], "script": {}, "error": ""},
+                   "reports": {"when": f"{NOW:%Y-%m-%d} {'아침' if NOW.hour < 15 else '저녁'}", "made": made, "centers": pages},
+                   "ui": ui}
+        raw = gzip.compress(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        os.makedirs("_site", exist_ok=True)
+        json.dump(lock_bytes(raw, os.path.join(root, "site", "pubkey.pem")), open("_site/content.enc.json", "w"))
+        open("_site/index.html", "wb").write(open(os.path.join(root, "site", "index.html"), "rb").read())
+        print(f"[홈페이지] 센터 {sorted(sec)} · 묶음 {len(raw) / 1e6:.1f}MB(줄인 뒤) → _site/", flush=True)
         last = val.dropna(how="all").index.max()
-        print(f"[마지막 날 {last:%Y-%m-%d}] 켜진 수 {int(lit.loc[last].sum())} / 자료 수 {int(lit.loc[last].notna().sum())}")
+        print(f"[마켓 마지막 날 {last:%Y-%m-%d}] 켜진 수 {int(lit.loc[last].sum())} / 자료 수 {int(lit.loc[last].notna().sum())}")
     except Stop as e:
         print(f"[멈춤] {e}\n[드라이브 요청 수] {N[0]}\n[실패로 끝냄]", flush=True)
         open("멈춤.txt", "w").write(f"홈페이지 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: {e}\n드라이브 요청 수: {N[0]}\n")
         sys.exit(1)
+    print(f"[결측 {len(MISS)}개] 비워 두고 넘어간 것 (나중에 검토):")
+    for m_ in MISS:
+        print(f"  - {m_}")
     print(f"[끝] 드라이브 요청 수 {N[0]}, 걸린 시간 {time.time() - t0:.0f}초")
 
 

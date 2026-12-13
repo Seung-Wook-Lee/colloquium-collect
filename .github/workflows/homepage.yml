@@ -1,6 +1,7 @@
 name: 홈페이지
-# 수동 실행만. 예약·push 실행·다시 돌리기 없음. 실패하면 멈추고 PR에 까닭을 올려 클로드에게 알림.
-# PR에 라벨 '홈페이지 실행'을 붙이거나 Run workflow 단추로 1번.
+# 다섯 센터 계산 → 예전 잠금 홈페이지(https://seung-wook-lee.github.io/colloquium-collect/)로 올림.
+# 예약·push 실행·다시 돌리기 없음. 클로드가 대표님 지시에 따라 1번씩 돌림 (PR 라벨 '홈페이지 실행' 또는 Run workflow).
+# 멈추면 PR에 까닭을 올려 클로드에게 알림. 자료 결측은 멈추지 않고 비워 둠(대표님 12/14 01:37 대원칙).
 on:
   workflow_dispatch:
   pull_request:
@@ -8,6 +9,8 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  pages: write
+  id-token: write
 concurrency:
   group: homepage
   cancel-in-progress: false
@@ -21,14 +24,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -q pandas pyarrow requests plotly
+      - run: |
+          sudo apt-get install -y -q fonts-nanum > /dev/null
+          pip install -q pandas pyarrow requests matplotlib cryptography
       # 드라이브 1_data 사본: 지난 실행의 사본을 꺼내고, 끝나면 새 사본으로 보관 (10년치를 매번 받지 않음)
       - uses: actions/cache/restore@v4
         with:
           path: 사본
           key: data1-${{ github.run_id }}
           restore-keys: data1-
-      - name: 마켓센터 계산·홈페이지
+      - name: 다섯 센터 계산·홈페이지 묶음 잠금
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
@@ -38,12 +43,10 @@ jobs:
         with:
           path: 사본
           key: data1-${{ github.run_id }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-pages-artifact@v3
         if: success()
         with:
-          name: 홈페이지
-          path: site/index.html
-          retention-days: 7
+          path: _site
       - name: 멈추면 PR에 까닭을 올려 클로드에게 알림
         if: failure() && github.event_name == 'pull_request'
         env:
@@ -51,3 +54,12 @@ jobs:
         run: |
           [ -f 멈춤.txt ] || echo "홈페이지 실패 (까닭 파일 없음, 실행 기록 확인 필요)" > 멈춤.txt
           gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file 멈춤.txt
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4

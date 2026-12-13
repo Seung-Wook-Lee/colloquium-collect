@@ -1,67 +1,185 @@
-"""마켓센터 홈페이지 HTML (plotly, 그래프 기본 3년·공포와 탐욕 1년, 켜진 날 빨강 막대, 기준선)"""
-import pandas as pd
-import plotly.graph_objects as go
+"""홈페이지 묶음 만들기 — 예전 잠금 홈페이지(site/index.html, 대표님 12/14 01:29 "예전 잠금 그대로")가 읽는 모양 그대로.
 
+묶음(JSON): {made, meeting: {home, sections{"1".."5"}, figs[], bong[], script{}}, reports: {when, made, centers[{no,name,url,pages[png]}]}, ui: {css, js}}
+- 첫 화면(home): 센터 칸 다섯 개. 칸 제목은 잠금 화면이 "n. Market Center"처럼 붙이고, 모두 한 줄(대표님 01:33 "가운데만 2줄 거슬림").
+- 센터 화면(sections): 그래프는 그림(PNG)으로 넣음 — 인터넷 글꼴·그래프 프로그램이 안 열려도 늘 보이게.
+- Meeting Room(reports): 센터마다 그래프 그림을 한 장씩.
+"""
+import base64
+import html
+import io
+import os
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+plt.rcParams.update({"font.family": ["NanumGothic", "NanumBarunGothic", "DejaVu Sans"], "axes.unicode_minus": False, "font.size": 10})
+HERE = os.path.dirname(os.path.abspath(__file__))
+RED, GREY, INK, BLUE = "#d62728", "#c4c4c4", "#333333", "#1f5fbf"
+COLOR = {1: ("#047857", "#10b981"), 2: ("#a16207", "#eab308"), 3: ("#b91c1c", "#ef4444"), 4: ("#1d4ed8", "#3b82f6"), 5: ("#6d28d9", "#a855f7")}
 LINE = {"M01": [15], "M02": [0.7], "M03": [-3.0], "M04": [30, 25], "M05": [1.0], "M06": [99.75],
         "M07": [47.5], "M08": [3.7], "M09": [4.8], "M10": []}
-RED, GREY, INK = "#d62728", "#b9b9b9", "#333333"
 
 
-def fmt(k, x):
-    if pd.isna(x):
-        return "—"
-    return f"{x:.2f}" if k in ("M02", "M05") else f"{x:.1f}"
+def png(fig):
+    b = io.BytesIO()
+    fig.savefig(b, format="png", dpi=130, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    return base64.b64encode(b.getvalue()).decode()
 
 
-def chart(k, name, rule, s, lit, now):
+def img(b64, alt=""):
+    return f"<img class='g' alt='{html.escape(alt)}' src='data:image/png;base64,{b64}'>" if b64 else ""
+
+
+def esc(x):
+    return html.escape(str(x))
+
+
+def num(x, f="{:.1f}"):
+    return "" if x is None or (isinstance(x, float) and np.isnan(x)) else f.format(x)
+
+
+# ---------------------------------------------------------------- 그래프
+def bars(k, name, rule, s, lit, now):
+    """마켓센터 기준 하나: 켜진 날 빨강 막대, 기준선 점선, 최근 3년(공포와 탐욕 1년)"""
     yrs = 1 if k == "M01" else 3
     s = s.dropna()
+    if s.empty:
+        return ""
     s = s[s.index >= now - pd.DateOffset(years=yrs)]
+    if s.empty:
+        return ""
     on = lit.reindex(s.index).fillna(0) > 0
-    fig = go.Figure(go.Bar(x=s.index, y=s.values, marker_color=[RED if o else GREY for o in on], marker_line_width=0,
-                           hovertemplate="%{x|%Y-%m-%d}<br>%{y:.2f}<extra></extra>"))
+    fig, ax = plt.subplots(figsize=(7.2, 2.6))
+    ax.bar(s.index, s.values, width=1.0 if yrs == 1 else 1.6, color=np.where(on, RED, GREY), linewidth=0)
     for y in LINE[k]:
-        fig.add_hline(y=y, line_dash="dash", line_color=INK, line_width=1)
-    lo, hi = float(s.min()), float(s.max())
+        ax.axhline(y, color=INK, lw=1, ls=(0, (4, 3)))
+    lo, hi = min(s.min(), *(LINE[k] or [s.min()])), max(s.max(), *(LINE[k] or [s.max()]))
     pad = (hi - lo) * 0.08 or 1
-    fig.update_layout(title=dict(text=f"{k} {name} <span style='font-size:13px;color:#777'>켜짐: {rule} · 최근 {yrs}년</span>", x=0),
-                      height=300, margin=dict(l=40, r=20, t=50, b=30), plot_bgcolor="white", paper_bgcolor="white",
-                      bargap=0, showlegend=False, font=dict(family="Pretendard, Noto Sans KR, sans-serif", size=13))
-    fig.update_yaxes(range=[min(lo, *(LINE[k] or [lo])) - pad, max(hi, *(LINE[k] or [hi])) + pad], gridcolor="#eee")
-    fig.update_xaxes(gridcolor="#eee")
-    return fig.to_html(full_html=False, include_plotlyjs=False, config={"displayModeBar": False})
+    ax.set_ylim(lo - pad if (lo < 0 or k in ("M05", "M08", "M09")) else 0, hi + pad)
+    ax.set_title(f"{name}   (켜짐: {rule} · 최근 {yrs}년)", loc="left", fontsize=11, fontweight="bold")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="y", color="#eee")
+    ax.text(1, 1.02, f"{s.index[-1]:%Y-%m-%d}  {s.iloc[-1]:.2f}", transform=ax.transAxes, ha="right", fontsize=9,
+            color=RED if on.iloc[-1] else INK)
+    return png(fig)
 
 
-def build(val, lit, p10, names, rule, now):
-    last = val.dropna(how="all").index.max()
-    lt = lit.loc[last]
-    n_on, n_have = int(lt.sum()), int(lt.notna().sum())
-    rows = ""
-    for k in names:
-        v = val[k].dropna()
-        d = v.index.max() if len(v) else None
-        x = v.iloc[-1] if len(v) else float("nan")
-        extra = f" (52주 백분위 {p10.dropna().iloc[-1]:.0f})" if k == "M10" and p10.notna().any() else ""
-        o = lt[k]
-        mark = "<b style='color:#d62728'>켜짐</b>" if o == 1 else ("꺼짐" if o == 0 else "—")
-        rows += (f"<tr><td>{k}</td><td>{names[k]}</td><td>{rule[k]}</td><td class='n'>{fmt(k, x)}{extra}</td>"
-                 f"<td>{d:%m-%d}</td><td>{mark}</td></tr>" if d is not None else "")
-    charts = [chart(k, names[k], rule[k], val[k], lit[k], now) for k in names]
-    return f"""<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio Tom & Soo Daily Meeting</title>
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-<style>
-body{{font-family:Pretendard,'Noto Sans KR',sans-serif;margin:24px;color:#222;background:#fafafa;line-height:1.6}}
-.top{{font-size:14px;color:#777}} h1{{font-size:28px;margin:4px 0 12px}}
-.card{{background:white;border-radius:10px;padding:16px 20px;margin:14px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}}
-.big{{font-size:40px;font-weight:700}} table{{border-collapse:collapse;width:100%;font-size:15px}}
-td,th{{padding:7px 10px;border-bottom:1px solid #eee;text-align:left}} td.n{{text-align:right}}
-</style></head><body>
-<div class="top">Studio Tom & Soo Daily Meeting</div>
-<h1>Market Center</h1>
-<div class="card"><div class="big">{n_on} / {n_have}</div>
-<div>켜진 기준 수 / 자료 있는 기준 수 · 기준일 {last:%Y-%m-%d} (S&P500 거래일) · 만든 때 {now:%Y-%m-%d %H:%M} 서울</div></div>
-<div class="card"><table><tr><th>번호</th><th>지표</th><th>켜짐 기준</th><th>값</th><th>날짜</th><th>오늘</th></tr>{rows}</table></div>
-{''.join(f'<div class="card">{c}</div>' for c in charts)}
-<div class="top">자료: 구글 드라이브 '콜로키움 수집데이터/1_data'만 읽음. 기준: 깃랩 MarketCenter/vote.py.</div>
-</body></html>"""
+def line(s, title, unit="", ref=None, years=3, now=None):
+    s = s.dropna()
+    if s.empty:
+        return ""
+    if now is not None:
+        s = s[s.index >= now - pd.DateOffset(years=years)]
+    if s.empty:
+        return ""
+    fig, ax = plt.subplots(figsize=(7.2, 2.6))
+    ax.plot(s.index, s.values, color=INK, lw=1.3)
+    for y in (ref or []):
+        ax.axhline(y, color=RED, lw=1, ls=(0, (4, 3)))
+    ax.set_title(title, loc="left", fontsize=11, fontweight="bold")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="y", color="#eee")
+    ax.text(1, 1.02, f"{s.index[-1]:%Y-%m-%d}  {s.iloc[-1]:.2f}{unit}", transform=ax.transAxes, ha="right", fontsize=9)
+    return png(fig)
+
+
+def hbar(v, title, unit="백만원"):
+    """한국 순매수 막대: 산 쪽 빨강, 판 쪽 파랑 (상승 빨강·하락 파랑, 11/27 대표님)"""
+    v = pd.Series(v).dropna().sort_values()
+    if v.empty:
+        return ""
+    fig, ax = plt.subplots(figsize=(7.2, max(2.2, 0.32 * len(v) + 0.8)))
+    ax.barh(v.index, v.values, color=np.where(v.values >= 0, RED, BLUE))
+    ax.axvline(0, color=INK, lw=.8)
+    ax.set_title(f"{title} ({unit})", loc="left", fontsize=11, fontweight="bold")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="x", color="#eee")
+    return png(fig)
+
+
+# ---------------------------------------------------------------- 표
+def table(df, cols, fmt=None, hi=None):
+    """df 줄 = 종목. hi(칸, 값) → 'up'(빨강)/'dn'(파랑)/''"""
+    fmt = fmt or {}
+    th = "".join(f"<th>{esc(c)}</th>" for c in cols)
+    trs = []
+    for _, r in df.iterrows():
+        tds = []
+        for c in cols:
+            x = r.get(c, np.nan)
+            isnum = not isinstance(x, str) and pd.notna(x)
+            cls = hi(c, x) if (hi and isnum) else ""
+            s = x if isinstance(x, str) else (num(x, fmt.get(c, "{:.1f}")) if isnum else "")
+            tds.append(f"<td class='{cls}'>{esc(s) if s != '' else '<span class=na>—</span>'}</td>")
+        trs.append("<tr>" + "".join(tds) + "</tr>")
+    return f"<div class='tw'><table class='t'><tr>{th}</tr>{''.join(trs)}</table></div>"
+
+
+def rules(items):
+    out = []
+    for i, it in enumerate(items, 1):
+        a, b = it[0], it[1]
+        c = f" <i>({esc(it[2])})</i>" if len(it) > 2 and it[2] else ""
+        out.append(f"<div><b>{i}. {esc(a)}</b> — {esc(b)}{c}</div>")
+    return "<div class='rl'>" + "".join(out) + "</div>"
+
+
+CSS = """
+.ts-sec h3{font-size:1.5rem;margin:0 0 4px}.ts-sec .sub{color:#64748b;font-size:.85rem;margin:0 0 16px}
+.ts-sec h4{font-size:1.05rem;margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--c,#334155)}
+.ts-big{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 8px}.ts-big .k{background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 10px rgba(15,23,42,.06)}
+.ts-big .k b{display:block;font-size:1.8rem}.ts-big .k span{font-size:.8rem;color:#64748b}
+.ts-sec img.g{width:100%;max-width:860px;display:block;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(15,23,42,.06);margin:0 0 14px;padding:6px}
+.ts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px}.ts-grid img.g{margin:0}
+.tw{overflow-x:auto;margin:0 0 10px}.t{border-collapse:collapse;background:#fff;font-size:.8rem;min-width:100%}
+.t th,.t td{border-bottom:1px solid #eef0f3;padding:6px 9px;text-align:right;white-space:nowrap}.t th{background:#f8fafc}
+.t td:first-child,.t th:first-child,.t td:nth-child(2),.t th:nth-child(2){text-align:left}
+.t td.up{color:#c0392b;font-weight:700}.t td.dn{color:#1f5fbf;font-weight:700}.na{color:#cbd5e1}
+.rl{font-size:.8rem;color:#475569;line-height:1.7;background:#fff;border-radius:12px;padding:12px 16px;margin:6px 0 0}
+.rl i{color:#94a3b8}.ts-note{font-size:.85rem;color:#475569;background:#fffbeb;border-left:4px solid #f59e0b;padding:8px 12px;border-radius:6px;margin:8px 0 14px}
+"""
+
+HOME_CSS = """
+.root>h1{margin:6px 0 2px}
+.cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.c{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.07)}
+.c .head{color:#fff;padding:10px 14px}
+#home .c .head .t{white-space:nowrap!important;overflow:hidden;font-size:clamp(.7rem,1vw,1rem)!important;min-width:0}
+.c .body{padding:12px 14px 14px}.c .big{font-size:1.75rem;font-weight:800;line-height:1.1}.c .big small{font-size:.85rem;color:#94a3b8;font-weight:600}
+.c .sub{font-size:.75rem;color:#475569;margin:4px 0 10px}.c .rows{display:flex;flex-direction:column;gap:6px}
+.c .row{background:#f8fafc;border-radius:8px;padding:6px 10px}.c .row .k{font-size:.68rem;color:#64748b}.c .row .v{font-size:.8rem;line-height:1.45}
+@media (max-width:1100px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+"""
+
+
+def card(n, title, big, small, sub, rows):
+    a, b = COLOR[n]
+    rr = "".join(f"<div class='row'><div class='k'>{esc(k)}</div><div class='v'>{esc(v)}</div></div>" for k, v in rows)
+    return (f"<div data-testid='stColumn'><div class='c'><div class='head' style='background:linear-gradient(90deg,{a},{b})'>"
+            f"<span class='t'>{esc(title)}</span></div><div class='body'><div class='big'>{esc(big)}<small>{esc(small)}</small></div>"
+            f"<div class='sub'>{esc(sub)}</div><div class='rows'>{rr}</div></div></div>"
+            f"<div class='st-key-open_{n}'><button data-open='{n}'>열기</button></div></div>")
+
+
+def home(cards):
+    return (f"<style>{HOME_CSS}</style><div class='root'><h1>Studio Tom &amp; Soo Daily Meeting</h1>"
+            f"<div class='cols'>{''.join(cards)}</div></div>")
+
+
+def section(n, title, sub, body):
+    return (f"<style>{CSS}</style><div class='ts-sec' style='--c:{COLOR[n][0]}'><h3>{esc(title)}</h3>"
+            f"<div class='sub'>{esc(sub)}</div>{body}</div>")
+
+
+def ui():
+    d = os.path.join(HERE, "ui")
+    return {"css": open(os.path.join(d, "ui.css"), encoding="utf-8").read(), "js": open(os.path.join(d, "ui.js"), encoding="utf-8").read()}
+
+
+UI_HOOK = ("<style id='ui-css'>{css}</style>"
+           "<img alt='' hidden src='data:image/png;base64,AA' onerror=\"if(typeof D!=='undefined'&&D.ui)new Function(D.ui.js)()\">")
