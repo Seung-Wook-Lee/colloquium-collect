@@ -1,0 +1,62 @@
+# 한투 밖 자료 10년치 한 번 받기 (source/outside/outside.py) — 이름은 임시, 대표님 허락 대상
+# 이 가지(claude/project-thread-x4bkop)에 이 파일이나 코드가 올라오면 1번 돎. 예약 없음. 다시 시도 없음.
+# 받은 parquet는 실행 결과물 '한투밖자료'(7일)와 실행 기록(base64 글자)에 남김 → 드라이브 1_data에 올림.
+name: 한투 밖 10년치 받기
+
+on:
+  push:
+    branches: [claude/project-thread-x4bkop]
+    paths: [".github/workflows/outside.yml", "source/outside/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: outside
+  cancel-in-progress: true
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas pyarrow requests xlrd openpyxl pypdf
+      - name: 받기
+        env:
+          FRED_KEY: ${{ secrets.FRED_KEY }}
+          DART_KEY: ${{ secrets.DART_KEY }}
+          PYTHONUNBUFFERED: "1"
+        run: python source/outside/outside.py --folder 1_data
+      - name: 받은 파일 남기기
+        if: always() && hashFiles('out/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: 한투밖자료
+          path: out/
+          retention-days: 7
+
+  # 비밀 값을 쓰지 않는 별도 작업: parquet 파일을 실행 기록에 글자(base64)로 남김
+  log:
+    needs: collect
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: 한투밖자료
+          path: art
+      - name: parquet 파일을 실행 기록에 글자(base64)로 남기기
+        run: |
+          cd art/1_data
+          for f in *.parquet; do
+            echo "@@BEGIN $f $(stat -c%s "$f") $(sha256sum "$f" | cut -d' ' -f1)"
+            base64 -w 4000 "$f"
+            echo "@@END $f"
+          done
