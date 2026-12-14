@@ -61,6 +61,7 @@ CUR = ["창구"]
 
 
 MISS = []   # 결측 목록 (대표님 12/14 01:37: 비면 비워 두고 나중에 검토)
+WARN = []   # 출처 하나가 2번 접속 모두 안 됨: 나머지는 계속 받되 경고.txt로 클로드에게 바로 알림 (대표님 12/15 04:55)
 
 
 class Stop(Exception):
@@ -69,7 +70,7 @@ class Stop(Exception):
 
 def ask(method, url, **kw):
     """접속 1번, 안 되면(접속 실패·HTTP 오류) 딱 1번만 더, 그래도 안 되면 멈춤 (대표님 12/14 01:13)."""
-    kw.setdefault("timeout", 120)
+    kw.setdefault("timeout", (20, 120))   # 접속 20초, 답 120초
     err = ""
     for t in (1, 2):
         N[CUR[0]] = N.get(CUR[0], 0) + 1
@@ -95,7 +96,8 @@ def part(name, fn, *a):
         if CUR[0] == "창구":
             raise
         MISS.append(f"{name}: {e}")
-        print(f"[결측] {name}: {e} → 비워 두고 넘어감", flush=True)
+        WARN.append(f"{name}: {e}")
+        print(f"[결측] {name}: {e} → 비워 두고 넘어감 (경고.txt로 클로드에게 알림)", flush=True)
         return None
 
 
@@ -494,6 +496,9 @@ def main():
     print(f"[결측 {len(MISS)}개] 비워 두고 넘어간 것 (나중에 검토):", flush=True)
     for m in MISS:
         print(f"  - {m}", flush=True)
+    if WARN:
+        with open("경고.txt", "w") as f:
+            f.write(f"자료수집_ '{mode}' 출처 {len(WARN)}개 접속 실패로 비움 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + f"\n요청 수: {N}\n")
     print(f"[끝] 요청 수 {N}, 걸린 시간 {time.time() - t0:.0f}초")
 
 

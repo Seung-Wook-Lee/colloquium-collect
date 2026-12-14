@@ -40,8 +40,6 @@ import page as P  # noqa: E402
 import quant as QT  # noqa: E402
 import turning as TB  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "페르소나", "차트분석", "도지마란"))
-import ran as RAN  # noqa: E402  도지마 란 (차트 분석 페르소나)
 
 ROOT = "콜로키움 수집데이터"
 SRC = f"{ROOT}/1_data"
@@ -61,6 +59,7 @@ LIMIT = 1_000_000      # 한 실행에서 드라이브에서 받는 양 한도: 
 if pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d") == "2026-12-15":
     LIMIT = 5_000_000
 MISS = []   # 결측 목록 (대표님 12/14 01:37)
+WARN = []   # 코드 오류로 비운 칸: 홈페이지는 만들되 경고.txt로 클로드에게 바로 알림 (대표님 12/15 04:55 "바로 알리고")
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
 
 
@@ -74,7 +73,7 @@ def drive(action, **kw):
     for t in (1, 2):
         N[0] += 1
         try:
-            r = requests.post(os.environ["DRIVE_URL"], timeout=300,
+            r = requests.post(os.environ["DRIVE_URL"], timeout=(20, 300),
                               data=json.dumps({"token": os.environ["DRIVE_TOKEN"], "action": action, **kw}))
             if r.status_code == 200:
                 try:
@@ -468,6 +467,20 @@ def quant_store(U, Cl, Vo, F):
     return tabs, w
 
 
+RAN_DIR = "결과"
+
+
+def ran_result():
+    """도지마 란 결과 파일(결과/도지마란.json·_요약.json)을 읽음. 페르소나 실행이 멈춰 파일이 없으면 None
+    (페르소나 멈춤은 그 실행이 따로 클로드에게 알림 — 홈페이지는 6번 칸만 비우고 나머지를 만든다)"""
+    a, b = os.path.join(RAN_DIR, "도지마란.json"), os.path.join(RAN_DIR, "도지마란_요약.json")
+    if not (os.path.exists(a) and os.path.exists(b)):
+        MISS.append("도지마 란: 결과 파일 없음 (페르소나 실행 멈춤)")
+        return None
+    summ = json.load(open(b))
+    return open(a).read(), summ, summ.pop("miss", [])
+
+
 def safe(name, f, *a):
     """센터 하나가 자료 결측으로 실패해도 나머지 센터는 만든다 (대원칙)"""
     try:
@@ -476,13 +489,27 @@ def safe(name, f, *a):
         import traceback
         traceback.print_exc()
         MISS.append(f"{name}: 계산 못 함 ({type(e).__name__}: {str(e)[:150]})")
+        WARN.append(f"{name}: 코드 오류 {type(e).__name__}: {str(e)[:150]}")
         return None
 
 
 def main():
+    """python build.py sync → 사본만 맞추고 끝 (페르소나들이 그 사본을 읽음)
+    python build.py page → 사본 맞추기 없이 계산·화면 (sync 뒤에 부름)
+    python build.py      → 둘 다"""
+    mode = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if mode not in ("sync", "page", "all"):
+        print(f"[멈춤] 모르는 실행 방식 {mode}")
+        sys.exit(1)
     t0 = time.time()
     try:
-        sync()
+        if mode in ("sync", "all"):
+            sync()
+        if mode == "sync":
+            print(f"[끝] 사본 맞춤 · 드라이브 요청 수 {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초", flush=True)
+            return
+        if not os.path.isdir(COPY):
+            raise Stop("사본 폴더 없음 (build.py sync가 먼저 돌아야 함)")
         L, F, U = load()
         P.BASE = L.loc[L["티커"] == "^GSPC", "날짜"].max()
         # ---- 1 마켓 (everydaydata 저장)
@@ -529,6 +556,7 @@ def main():
             cta_df = C.cta(m)
         except Exception as e:   # noqa: BLE001
             MISS.append(f"CTA: 계산 못 함 ({e})")
+            WARN.append(f"CTA: 코드 오류 {type(e).__name__}: {str(e)[:150]}")
             cta_df = None
         Lg = val.get("M10")
         Fd = safe("수급", X.flow, U, L, Cl, cta_df, Lg if Lg is not None else pd.Series(dtype=float))
@@ -548,13 +576,8 @@ def main():
         if s5:
             sec["5"], c5 = s5
             cards.append(c5)
-        # ---- 6 도지마 란 (차트 분석 페르소나)
-        try:   # ★안전장치 (대표님 12/15 04:52): 도지마 란이 멈추면 홈페이지 실행 전체를 멈추고 까닭을 멈춤.txt로
-            rr = RAN.report(U, L)
-        except RAN.RanStop as e:
-            raise Stop(f"도지마 란 멈춤: {e}")
-        except Exception as e:   # noqa: BLE001
-            raise Stop(f"도지마 란 오류: {type(e).__name__}: {str(e)[:200]}")
+        # ---- 6 도지마 란: 페르소나는 따로 돌고(페르소나/차트분석/도지마란/run.py), 홈페이지는 결과 파일만 읽음 (대표님 12/15 04:56)
+        rr = ran_result()
         staff = []   # 첫 화면 페르소나 칸 (대표님 12/15 00:05~00:09, A안 인물 카드)
         if rr:
             js, summ, miss = rr
@@ -567,6 +590,8 @@ def main():
                 sec["6"], c6 = s6   # 센터 칸에는 넣지 않고 아래 인물 칸에서만 엶 (대표님 12/15 04:01)
                 staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장",
                                       f"이번 주 주봉 MACD 상승 전환 {len(summ['turn'])}종목", "#111111,#4b5563", 6))
+        if not rr:
+            staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장", "오늘 분석 멈춤 — 클로드에게 알림", "#111111,#4b5563"))
         staff.append(P.person("孫", "손기자님", "Reporter Son", "뉴스 · 준비 중", "—", "#7c2d12,#c2410c"))
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
@@ -591,6 +616,9 @@ def main():
     print(f"[결측 {len(MISS)}개] 비워 두고 넘어간 것 (나중에 검토):")
     for m_ in MISS:
         print(f"  - {m_}")
+    if WARN:
+        open("경고.txt", "w").write(f"홈페이지는 만들었으나 코드 오류로 비운 칸 {len(WARN)}개 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + "\n")
+        print(f"[경고] 코드 오류로 비운 칸 {len(WARN)}개 → 경고.txt (클로드에게 알림)", flush=True)
     print(f"[끝] 드라이브 요청 수 {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 올린 양 {PUT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초")
 
 

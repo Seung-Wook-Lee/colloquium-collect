@@ -75,7 +75,7 @@ def load(copy):
         stop("사본에 유니버스50.parquet 없음")
     U = pd.read_parquet(up)
     U["티커"] = U["티커"].astype(str)
-    names = [n for n in sorted(os.listdir(copy)) if n.endswith(".parquet") and n[:1].isdigit() or n.startswith("daily_")]
+    names = [n for n in sorted(os.listdir(copy)) if n.endswith(".parquet") and (n[:1].isdigit() or n.startswith("daily_"))]
     if not names:
         stop("사본에 가격 파일 없음")
     L = pd.concat([pd.read_parquet(os.path.join(copy, n)) for n in names])
@@ -101,7 +101,8 @@ def daily_summary(js, day):
 
 
 def main():
-    copy, res = (sys.argv[1:3] + ["사본", "결과"])[:2] if len(sys.argv) > 1 else ("사본", "결과")
+    copy = sys.argv[1] if len(sys.argv) > 1 else "사본"
+    res = sys.argv[2] if len(sys.argv) > 2 else "결과"
     t0 = time.time()
     try:
         L, U = load(copy)

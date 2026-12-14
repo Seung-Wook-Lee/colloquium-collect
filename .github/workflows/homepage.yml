@@ -1,8 +1,8 @@
 name: 홈페이지
-# 다섯 센터 + 도지마 란(페르소나/차트분석/도지마란) 계산 → 예전 잠금 홈페이지(https://seung-wook-lee.github.io/colloquium-collect/)로 올림.
+# 다섯 센터 계산 + 페르소나(도지마 란, 따로 돌고 결과 파일만 홈페이지가 읽음) → 예전 잠금 홈페이지(https://seung-wook-lee.github.io/colloquium-collect/)로 올림.
 # 자동 실행 (대표님 12/15 00:02): 서울 아침 8시 12분(화~토)·저녁 8시 12분(월~금), 수집(7시 52분)과 같은 요일. 다시 돌리기 없음.
 # 그 밖에 PR 라벨 '홈페이지 실행' 또는 Run workflow 단추로도 1번.
-# 멈추면 PR에 까닭을 올려 클로드에게 알림. 자료 결측은 멈추지 않고 비워 둠(대표님 12/14 01:37 대원칙).
+# 멈추면 알림 PR #684에 까닭을 올려 클로드에게 바로 알림. 자료 결측은 멈추지 않고 비워 둠(대표님 12/14 01:37 대원칙).
 on:
   schedule:
     - cron: "12 23 * * 1-5"   # 서울 아침 8시 12분 화~토
@@ -37,11 +37,33 @@ jobs:
           path: 사본
           key: data1-${{ github.run_id }}
           restore-keys: data1-
-      - name: 다섯 센터 계산·홈페이지 묶음 잠금
+      - name: 1_data 사본 맞추기 (바뀐 파일만 드라이브에서 받음)
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
-        run: python -u 홈페이지/build.py
+        run: python -u 홈페이지/build.py sync
+      # 페르소나는 홈페이지와 따로 선다 (대표님 12/15 04:56): 자기 코드·자기 안전장치·자기 결과 파일(결과/).
+      # 페르소나가 멈추면 그 까닭만 알림 PR에 올리고, 홈페이지는 그 칸만 비우고 나머지를 만든다.
+      - name: 페르소나 — 도지마 란 (차트 분석)
+        id: ran
+        continue-on-error: true
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: python -u 페르소나/차트분석/도지마란/run.py 사본 결과
+      - name: 도지마 란이 멈추면 알림 PR에 까닭을 올림
+        if: steps.ran.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f 멈춤_도지마란.txt ] || echo "도지마 란 실패 (까닭 파일 없음, 실행 기록 확인 필요)" > 멈춤_도지마란.txt
+          echo "실행 기록: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> 멈춤_도지마란.txt
+          gh pr comment 684 --repo ${{ github.repository }} --body-file 멈춤_도지마란.txt
+      - name: 다섯 센터 계산·홈페이지 묶음 잠금 (페르소나는 결과 파일만 읽음)
+        env:
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: python -u 홈페이지/build.py page
       - uses: actions/cache/save@v4
         if: success()
         with:
@@ -51,13 +73,23 @@ jobs:
         if: success()
         with:
           path: _site
-      - name: 멈추면 PR에 까닭을 올려 클로드에게 알림
-        if: failure() && github.event_name == 'pull_request'
+      # ★ 알림 (대표님 12/15 04:55 "예약 실행이 멈추면 바로 알리고, 넌 그걸 바로 나에게 말하는 것"):
+      #   어떤 실행이든(예약·단추·라벨) 멈추면 알림 PR #684에 까닭을 올림 → 클로드가 받아 대표님께 바로 보고
+      - name: 멈추면 알림 PR에 까닭을 올려 클로드에게 알림
+        if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           [ -f 멈춤.txt ] || echo "홈페이지 실패 (까닭 파일 없음, 실행 기록 확인 필요)" > 멈춤.txt
-          gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file 멈춤.txt
+          echo "실행 기록: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> 멈춤.txt
+          gh pr comment 684 --repo ${{ github.repository }} --body-file 멈춤.txt
+      - name: 경고가 있으면 알림 PR에 올림 (실행은 끝났지만 비운 것이 있음)
+        if: success() && hashFiles('경고.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "실행 기록: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> 경고.txt
+          gh pr comment 684 --repo ${{ github.repository }} --body-file 경고.txt
   pages:
     needs: build
     runs-on: ubuntu-latest
