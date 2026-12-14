@@ -165,7 +165,7 @@ CSS = """
 
 HOME_CSS = """
 .root>h1{margin:6px 0 2px}
-.cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .c{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.07)}
 .c .head{color:#fff;padding:10px 14px}
 #home .c .head .t{white-space:nowrap!important;overflow:hidden;font-size:clamp(.7rem,1vw,1rem)!important;min-width:0}
