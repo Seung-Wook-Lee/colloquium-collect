@@ -45,8 +45,8 @@ OUT = f"{ROOT}/everydaydata"
 COPY = "사본"
 COLS = ["번호", "기업이름", "티커", "날짜", "항목", "값"]
 NOW = pd.Timestamp.now(tz="Asia/Seoul").tz_localize(None)
-NAMES = {"M01": "공포와 탐욕", "M02": "Equity Put/Call Ratio", "M03": "Commodity Trading Advisor Positioning", "M04": "VIX", "M05": "VIX ÷ VIX3M",
-         "M06": "MOVE", "M07": "Crude Oil Volatility Index", "M08": "하이일드 스프레드", "M09": "US 10-Year Treasury Yield", "M10": "자산운용사 순매수 비율"}
+NAMES = {"M01": "Fear & Greed", "M02": "CPCE", "M03": "CTA", "M04": "VIX", "M05": "VIX ÷ VIX3M",
+         "M06": "MOVE", "M07": "OVX", "M08": "High Yield Spread", "M09": "US 10Y Treasury", "M10": "자산운용사 순매수 비율"}
 RULE = {"M01": "15 이하", "M02": "0.7 이상", "M03": "−3σ 이하", "M04": "30 이상 켜짐, 25 아래 꺼짐", "M05": "1 이상",
         "M06": "99.75 이상, 5거래일 유지", "M07": "47.5 이상", "M08": "3.7% 이상", "M09": "4.8% 이상", "M10": "최근 52주 하위 10%"}
 WANT = {"^GSPC", "^NDX", "^RUT", "^MOVE", "VIX", "VIX3M", "OVX", "CPCE", "DGS10", "BAMLH0A0HYM2", "13874A", "CNN_FG"}
@@ -323,7 +323,7 @@ def section_chart(T, figs, lines):
 
 def section_flow(Fd, now):
     cta = Fd["cta"]
-    b_cta = P.line(cta, "Commodity Trading Advisor Positioning (σ, 점선 −3σ)", "σ", [-3.0], 3, now)
+    b_cta = P.line(cta, "CTA (σ, 점선 −3σ)", "σ", [-3.0], 3, now)
     b_ratio = P.line(Fd["ratio"], "자산운용사 순매수 비율 (%)", "%", None, 3, now)
     dg = Fd["dg"]
     dg20 = (dg / dg.shift(20) - 1) * 100 if len(dg) else dg
@@ -338,10 +338,10 @@ def section_flow(Fd, now):
             rg_img += P.img(P.line(s, f"{nm} 국면 (1 = 강세, 0 = 약세)", "", None, 3, now), nm)
         else:
             rg_k += f"<div class='k'><b>—</b><span>{nm} 국면 (자료 없음, 결측)</span></div>"
-    us = (f"<div class='ts-big'><div class='k'><b>{P.num(c_last, '{:.2f}σ') or '—'}</b><span>Commodity Trading Advisor Positioning (−3σ 이하 = 많이 판 상태)</span></div>"
+    us = (f"<div class='ts-big'><div class='k'><b>{P.num(c_last, '{:.2f}σ') or '—'}</b><span>CTA (−3σ 이하 = 많이 판 상태)</span></div>"
           f"<div class='k'><b>{P.num(Fd['ratio'].dropna().iloc[-1] if len(Fd['ratio'].dropna()) else np.nan, '{:.1f}%') or '—'}</b><span>자산운용사 순매수 비율</span></div>"
           f"<div class='k'><b>{P.num(dg20.dropna().iloc[-1] if len(dg20.dropna()) else np.nan, '{:+.1f}%') or '—'}</b><span>방어÷성장 20일 변화 (오르면 방어 쏠림)</span></div></div>"
-          + "<div class='ts-grid'>" + P.img(b_cta, "Commodity Trading Advisor Positioning") + P.img(b_ratio, "자산운용사") + P.img(b_dg, "방어 대 성장") + "</div>"
+          + "<div class='ts-grid'>" + P.img(b_cta, "CTA") + P.img(b_ratio, "자산운용사") + P.img(b_dg, "방어 대 성장") + "</div>"
           + "<h4 style='font-size:1.1rem'>지수 국면 (점프 모델)</h4><div class='ts-big'>" + rg_k + "</div>"
           + ("<div class='ts-grid'>" + rg_img + "</div>" if rg_img else "")
           + "<div class='ts-note'>미국 공매도 잔고 일수·증감(FINRA)과 미국 ETF 좌수는 드라이브에 자료가 없어 결측입니다. "
@@ -362,10 +362,10 @@ def section_flow(Fd, now):
               + f"<div class='ts-note'>외국인·기관 동시 순매수: {', '.join(both) or '없음'}. 한국 ETF 좌수·공매도는 드라이브에 자료가 없어 결측입니다.</div>")
         n_buy = int((st.get("외국인", pd.Series(dtype=float)) > 0).sum()) if len(st) else 0
         kr_n, kr_sub = f"{n_buy}", f"한국 외국인 순매수 종목 수 ({day:%m-%d})"
-    body = ("<h4 style='font-size:1.25rem'>1. 미국장 수급 — 헤지펀드·Commodity Trading Advisor</h4>" + us
+    body = ("<h4 style='font-size:1.25rem'>1. 미국장 수급 — 헤지펀드·CTA</h4>" + us
             + "<h4 style='font-size:1.25rem'>2. 한국장 수급 — 외국인·기관·개인 그날 매수·매도</h4>" + kr
             + "<h4>기준</h4>" + P.rules(X.FLOW_US + [(a, b) for a, b in X.FLOW_KR]))
-    card = P.card(4, "Flow Analysis Center", f"{P.num(c_last, '{:.1f}')}σ", "", "Commodity Trading Advisor Positioning (미국장 먼저)",
+    card = P.card(4, "Flow Analysis Center", f"{P.num(c_last, '{:.1f}')}σ", "", "CTA (미국장 먼저)",
                   [("한국장", f"{kr_n} · {kr_sub}")])
     return P.section(4, "Flow Analysis Center", "미국장 수급 먼저, 한국장 수급 다음 — 대표님 12/14 01:34", body), card, [b for b in (b_cta, b_ratio, b_dg) if b]
 
