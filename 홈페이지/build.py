@@ -263,8 +263,6 @@ def section_value(V):
     co = V[V["구분"] != "ETF"]
     et = V[V["구분"] == "ETF"]
     body = (f"<div class='ts-big'><div class='k'><b>{weak} / {have}</b><span>3개월 동안 나스닥100보다 약한 미국 종목 수</span></div></div>"
-            "<div class='ts-note'>분기 재무는 드라이브 기업자료_(DART·SEC)에 있는 종목만 계산됩니다. 재무가 없는 칸은 결측(—)입니다. "
-            "배당수익률은 미국만(한국 배당 자료 없음), 상대 강도는 미국만(대표님 11/29).</div>"
             "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi)
             + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi)
             + "<h4>ETF — 미국</h4>" + P.table(et[et["시장"] == "미국"], etf_us, fmt, hi)
