@@ -68,8 +68,8 @@ window.ranDraw = function (root, J) {
       <div class="rnav">${['Verdict', 'Price Structure', 'Trend Stage', 'Relative Rotation', 'Momentum', 'Historical Analogs', 'Signal Record', 'Risk / Reward', 'Limits'].map((s, i) => `<a data-i="${i}">${s}</a>`).join('')}</div>
       <section><h3>Verdict</h3><p class="sub">정의가 숫자로 정해진 항목만 코드가 판정했습니다. 괄호 안은 판정 기준의 출처입니다. 매매 판단은 대표님이 하십니다.</p>
         <div class="verd">${r.verdict.map(v => `<div class="v"><div class="l">${esc(v[0])}</div><div class="s ${v[2]}">${esc(v[1])}</div><div class="r">${esc(v[3])}</div></div>`).join('')}</div>
-        <div class="op">${r.op ? `<div class="h">도지마 란의 의견</div><div class="mt">${esc(r.op.meta)}${r.op.meta.indexOf(r.date) < 0 ? ' · 지금 자료(' + r.date + ')보다 앞서 쓴 의견입니다' : ''}</div>` + r.op.p.map(p => `<p>${esc(p)}</p>`).join('')
-          : '<div class="h">도지마 란의 의견</div><p class="mt">아직 쓰지 않았습니다. 대표님이 물으시면 아래 자료를 근거로 써서 이 칸에 싣습니다.</p>'}</div></section>
+        <div class="op">${r.op ? `<div class="h">堂島 蘭의 의견</div><div class="mt">${esc(r.op.meta)}${r.op.meta.indexOf(r.date) < 0 ? ' · 지금 자료(' + r.date + ')보다 앞서 쓴 의견입니다' : ''}</div>` + r.op.p.map(p => `<p>${esc(p)}</p>`).join('')
+          : '<div class="h">堂島 蘭의 의견</div><p class="mt">아직 쓰지 않았습니다. 대표님이 물으시면 아래 자료를 근거로 써서 이 칸에 싣습니다.</p>'}</div></section>
       <section><h3>Price Structure</h3><p class="sub">일봉 · 이동평균 20/60/150/200일 · 일목 선행스팬 · 가까운 가격대 · 가격대별 거래량(1년)</p>
         <div class="g2"><div class="rc"><div class="btns pb"></div><div class="cD" style="height:420px"></div><div class="cV" style="height:100px"></div>
           <div class="cn">빨강 양봉·파랑 음봉. 녹색 20일·빨강 60일·주황 150일·회색 200일선. 회색 점선 두 줄은 일목 선행스팬 A·B(구름 경계). 가로 점선은 위아래 가까운 가격대입니다.</div></div>
