@@ -547,6 +547,7 @@ def main():
             cards.append(c5)
         # ---- 6 도지마 란 (차트 분석 페르소나)
         rr = safe("도지마 란", RAN.report, U, L)
+        staff = []   # 첫 화면 페르소나 칸 (대표님 12/15 00:05~00:09, A안 인물 카드)
         if rr:
             js, summ, miss = rr
             MISS.extend(miss)
@@ -554,11 +555,14 @@ def main():
             if s6:
                 sec["6"], c6 = s6
                 cards.append(c6)
+                staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장",
+                                      f"주봉 2단계 {len(summ['s2'])}/{summ['n']} · 의견 {summ['op']}종목", "#111111,#4b5563", 6))
+        staff.append(P.person("孫", "손기자님", "Reporter Son", "뉴스 · 준비 중", "—", "#7c2d12,#c2410c"))
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
         made = f"{NOW:%Y-%m-%d %H:%M}"
         payload = {"made": made,
-                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(cards), "sections": sec, "figs": [],
+                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(cards, staff), "sections": sec, "figs": [],
                                "bong": [], "script": {}, "error": ""},
                    "reports": {"when": f"{NOW:%Y-%m-%d} {'아침' if NOW.hour < 15 else '저녁'}", "made": made, "centers": pages},
                    "ui": ui}

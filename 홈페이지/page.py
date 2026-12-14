@@ -173,6 +173,13 @@ HOME_CSS = """
 .c .sub{font-size:.75rem;color:#475569;margin:4px 0 10px}.c .rows{display:flex;flex-direction:column;gap:6px}
 .c .row{background:#f8fafc;border-radius:8px;padding:6px 10px}.c .row .k{font-size:.68rem;color:#64748b}.c .row .v{font-size:.8rem;line-height:1.45}
 @media (max-width:1100px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#staff{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin:22px 0 10px}
+#staff .pa{width:330px;background:#fff;border-radius:16px;box-shadow:0 2px 10px rgba(15,23,42,.07);display:flex;gap:14px;padding:16px;align-items:center;text-align:left}
+#staff .pa.go{cursor:pointer}#staff .pa.go:hover{box-shadow:0 4px 16px rgba(15,23,42,.16)}
+#staff .mono{flex:none;width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 38px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#fff}
+#staff .nm{font:700 22px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#0f172a}#staff .en{font:400 13px Georgia,serif;color:#475569}
+#staff .role{font-size:12px;color:#64748b;margin-top:4px}#staff .st{font-size:12px;margin-top:6px;background:#f8fafc;border-radius:8px;padding:5px 8px;color:#334155}
+#staff .muted{opacity:.55}
 """
 
 
@@ -185,9 +192,18 @@ def card(n, title, big, small, sub, rows):
             f"<div class='st-key-open_{n}'><button data-open='{n}'>열기</button></div></div>")
 
 
-def home(cards):
+def person(k, name, en, role, line, grad, n=None):
+    """페르소나 인물 카드 (대표님 12/15 00:09 A안, '첫 직원' 글자 없음). n이 있으면 누르면 그 화면."""
+    go = f" go' onclick='openCenter({n})" if n else " muted"
+    return (f"<div class='pa{go}'><div class='mono' style='background:linear-gradient(135deg,{grad})'>{esc(k)}</div>"
+            f"<div><div class='nm'>{esc(name)}</div><div class='en'>{esc(en)}</div><div class='role'>{esc(role)}</div>"
+            f"<div class='st'>{esc(line)}</div></div></div>")
+
+
+def home(cards, staff=()):
+    st = f"<div id='staff'>{''.join(staff)}</div>" if staff else ""
     return (f"<style>{HOME_CSS}</style><div class='root'><h1>Studio Tom &amp; Soo Daily Meeting</h1>"
-            f"<div class='cols'>{''.join(cards)}</div></div>")
+            f"<div class='cols'>{''.join(cards)}</div>{st}</div>")
 
 
 BASE = None   # 자료 기준일 (build.main이 넣음)

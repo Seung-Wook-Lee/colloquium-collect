@@ -56,6 +56,14 @@
   else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
   else if (h === "#meet") { oMeet(0); script(); }
   title();
+  // 페르소나 칸: 첫 화면의 Meeting Room·RedBricks 단추 바로 아래로 옮김 (대표님 12/15 00:05)
+  const staff = document.getElementById("staff");
+  const btn = [...document.querySelectorAll("#home button, #home a")].find(b => /RedBricks/.test(b.textContent));
+  if (staff && btn) {
+    let box = btn.parentElement;
+    while (box && box.parentElement && box.parentElement.id !== "home" && !box.parentElement.contains(staff)) box = box.parentElement;
+    if (box) box.insertAdjacentElement("afterend", staff);
+  }
 
   // ---- 퀀트센터 '종목 넣기': 이름·티커를 넣으면 22개 모델 판정과 뜻이 바로 (12/4 의장) ----
   let QD = null;
