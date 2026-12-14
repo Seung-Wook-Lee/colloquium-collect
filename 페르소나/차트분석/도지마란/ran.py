@@ -424,6 +424,34 @@ def rrg(fr, U):
 NAMES = {}
 
 
+def network(fr, U):
+    """별자리 지도: 1년 하루 수익률 상관 → 거리 sqrt(2(1-ρ)) → 최소 신장 트리 (Mantegna 1999) + 자리 잡기(힘 배치)"""
+    from scipy.sparse.csgraph import minimum_spanning_tree
+    ts = [t for t in U["티커"] if t in fr and len(fr[t]) > 260]
+    R_ = pd.DataFrame({t: fr[t]["c"] for t in ts}).iloc[-260:].pct_change().corr(min_periods=120).fillna(0).values
+    D = np.sqrt(np.clip(2 * (1 - R_), 0, None))
+    T = minimum_spanning_tree(D).toarray()
+    ed = [(i, j) for i in range(len(ts)) for j in range(len(ts)) if T[i, j] > 0]
+    mst = list(ed)
+    ed += [(i, j) for i in range(len(ts)) for j in range(i + 1, len(ts)) if R_[i, j] > 0.7 and (i, j) not in ed and (j, i) not in ed]
+    rng = np.random.default_rng(7)
+    n = len(ts)
+    P = rng.normal(size=(n, 2))
+    A = np.zeros((n, n))
+    for i, j in mst:   # 자리 잡기는 나무 선만 당김 (겹침 줄이기)
+        A[i, j] = A[j, i] = 1
+    for it in range(600):   # Fruchterman–Reingold
+        dlt = P[:, None, :] - P[None, :, :]
+        dist = np.linalg.norm(dlt, axis=2) + 1e-6
+        rep = (dlt / dist[..., None] ** 2 * 0.2).sum(1)
+        att = -(A[..., None] * dlt * dist[..., None]).sum(1) * 0.6
+        mv = rep + att
+        step = 0.12 * (1 - it / 600) + 0.004
+        P += mv / (np.linalg.norm(mv, axis=1, keepdims=True) + 1e-9) * np.minimum(np.linalg.norm(mv, axis=1, keepdims=True), step)
+    P = (P - P.min(0)) / (P.max(0) - P.min(0) + 1e-9)
+    return {"t": ts, "x": ser(P[:, 0], 3), "y": ser(P[:, 1], 3), "e": [[int(i), int(j), R(R_[i, j], 2)] for i, j in ed]}
+
+
 def report(U, L):
     """유니버스 50종목 보고서 자료 (JSON 문자열) + 첫 화면 칸에 쓸 요약"""
     fr = frames(L)
@@ -490,7 +518,12 @@ def report(U, L):
             "s2": [x["t"] if x["m"] == "미국" else x["n"] for x in ok if x["F"].get("stage") == 2],
             "turn": [x["t"] if x["m"] == "미국" else x["n"] for x in ok if x["F"].get("wturn") and x["F"].get("wslope") == "양"],
             "op": sum(1 for x in ok if x.get("op"))}
-    js = json.dumps({"reps": reps, "rrg": RRG}, ensure_ascii=False, separators=(",", ":"), default=lambda o: o.item() if hasattr(o, "item") else str(o)).replace("</", "<\\/")
+    try:
+        NET = network(fr, U)
+    except Exception as e:   # noqa: BLE001
+        NET = None
+        miss.append(f"도지마 란: 별자리 지도 못 만듦 ({type(e).__name__})")
+    js = json.dumps({"reps": reps, "rrg": RRG, "net": NET}, ensure_ascii=False, separators=(",", ":"), default=lambda o: o.item() if hasattr(o, "item") else str(o)).replace("</", "<\\/")
     return js, summ, miss
 
 

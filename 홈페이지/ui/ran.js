@@ -12,14 +12,23 @@ window.ranDraw = function (root, J) {
   const list = root.querySelector('.rlist'), box = root.querySelector('.rbody');
   const STG = {1: '1단계', 2: '2단계', 3: '3단계', 4: '4단계'};
   const groups = [['미국 기업', r => r.m === '미국' && !r.e], ['미국 ETF', r => r.m === '미국' && r.e], ['한국 기업', r => r.m === '한국' && !r.e], ['한국 ETF', r => r.m === '한국' && r.e]];
-  // 목록: 시장 탭 한 줄 + 그 시장 기업 이름 한 줄 (대표님 12/15 04:23 "네 칸 목록이 안 예쁨")
-  list.innerHTML = `<div class="rtabs">${groups.map(([g], i) => `<a data-g="${i}">${g}</a>`).join('')}</div><div class="rchips"></div>`;
-  const chips = list.querySelector('.rchips');
-  const tab = gi => { list.querySelectorAll('.rtabs a').forEach(a => a.classList.toggle('on', +a.dataset.g === gi));
-    chips.innerHTML = J.reps.filter(groups[gi][1]).map(r => `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}">${esc(nm(r))}</button>`).join('');
-    const cur = box.dataset.t; chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === cur)); };
-  list.addEventListener('click', e => { const a = e.target.closest('.rtabs a'); if (a) return tab(+a.dataset.g);
-    const b = e.target.closest('button[data-t]'); if (b && !b.classList.contains('x')) show(b.dataset.t); });
+  // 목록 (대표님 12/15 04:31~04:32): 왼쪽 노란 줄 공책 목록(묶음별 이름·종가·3개월 등락) + 오른쪽 별자리 지도(상관관계 선, 별을 누르면 보고서)
+  const ch3 = r => { const c = ((r.daily || {}).c || []).filter(v => v != null); return c.length > 63 ? (c[c.length - 1] / c[c.length - 64] - 1) * 100 : null; };
+  list.innerHTML = `<div class="pad"><div class="padh">Universe 50</div>${groups.map(([g, f]) => `<div class="padg">${g}</div>` + J.reps.filter(f).map(r => { const k = ch3(r);
+      return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}"><span>${esc(nm(r))}</span><i class="${k == null ? '' : k >= 0 ? 'pos' : 'neg'}">${r.none ? '—' : fx(r, r.close) + (k == null ? '' : ' · ' + pc(k))}</i></button>`; }).join('')).join('')}</div>
+    <div class="net"><div class="neth">Correlation Map <small>최근 1년 하루 등락이 닮은 종목끼리 선으로 이었습니다 (Mantegna 1999 최소 신장 트리 + 상관 0.7 넘는 짝). 별을 누르면 보고서가 열립니다.</small></div><div class="netg"></div></div>`;
+  list.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b && !b.classList.contains('x')) show(b.dataset.t); });
+  const netDraw = () => { const N = J.net, el = list.querySelector('.netg'); if (!N || !el || !window.Plotly) return;
+    const ex = [], ey = [], ex2 = [], ey2 = [];
+    N.e.forEach(([a, b, rho]) => { const X = rho >= .7 ? ex2 : ex, Y = rho >= .7 ? ey2 : ey; X.push(N.x[a], N.x[b], null); Y.push(N.y[a], N.y[b], null); });
+    const rep = t => J.reps.find(z => z.t === t) || {}, col = t => { const r = rep(t); return r.m === '한국' ? (r.e ? '#ffb4a8' : '#ff6b5e') : (r.e ? '#bcd4ff' : '#ffe37a'); };
+    Plotly.newPlot(el, [{type: 'scatter', mode: 'lines', x: ex, y: ey, line: {color: 'rgba(170,190,230,.28)', width: 1}, hoverinfo: 'skip'},
+      {type: 'scatter', mode: 'lines', x: ex2, y: ey2, line: {color: 'rgba(200,215,255,.7)', width: 1.6}, hoverinfo: 'skip'},
+      {type: 'scatter', mode: 'markers+text', x: N.x, y: N.y, customdata: N.t, text: N.t.map(t => nm(rep(t))), textposition: 'top center', textfont: {size: 10, color: '#d8dee9'},
+       marker: {size: 10, color: N.t.map(col), line: {color: 'rgba(255,255,255,.9)', width: 1.2}}, hovertemplate: '%{text}<extra></extra>'}],
+      {margin: {l: 6, r: 6, t: 6, b: 6}, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', showlegend: false, hovermode: 'closest', dragmode: false,
+       xaxis: {visible: false, fixedrange: true, range: [-.06, 1.06]}, yaxis: {visible: false, fixedrange: true, range: [-.06, 1.08]}, font: {family: 'Noto Sans KR, sans-serif'}}, {displayModeBar: false, responsive: true});
+    el.on('plotly_click', d => { const t = d.points[0].customdata; if (t && !rep(t).none) show(t); }); };
 
   const LW = window.LightweightCharts;
   const base = (el, h, extra) => LW.createChart(el, Object.assign({height: h, width: el.clientWidth, layout: {background: {color: 'transparent'}, textColor: '#333', fontFamily: 'Noto Sans KR, sans-serif', attributionLogo: false},
@@ -87,9 +96,9 @@ window.ranDraw = function (root, J) {
     });
   }
   function show(t, quiet) {
-    box.dataset.t = t; const r0 = J.reps.find(x => x.t === t);
-    if (r0) { const gi = groups.findIndex(([, f]) => f(r0)); if (!list.querySelector(`.rtabs a.on[data-g="${gi}"]`)) tab(gi); }
-    list.querySelectorAll('.rchips button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    box.dataset.t = t;
+    list.querySelectorAll('.pad button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    const ng = list.querySelector('.netg'); if (ng && ng.data && J.net) Plotly.restyle(ng, {'marker.size': [J.net.t.map(z => z === t ? 18 : 10)], 'marker.line.color': [J.net.t.map(z => z === t ? '#ffd400' : 'rgba(255,255,255,.9)')], 'marker.line.width': [J.net.t.map(z => z === t ? 3 : 1.2)]}, [2]);
     const r = J.reps.find(x => x.t === t);
     charts = []; if (ro) ro.disconnect();
     if (!r || r.none) { box.innerHTML = `<p class="rmsg">${esc(r ? nm(r) : t)}: 드라이브에 가격 자료가 없거나 30거래일이 안 되어 보고서를 만들지 않았습니다(결측).</p>`; return; }
@@ -104,34 +113,34 @@ window.ranDraw = function (root, J) {
     const on = r.rec.filter(x => x.on);
     box.innerHTML = `<div class="rhd2"><div><div class="rh1">${esc(nm(r))} 차트 분석 <span>:</span> ${esc(r.S ? r.S.head : '')}</div><span class="rt">${esc(r.n)} · ${esc(r.t)} · ${esc(r.m)}</span></div>
       <div class="rp"><b>${fx(r, c0)}</b> <span class="${r.chg >= 0 ? 'pos' : 'neg'}">${pc(r.chg, 2)}</span><span class="rd">자료 기준 ${esc(r.date)} 종가</span></div></div>
-      <div class="rnav">${['Summary', 'Signal Record', 'Price Structure', 'Trend Stage', 'Relative Rotation', 'Momentum', 'Historical Analogs', 'Risk / Reward', 'Limits'].map((s, i) => `<a data-i="${i}">${s}</a>`).join('')}</div>
+      <div class="rnav"><span class="go">바로 가기</span>${['Summary', '1 Signal Record', '2 Price Structure', '3 Trend Stage', '4 Relative Rotation', '5 Momentum', '6 Historical Analogs', '7 Risk / Reward', '8 Limits'].map((s, i) => `<a data-i="${i}">${s}</a>`).join('')}</div>>
       <section class="sum"><h3>Summary</h3>${summ(r)}</section>
-      <section><h3>Signal Record</h3><p class="intro">이 종목의 지난 10년 동안 보조지표와 캔들 모양이 보낸 신호마다, 신호가 나온 날 샀다면 1·3·6개월 뒤에 실제로 올랐는지를 센 기록입니다. 왼쪽 그림에서 점 하나가 신호 하나이고, <b>오른쪽 위로 갈수록 이 종목에서 잘 맞았던 신호</b>입니다(오른쪽 = 6개월 뒤 오른 비율이 높음, 위 = 평균 수익이 큼). 빨간 점은 최근 5거래일 안에 다시 켜진 신호입니다. 오른쪽 표는 잘 맞았던 신호 순서, 아래 표는 지금 켜져 있는 신호입니다.</p><p class="sub">${esc(nm(r))} 2016~ · 신호 뒤 1·3·6개월 절대 수익 · 같은 신호 20거래일 안 반복은 한 번으로 셈</p>
+      <section><h3><span class="no">1</span>Signal Record<small>신호 기록부</small></h3><p class="intro">이 종목의 지난 10년 동안 보조지표와 캔들 모양이 보낸 신호마다, 신호가 나온 날 샀다면 1·3·6개월 뒤에 실제로 올랐는지를 센 기록입니다. 왼쪽 그림에서 점 하나가 신호 하나이고, <b>오른쪽 위로 갈수록 이 종목에서 잘 맞았던 신호</b>입니다(오른쪽 = 6개월 뒤 오른 비율이 높음, 위 = 평균 수익이 큼). 빨간 점은 최근 5거래일 안에 다시 켜진 신호입니다. 오른쪽 표는 잘 맞았던 신호 순서, 아래 표는 지금 켜져 있는 신호입니다.</p><p class="sub">${esc(nm(r))} 2016~ · 신호 뒤 1·3·6개월 절대 수익 · 같은 신호 20거래일 안 반복은 한 번으로 셈</p>
         <div class="g2e"><div class="rc"><div class="ct">매수 쪽 신호별 6개월 뒤 상승 비율과 평균 수익</div><div class="dots" style="height:400px"></div><div class="cn">점 크기 = 발생 횟수. 빨간 점 = 최근 5거래일 안에 켜진 신호. 8번 이상 난 신호만.</div></div>
           <div><div class="ct">이 종목에서 6개월 뒤 상승 비율이 가장 높았던 매수 신호 (8번 이상)</div><div class="scroll"><table class="btab"></table></div></div></div>
-        <div class="ct" style="margin-top:14px">최근 5거래일 안에 켜진 신호 ${on.length}개 (지표 먼저, 캔들은 뒤)</div><div class="scroll"><table class="stab"></table></div></section>
-      <section><h3>Price Structure</h3><p class="sub">일봉 · 이동평균 20/60/150/200일 · 일목 선행스팬 · 가까운 가격대 · 가격대별 거래량(1년)</p>
+        <div class="ct" style="margin-top:14px">최근 5거래일 안에 켜진 신호 ${on.length}개</div><div class="scroll"><table class="stab"></table></div></section>
+      <section><h3><span class="no">2</span>Price Structure<small>가격 구조</small></h3><p class="sub">일봉 · 이동평균 20/60/150/200일 · 일목 선행스팬 · 가까운 가격대 · 가격대별 거래량(1년)</p>
         <div class="g2"><div class="rc"><div class="btns pb"></div><div class="cD" style="height:420px"></div><div class="cV" style="height:100px"></div>
           <div class="cn">빨강 양봉·파랑 음봉. 녹색 20일·빨강 60일·주황 150일·회색 200일선. 회색 점선 두 줄은 일목 선행스팬 A·B(구름 경계). 가로 점선은 위아래 가까운 가격대입니다.</div></div>
           <div class="rc"><div class="ct">Volume by Price · 최근 1년</div><div class="vp" style="height:520px"></div><div class="cn">${r.vp ? `거래가 가장 많이 쌓인 가격(POC) ${fx(r, r.vp.poc)}, 거래의 70%가 일어난 구간 ${fx(r, r.vp.val)}~${fx(r, r.vp.vah)}.` : '결측: 거래량 자료가 없습니다.'}</div></div></div></section>
-      <section><h3>Trend Stage</h3><p class="sub">주봉 3년 · Weinstein 30주선 · 주봉 MACD · ${esc(r.ixn)} 대비 상대 강도 / 월봉 10년</p>
+      <section><h3><span class="no">3</span>Trend Stage<small>추세 단계</small></h3><p class="sub">주봉 3년 · Weinstein 30주선 · 주봉 MACD · ${esc(r.ixn)} 대비 상대 강도 / 월봉 10년</p>
         <div class="g2e"><div class="rc"><div class="ct">Weekly · 30주선과 단계</div><div class="cW" style="height:280px"></div><div class="cWm" style="height:110px"></div><div class="cWr" style="height:100px"></div>
           <div class="cn">위: 주봉과 30주선(검정)·10주선(녹색). 가운데: MACD(청록)·시그널(빨강)·히스토그램. 아래: Mansfield 상대 강도(0 위 = 지수보다 강함).</div></div>
           <div class="rc"><div class="ct">Monthly · 5/10/20개월선 (로그 눈금)</div><div class="cM" style="height:518px"></div><div class="cn">녹색 5개월·빨강 10개월·주황 20개월선.</div></div></div></section>
-      <section><h3>Relative Rotation</h3><p class="sub">${esc(r.m)} 유니버스 · ${esc(r.ixn)} 대비 · 최근 8주 궤적</p>
+      <section><h3><span class="no">4</span>Relative Rotation<small>상대 회전</small></h3><p class="sub">${esc(r.m)} 유니버스 · ${esc(r.ixn)} 대비 · 최근 8주 궤적</p>
         <div class="g2e"><div class="rc"><div class="ct">${esc(r.ixn)} 대비</div><div class="rrg" style="height:430px"></div></div>${r.m === '미국' ? '<div class="rc"><div class="ct">S&amp;P500 대비</div><div class="rrg2" style="height:430px"></div></div>' : ''}</div><div class="g2"><div class="rc" style="display:none"><div class="cn">가로축: 상대 강도 수준(100 위 = 지수보다 강함). 세로축: 상대 강도의 가속(100 위 = 강해지는 중). 오른쪽 위 '선도', 왼쪽 위 '개선', 왼쪽 아래 '부진', 오른쪽 아래 '약화'. 빨간 선이 ${esc(nm(r))}, 회색 점은 같은 시장 다른 종목입니다.</div></div>
           <div><p>상대 회전 그래프(Relative Rotation Graph, Julius de Kempenaer)는 여러 종목이 지수 대비 어디에 있고 어느 쪽으로 움직이는지를 한 장에 보여 줍니다. 원 공식은 공개되지 않아 널리 쓰이는 공개 근사식으로 계산했습니다.</p><p class="rrgt"></p></div></div></section>
-      <section><h3>Momentum</h3><p class="sub">일봉 RSI(14) · MACD(12, 26, 9)</p>
+      <section><h3><span class="no">5</span>Momentum<small>모멘텀</small></h3><p class="sub">일봉 RSI(14) · MACD(12, 26, 9)</p>
         <div class="rc"><div class="btns mb"></div><div class="cR" style="height:140px"></div><div class="cMa" style="height:150px"></div><div class="cn">RSI 30·70 기준선. MACD 청록·시그널 빨강, 히스토그램 0 위 청록·아래 빨강.</div></div></section>
-      <section><h3>Historical Analogs</h3><p class="sub">50종목 10년에서 지금 주봉 상태와 가장 닮은 장면 ${cone ? cone.n : 0}개 · 그 뒤 26주</p>${cone ? `
+      <section><h3><span class="no">6</span>Historical Analogs<small>닮은 과거 장면</small></h3><p class="sub">50종목 10년에서 지금 주봉 상태와 가장 닮은 장면 ${cone ? cone.n : 0}개 · 그 뒤 26주</p>${cone ? `
         <div class="g2"><div class="rc"><div class="cone" style="height:400px"></div><div class="cn">기준일 = 100. 진한 띠 25~75%, 옅은 띠 10~90%, 검정 선 중앙값. 왼쪽 빨간 점선은 지금 ${esc(nm(r))}의 지난 26주.</div></div>
           <div class="rc"><div class="ct">장면의 연도</div><div class="yrs" style="height:180px"></div><div class="ct" style="margin-top:8px">6개월 뒤 결과 (작은 것부터)</div><div class="a6" style="height:180px"></div></div></div>
         <p class="ant"></p><div class="scroll"><table class="atab"></table></div>` : '<p class="rmsg">결측: 닮은 장면을 찾을 자료가 부족합니다.</p>'}</section>
 
-      <section><h3>Risk / Reward</h3><p class="sub">종가 ${fx(r, c0)} 기준 · 위아래 가까운 가격대까지 거리</p>
+      <section><h3><span class="no">7</span>Risk / Reward<small>위험과 보상</small></h3><p class="sub">종가 ${fx(r, c0)} 기준 · 위아래 가까운 가격대까지 거리</p>
         <div class="rc"><div class="rr" style="height:340px"></div><div class="cn">빨강 = 위쪽 가격대(저항), 파랑 = 아래쪽 가격대(지지). 스윙 고점·저점(앞뒤 10거래일), 이동평균, 피보나치(2년 저점→고점), POC, 메우지 않은 갭.</div></div>
         <p class="rrp"></p></section>
-      <section><h3>Limits</h3><div class="lims"></div></section>`;
+      <section><h3><span class="no">8</span>Limits<small>한계</small></h3><div class="lims"></div></section>`;
 
     // ---- 그리기
     const q = s => box.querySelector(s);
@@ -234,7 +243,7 @@ window.ranDraw = function (root, J) {
     // 한계
     // 한계: 지금 켜진 신호의 지난 사례를 막대로 (대표님 12/15 04:25 "날짜·숫자 나열 하지 말자")
     const fl = on.filter(s => s.all && s.all.length >= 5).sort((a, b) => cdl(a) - cdl(b) || b.n - a.n).slice(0, 6);
-    q('.lims').innerHTML = (fl.length ? '<p class="intro">지금 켜져 있는 신호가 과거에 나왔을 때 6개월 뒤 결과입니다. 막대 하나가 한 번이고, <b>파란 막대가 신호와 반대로 간 경우</b>입니다.</p><div class="sg">'
+    q('.lims').innerHTML = (fl.length ? '<p class="intro">신호가 늘 맞지는 않습니다. 이 칸은 지금 이 종목에 켜져 있는 신호들이 <b>과거에 켜졌을 때, 그 뒤 6개월 동안 실제로 어떻게 됐는지</b>를 보여 줍니다. 막대 하나가 과거의 한 번이고, 빨간 막대는 신호대로 간 경우, <b>파란 막대는 신호와 반대로 간 경우</b>입니다.</p><div class="sg">'
       + fl.map((s, i) => { const bad = s.all.filter(f => (f[1] < 0) === (s.side === '매수')).length;
         return `<div class="sk"><div class="skt">${esc(s.k)}</div><div class="lm${i}" style="height:150px"></div><p>${s.all.length}번 중 ${bad}번은 6개월 뒤 반대로 갔습니다.</p></div>`; }).join('') + '</div>' : '<p class="intro">지금 켜진 신호 가운데 과거 사례가 5번 넘는 것이 없습니다.</p>')
       + '<p class="cn">기록부는 이 종목 한 곳의 10년 표본이고, 닮은 장면은 가격 모양만으로 쟀습니다. 실적·뉴스·금리는 들어 있지 않습니다.</p>';
@@ -244,5 +253,6 @@ window.ranDraw = function (root, J) {
     if (!quiet) box.scrollIntoView({behavior: 'smooth', block: 'start'});
   }
   const first = J.reps.find(x => x.op && !x.none) || J.reps.find(x => !x.none && !x.short);
+  netDraw();
   if (first) show(first.t, true);
 };
