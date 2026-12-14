@@ -20,6 +20,11 @@ import pandas as pd
 import talib as ta
 
 warnings.filterwarnings("ignore")
+
+
+class RanStop(Exception):
+    """★안전장치 1번 (대표님 12/15 04:52): 자료가 없거나 오류가 나면 다시 시도하지 않고 멈추고, 까닭을 클로드에게 보낸다.
+    (상장한 지 얼마 안 돼 자료가 짧은 종목만 비워 두고 넘어감 — 대표님 12/14 01:15)"""
 HERE = os.path.dirname(os.path.abspath(__file__))
 IXT = {"미국": "^NDX", "한국": "^KS200"}
 IXN = {"미국": "나스닥100", "한국": "코스피200"}
@@ -431,7 +436,13 @@ def report(U, L):
     U["티커"] = U["티커"].astype(str)
     nm = dict(zip(U["티커"], U["기업이름"]))
     NAMES.update(nm)
-    IX = {m: fr[t]["c"] for m, t in IXT.items() if t in fr}
+    for m, t in IXT.items():
+        if t not in fr or fr[t].empty:
+            raise RanStop(f"지수 {t} 가격 자료 없음")
+    lost = [t for t in U["티커"] if t not in fr]
+    if lost:
+        raise RanStop(f"유니버스 종목 가격 자료가 아예 없음: {', '.join(lost)}")
+    IX = {m: fr[t]["c"] for m, t in IXT.items()}
     parts = []
     for _, r in U.iterrows():
         t = r["티커"]
@@ -446,16 +457,16 @@ def report(U, L):
     for no, (_, r) in enumerate(U.iterrows(), 1):
         t, mkt = r["티커"], r["시장"]
         base = {"no": no, "t": t, "n": r["기업이름"], "m": mkt, "e": r["구분"] == "ETF"}
-        if t not in fr or mkt not in IX or len(fr[t]) < 30:
+        if mkt not in IX:
+            raise RanStop(f"{t}: 모르는 시장 '{mkt}'")
+        if len(fr[t]) < 30:   # 상장한 지 얼마 안 됨 → 비워 두고 넘어감 (대표님 12/14 01:15)
             reps.append({**base, "none": 1})
-            miss.append(f"도지마 란: {t} 가격 자료 없음 또는 30거래일 미만 (결측)")
+            miss.append(f"도지마 란: {t} 상장 뒤 {len(fr[t])}거래일뿐 (비워 둠)")
             continue
         try:
             rep = one(t, r["기업이름"], mkt, fr[t], IX[mkt], FALL, Z, rq)
-        except Exception as e:   # noqa: BLE001  한 종목이 실패해도 나머지는 만든다 (대원칙)
-            reps.append({**base, "none": 1})
-            miss.append(f"도지마 란: {t} 계산 못 함 ({type(e).__name__}: {str(e)[:120]})")
-            continue
+        except Exception as e:   # noqa: BLE001
+            raise RanStop(f"{t} 계산 오류 {type(e).__name__}: {str(e)[:200]}")
         # 닮은 장면 26주 경로 → 분포 띠
         pick = rep.pop("analog_pick", [])
         paths = []
@@ -482,7 +493,7 @@ def report(U, L):
             peers = list(cr.sort_values(ascending=False).index[:2])
             rep["S"] = summary(t, nm[t] if mkt == "한국" else t, mkt, fr[t], fr, peers, IXT[mkt])
         except Exception as e:   # noqa: BLE001
-            miss.append(f"도지마 란: {t} 요약 못 만듦 ({type(e).__name__}: {str(e)[:120]})")
+            raise RanStop(f"{t} 요약 오류 {type(e).__name__}: {str(e)[:200]}")
         rep.update(base)
         reps.append(rep)
     ok = [x for x in reps if "verdict" in x]

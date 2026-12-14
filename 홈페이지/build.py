@@ -57,6 +57,9 @@ WANT = {"^GSPC", "^NDX", "^RUT", "^MOVE", "VIX", "VIX3M", "OVX", "CPCE", "DGS10"
 N = [0]
 GOT, PUT = [0], [0]   # 드라이브에서 받은 바이트, 올린 바이트
 LIMIT = 1_000_000      # 한 실행에서 드라이브에서 받는 양 한도: 넘으면 멈추고 대표님 허락 (대표님 12/14 05:09)
+# NEE 편입(대표님 12/15 04:51 "유니버스 파일에 넣고, 수집하세요")으로 가격 연·월 파일이 바뀜 → 12/15 하루만 5MB까지 (그 뒤 자동으로 1MB)
+if pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d") == "2026-12-15":
+    LIMIT = 5_000_000
 MISS = []   # 결측 목록 (대표님 12/14 01:37)
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
 
@@ -546,12 +549,20 @@ def main():
             sec["5"], c5 = s5
             cards.append(c5)
         # ---- 6 도지마 란 (차트 분석 페르소나)
-        rr = safe("도지마 란", RAN.report, U, L)
+        try:   # ★안전장치 (대표님 12/15 04:52): 도지마 란이 멈추면 홈페이지 실행 전체를 멈추고 까닭을 멈춤.txt로
+            rr = RAN.report(U, L)
+        except RAN.RanStop as e:
+            raise Stop(f"도지마 란 멈춤: {e}")
+        except Exception as e:   # noqa: BLE001
+            raise Stop(f"도지마 란 오류: {type(e).__name__}: {str(e)[:200]}")
         staff = []   # 첫 화면 페르소나 칸 (대표님 12/15 00:05~00:09, A안 인물 카드)
         if rr:
             js, summ, miss = rr
             MISS.extend(miss)
-            s6 = safe("도지마 란 화면", section_ran, js, summ)
+            try:
+                s6 = section_ran(js, summ)
+            except Exception as e:   # noqa: BLE001
+                raise Stop(f"도지마 란 화면 오류: {type(e).__name__}: {str(e)[:200]}")
             if s6:
                 sec["6"], c6 = s6   # 센터 칸에는 넣지 않고 아래 인물 칸에서만 엶 (대표님 12/15 04:01)
                 staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장",
