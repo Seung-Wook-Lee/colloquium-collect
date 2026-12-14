@@ -89,11 +89,13 @@ def line(s, title, unit="", ref=None, years=3, now=None):
     return png(fig)
 
 
-def lw(s, name, unit="", dec=2, kind="band", ref=None, band=None, reg=None, years=3):
+def lw(s, name, unit="", dec=2, kind="band", ref=None, band=None, reg=None, years=3, big=None):
     """커서를 대면 값이 뜨는 그래프 자리 (ui/chart.js lwDraw). 자료는 5년만 실음, 처음 보이는 기간 = years"""
     s = s.dropna()
+    top = (f"<div class='lwb'><b>{esc(big[0])}</b><span>{esc(big[1])}</span>" + (f"<small>{esc(big[2])}</small>" if len(big) > 2 and big[2] else "")
+           + "</div>") if big else ""
     if s.empty:
-        return f"<div class='lw'><div class='lwh'>{esc(name)}</div><div class='ts-note'>결측: 자료가 비어 그리지 못했습니다.</div></div>"
+        return f"<div class='lw'>{top}<div class='lwh'>{esc(name)}</div><div class='ts-note'>결측: 자료가 비어 그리지 못했습니다.</div></div>"
     s = s[s.index >= s.index[-1] - pd.DateOffset(years=5)]
     if reg is not None:
         r = reg.reindex(s.index)
@@ -102,7 +104,7 @@ def lw(s, name, unit="", dec=2, kind="band", ref=None, band=None, reg=None, year
         d = [[f"{i:%Y-%m-%d}", round(float(v), dec)] for i, v in zip(s.index, s.values)]
     spec = json.dumps({"kind": kind, "name": name, "unit": unit, "dec": dec, "ref": ref or [], "band": band or [], "years": years, "d": d},
                       ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    return (f"<div class='lw'><div class='lwh'>{esc(name)}<span>{s.index[-1]:%Y-%m-%d} · {s.iloc[-1]:.{dec}f}{esc(unit)}</span></div>"
+    return (f"<div class='lw'>{top}<div class='lwh'>{esc(name)}<span>{s.index[-1]:%Y-%m-%d} · {s.iloc[-1]:.{dec}f}{esc(unit)}</span></div>"
             f"<div class='lwc'></div><div class='tip'></div><script type='application/json'>{spec}</script></div>")
 
 

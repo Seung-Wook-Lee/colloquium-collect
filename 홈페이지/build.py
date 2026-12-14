@@ -340,27 +340,27 @@ def section_flow(Fd, now):
     b_dg = P.line(dg, "SPDR 업종 ETF 방어(XLP·XLU·XLV) ÷ 성장(XLK·XLY·XLC)", "", None, 3, now)
     c_last = cta.dropna().iloc[-1] if len(cta.dropna()) else np.nan
     RG, IX = Fd.get("regime", {}), Fd.get("ix", {})
-    rg_k, rg_g = "", ""
+    rg_g = ""
     for nm, s in RG.items():
+        px = IX.get(nm, pd.Series(dtype=float))
         if len(s):
             run = int((s[::-1] == s.iloc[-1]).cumprod().sum())
-            rg_k += (f"<div class='k'><b>{'강세' if s.iloc[-1] == 1 else '약세'}</b><span>{nm} 국면 ({s.index[-1]:%m-%d}, {run}거래일째)</span></div>")
-            px = IX.get(nm, pd.Series(dtype=float))
-            rg_g += P.lw(px[px.index >= s.index[0]], f"{nm} (배경: 초록 강세 · 분홍 약세)", "", 0 if nm == "코스피" else 2, "regime", reg=s)
+            big = ("강세" if s.iloc[-1] == 1 else "약세", f"{nm} 국면 ({s.index[-1]:%m-%d}, {run}거래일째)")
+            px = px[px.index >= s.index[0]]
         else:
-            rg_k += f"<div class='k'><b>—</b><span>{nm} 국면 (자료 없음, 결측)</span></div>"
+            big, px = ("—", f"{nm} 국면 (자료 없음, 결측)"), pd.Series(dtype=float)
+        rg_g += P.lw(px, nm, "", 0 if nm == "코스피" else 2, "regime", reg=s if len(s) else None, big=big)
     r_ = Fd["ratio"].dropna()
     dg_last, dg20_last = (dg.dropna().iloc[-1] if len(dg.dropna()) else np.nan), (dg20.dropna().iloc[-1] if len(dg20.dropna()) else np.nan)
-    us = (f"<div class='ts-big'><div class='k'><b>{P.num(c_last, '{:.2f}σ') or '—'}</b><span>CTA (−3σ 아래 = 많이 판 상태, +3σ 위 = 많이 산 상태)</span></div>"
-          f"<div class='k'><b>{P.num(r_.iloc[-1] if len(r_) else np.nan, '{:.1f}%') or '—'}</b><span>자산운용사 순매수 비율</span></div></div>"
-          + "<div class='lwrow'>"
-          + P.lw(cta, "CTA (σ)", "σ", 2, ref=[-3.0, 3.0], band=[[3.0, "rgba(22,163,74,.40)", 1], [-3.0, "rgba(236,72,153,.40)", 0]])
-          + P.lw(r_, "자산운용사 순매수 비율 (%)", "%", 1) + "</div>"
-          + f"<div class='ts-big'><div class='k'><b>{P.num(dg_last, '{:.3f}') or '—'}</b><span>SPDR 업종 ETF 방어 ÷ 성장 (오르면 방어 쏠림)</span>"
-          f"<small>20일 변화 {P.num(dg20_last, '{:+.1f}%') or '—'}</small></div></div>"
-          + "<div class='lwrow'>" + P.lw(dg, "SPDR 업종 ETF 방어(XLP·XLU·XLV) ÷ 성장(XLK·XLY·XLC)", "", 3) + "</div>"
-          + "<h4 class='en sm'>Market Regime — Jump Model</h4><div class='ts-big'>" + rg_k + "</div>"
-          + ("<div class='lwrow'>" + rg_g + "</div>" if rg_g else "")
+    us = ("<div class='lwrow'>"
+          + P.lw(cta, "CTA (σ)", "σ", 2, ref=[-3.0, 3.0], band=[[3.0, "rgba(22,163,74,.40)", 1], [-3.0, "rgba(236,72,153,.40)", 0]],
+                 big=(P.num(c_last, "{:.2f}σ") or "—", "CTA (−3σ 아래 = 많이 판 상태, +3σ 위 = 많이 산 상태)"))
+          + P.lw(r_, "자산운용사 순매수 비율", "%", 1, big=(P.num(r_.iloc[-1] if len(r_) else np.nan, "{:.1f}%") or "—", "자산운용사 순매수 비율"))
+          + P.lw(dg, "SPDR 방어 ÷ 성장", "", 3,
+                 big=(P.num(dg_last, "{:.3f}") or "—", "방어(XLP·XLU·XLV) ÷ 성장(XLK·XLY·XLC), 오르면 방어 쏠림", f"20일 변화 {P.num(dg20_last, '{:+.1f}%') or '—'}"))
+          + "</div>"
+          + "<h4 class='en sm'>Market Regime — Jump Model <span style='font-size:.8rem;font-weight:500;color:#64748b'>배경: 초록 강세 · 분홍 약세</span></h4>"
+          + "<div class='lwrow'>" + rg_g + "</div>"
           + "<div class='ts-note'>미국 공매도 잔고 일수·증감(FINRA)과 미국 ETF 좌수는 드라이브에 자료가 없어 결측입니다. "
             "SPDR 업종 ETF는 자금 유입 자료가 없어 가격 비율로 봅니다. XLK·XLY·XLU는 2025-12-05 2대1 분할 전 가격을 2로 나눠 맞췄습니다.</div>")
     day = Fd["kr_day"]
