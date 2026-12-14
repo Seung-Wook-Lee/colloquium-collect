@@ -189,6 +189,7 @@ def record(d, B, Sl):
             r["dd"] = R(100 * np.mean(dd), 1) if dd else None
             r["fail"] = [] if not r["on"] else [[f"{idx[p]:%Y-%m-%d}", R(100 * (c[p + 126] / c[p] - 1), 1)] for p in keep
                          if p + 126 < len(c) and (c[p + 126] / c[p] - 1) * sgn < 0][-10:]   # 반대로 간 최근 10번
+            r["all"] = [] if not r["on"] else [[f"{idx[p]:%Y-%m-%d}", R(100 * (c[p + 126] / c[p] - 1), 1)] for p in keep if p + 126 < len(c)]   # 켜진 신호의 지난 모든 사례 (한계 그래프)
             out.append(r)
     return out
 
@@ -564,8 +565,8 @@ def summary(t, name, mkt, d, fr, peers, ixt):
     """요약 절의 글(문단 목록)과 그래프 자료. 자료가 짧으면 None."""
     if len(d) < 400:
         return None
-    K = lambda s: f"<b>{s}</b>"                               # noqa: E731 핵심 구절
-    I = lambda s, k: f"<span class='tg {k}'>{s}</span>"         # noqa: E731 지표 꼬리표
+    K = lambda s: s                                             # noqa: E731 (04:19 강조는 머리 한 줄만)
+    I = lambda s, k: ""                                         # noqa: E731
     cur = "달러" if mkt == "미국" else "원"
     fp = lambda x: (f"{_nice(x):,.0f}" if mkt == "한국" or _nice(x) >= 100 else f"{_nice(x):,.1f}") + cur   # noqa: E731
     W, M = agg(d, "W-FRI"), agg(d, "ME")
@@ -593,16 +594,16 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         hist = f"최근 3년 동안은 30주선 위아래와 흐름이 잘 맞지 않았습니다."
     now = (f"지금은 {K('30주선 위')}에 있습니다" + (" — 막 올라섰습니다." if run <= 3 else ".")) if above else \
           (f"지금은 {K('30주선 아래')}에 있습니다" + (" — 막 내려왔습니다." if run <= 3 else "."))
-    P.append(["주봉 · 30주선", f"{I('30주 이동평균선', 'ma')}<br>{hist}<br>{now}"])
+    P.append(["30주 이동평균선", "w30", f"{hist} {now}"])
     # 2. 주봉: 지지·저항과 구름대
     LV = [z for z in _levels(W) if z[1] >= 2]
     lv = min(LV, key=lambda z: abs(z[0] - c) / c - z[1] * 0.01)[0] if LV else None
     top, bot = max(A.loc[W.index[-1]], B.loc[W.index[-1]]), min(A.loc[W.index[-1]], B.loc[W.index[-1]])
-    s = ""
     if lv:
         gap = abs(c / lv - 1)
         how = "바로 근처" if gap < 0.015 else "조금" if gap < 0.06 else "꽤" if gap < 0.15 else "한참"
-        s += f"주봉을 보면 {K(fp(lv) + ' 부근')}이 지지선이자 저항선 역할을 해 왔습니다. 지금은 그보다 {how}{'' if how == '바로 근처' else (' 위' if c > lv else ' 아래')}에 있습니다.<br>"
+        P.append(["지지선 · 저항선", "lv", f"주봉을 보면 {K(fp(lv) + ' 부근')}이 지지선이자 저항선 역할을 해 왔습니다. 지금은 그보다 {how}{'' if how == '바로 근처' else (' 위' if c > lv else ' 아래')}에 있습니다."])
+    s = ""
     ok_line = cv.iloc[-1] > bs.iloc[-1]
     if c > top:
         s += f"{I('일목균형표', 'ic')}<br>{K('구름대를 뚫고 올라서 있고')}, " + ("전환선도 기준선 위에 있어 흐름이 좋습니다." if ok_line else "다만 전환선이 기준선 아래로 내려와 힘이 빠지는 중입니다.")
@@ -610,8 +611,9 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         s += f"{I('일목균형표', 'ic')}<br>{K('구름대는 ' + ('안에 들어와 있지만 아직 뚫고 나가지 못했습니다' if c > bot else '아직 뚫지 못했습니다'))}. " + \
              (f"그래도 {K('전환선이 기준선보다 위')}에 있어 아주 나쁜 흐름은 아닙니다." if ok_line else "전환선도 기준선 아래에 있어 아직 약합니다.")
     up_w = wm.iloc[-1] > wm.iloc[-2]
-    s += f"<br>{I('주봉 MACD', 'mc')}<br>0선 {'위' if wm.iloc[-1] > 0 else '아래'}에서 {K('올라가는 중' if up_w else '내려가는 중')}입니다."
-    P.append(["주봉 · 지지선과 구름대", s])
+    P.append(["일목균형표", "ic", s.replace("<br>", "")])
+    s = f"0선 {'위' if wm.iloc[-1] > 0 else '아래'}에서 {K('올라가는 중' if up_w else '내려가는 중')}입니다."
+    P.append(["주봉 MACD", "wm", s])
     # 3. 비교
     r3 = lambda z: float(fr[z]["c"].iloc[-1] / fr[z]["c"].iloc[-64] - 1)   # noqa: E731
     me = r3(t)
@@ -624,7 +626,7 @@ def summary(t, name, mkt, d, fr, peers, ixt):
             (K("덜 빠졌습니다") if me > pr and me < 0 else K("더 올랐습니다") if me > pr else K("더 빠졌습니다") if me < 0 else K("덜 올랐습니다")) + ". " + \
             (f"{_j(lab, '은', '는')} 150일선 아래로 흘러내리는 중입니다. " if fall else "")
         s += f"{IXN[mkt]}보다는 {K('강했습니다' if me > r3(ixt) else '약했습니다')}."
-        P.append(["비교", s])
+        P.append(["함께 움직이는 종목과 비교", "cmp", s])
     # 4. 월봉
     m5, m20, m60 = (M["c"].rolling(n).mean() for n in (5, 20, 60))
     a, b, e = m5.iloc[-1], m20.iloc[-1], m60.iloc[-1]
@@ -640,14 +642,14 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         s += f"<br>최근 1년 동안 {K('크게 올랐다가 크게 떨어진 뒤')}, 바닥에서 다시 올라오는 중입니다."
     elif c / hi - 1 > -0.05:
         s += f"<br>1년 최고가 바로 아래에 있습니다."
-    P.append(["월봉 · 이동평균 배열", s])
+    P.append(["월봉 이동평균", "mon", s.replace("<br>", " ")])
     # 5. 일봉
     dm, dsg, dh = _macd(d["c"])
     rising = dh.iloc[-1] > dh.iloc[-2] > dh.iloc[-3]
     falling = dh.iloc[-1] < dh.iloc[-2] < dh.iloc[-3]
     s = f"{I('일봉 MACD', 'mc')}<br>" + (K("단기적으로 슬슬 올라가고 있습니다") if rising else K("아직 꺾여 내려오고 있습니다") if falling else "방향을 정하지 못하고 있습니다") + \
         f" (0선 {'위' if dm.iloc[-1] > 0 else '아래'})."
-    P.append(["일봉 · 단기 흐름", s])
+    P.append(["일봉 MACD", "dmc", s.replace("<br>", "")])
     # 6. 보조지표
     cc = d["c"].values.astype(float)
     hh, ll, vv = d["h"].values.astype(float), d["l"].values.astype(float), d["v"].values.astype(float)
@@ -671,7 +673,7 @@ def summary(t, name, mkt, d, fr, peers, ixt):
     s += " 지켜봐야 합니다."
     if c < yh * 0.9:
         s += f"<br>그 위로는 {K('예전 최고점 약 ' + fp(yh))}{'이' if _j(fp(yh), 'x', 'y')[-1] == 'x' else '가'} 다음 고비입니다."
-    P.append(["지켜볼 것", s])
+    WATCH = s.replace("<br>", " ")
     # 그래프 자료 (주봉 2년 + 앞 26주 구름, 월봉 3년, 비교 6개월, 일봉 보조지표 6개월)
     n0 = W.index[-110]
     cut = lambda z: z[z.index >= n0]   # noqa: E731
@@ -704,4 +706,7 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         hd = f"주봉 기준 지지·저항선 {fp(lv)} 부근"
     else:
         hd = "주봉 기준 " + ("30주선 위 " if above else "30주선 아래 ") + ("MACD 상승 중" if sl_up else "MACD 하락 중")
-    return {"head": hd, "p": P, "ind": IND, "g": g}
+    for nm_, k_i, tx in IND:
+        P.append([nm_, k_i, tx])
+    g["i"].update({"dm": ser(dm.iloc[-126:]), "ds": ser(dsg.iloc[-126:]), "dh": ser(dh.iloc[-126:])})
+    return {"head": hd, "p": P, "watch": WATCH, "g": g}

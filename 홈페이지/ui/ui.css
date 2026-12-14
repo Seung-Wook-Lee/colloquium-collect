@@ -158,3 +158,12 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #ran .rchips{display:flex;flex-wrap:wrap;gap:2px 4px;padding:10px 0 12px}
 #ran .rchips button{border:0;background:none;border-radius:999px;padding:4px 11px;font:inherit;font-size:.8rem;color:#374151;cursor:pointer}
 #ran .rchips button:hover{background:#f1f3f5}#ran .rchips button.on{background:#111;color:#fff}#ran .rchips button.x{color:#c9cdd3;cursor:default}
+/* 04:24 요약 = 그래프 한 장 + 설명 한두 줄 칸을 바둑판처럼 */
+#ran .sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+#ran .sk{border:1px solid #eef0f3;border-radius:10px;padding:10px 12px 8px;background:#fff}
+#ran .skt{font-size:.78rem;font-weight:700;color:#111;margin:0 0 4px}
+#ran .sk p{font-size:.8rem;line-height:1.65;color:#374151;margin:6px 0 0}
+#ran .sw{border-top:1px solid #eef0f3;padding:12px 0 0;margin-top:4px}#ran .sw p{font-size:.86rem;margin:2px 0}
+@media(max-width:1000px){#ran .sg{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){#ran .sg{grid-template-columns:minmax(0,1fr)}}
+#ran p.intro{font-size:.82rem;color:#374151;background:#f7f8fa;border-radius:8px;padding:10px 14px;margin:8px 0 12px;max-width:none}
+#ran p.intro b{font-weight:700}
