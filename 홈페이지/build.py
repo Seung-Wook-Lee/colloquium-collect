@@ -262,8 +262,7 @@ def section_value(V):
     fmt = {"PER": "{:.1f}", "PBR": "{:.2f}", "피오트로스키 F점수": "{:.0f}"}
     co = V[V["구분"] != "ETF"]
     et = V[V["구분"] == "ETF"]
-    body = (f"<div class='ts-big'><div class='k'><b>{weak} / {have}</b><span>3개월 동안 나스닥100보다 약한 미국 종목 수</span></div></div>"
-            "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi)
+    body = ("<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi)
             + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi)
             + "<h4>ETF — 미국</h4>" + P.table(et[et["시장"] == "미국"], etf_us, fmt, hi)
             + "<h4>ETF — 한국</h4>" + P.table(et[et["시장"] == "한국"], ["이름"], fmt, hi)
