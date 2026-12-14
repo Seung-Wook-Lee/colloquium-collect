@@ -255,20 +255,20 @@ def section_value(V):
     vals = [n for n, *_ in X.VALUE]
     us_cols, kr_cols = ["티커"] + vals, ["이름"] + vals   # 미국은 티커만, 한국은 이름만 (대표님 12/14 15:16 "좌우가 너무 길어서")
     etf_us = ["티커", "배당수익률", "상대 강도 (나스닥100)", "상대 강도 (SPYM)"]
-    us = V[V["시장"] == "미국"]
-    weak = int((us["상대 강도 (나스닥100)"] < 0).sum()) if "상대 강도 (나스닥100)" in us else 0
-    have = int(us["상대 강도 (나스닥100)"].notna().sum()) if "상대 강도 (나스닥100)" in us else 0
-    hi = lambda c, x: ("up" if x >= 7 else ("dn" if x <= 3 else "")) if c == "피오트로스키 F점수" else (("up" if x > 0 else "dn") if c.startswith("상대 강도") else "")  # noqa: E731
+    hi = lambda c, x: "g" if (c == "상대 강도 (SPYM)" and x > 0) else ""  # noqa: E731  S&P500(SPYM) 대비 플러스만 초록 글자 (대표님 12/14 15:18)
     fmt = {"PER": "{:.1f}", "PBR": "{:.2f}", "피오트로스키 F점수": "{:.0f}"}
     co = V[V["구분"] != "ETF"]
     et = V[V["구분"] == "ETF"]
-    body = ("<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi)
+    rs = co[co["시장"] == "미국"].dropna(subset=["상대 강도 (나스닥100)"]).nlargest(3, "상대 강도 (나스닥100)") if "상대 강도 (나스닥100)" in co else co.head(0)
+    top3 = "".join(f"<div class='k'><b>{r['티커']}</b><span>나스닥100 대비 {r['상대 강도 (나스닥100)']:+.1f}%p (3개월)</span></div>" for _, r in rs.iterrows())
+    body = (f"<div class='ts-big'>{top3}</div>"   # 나스닥100 대비 강도가 가장 강한 기업 3개 (대표님 12/14 15:18)
+            + "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi)
             + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi)
             + "<h4>ETF — 미국</h4>" + P.table(et[et["시장"] == "미국"], etf_us, fmt, hi)
             + "<h4>ETF — 한국</h4>" + P.table(et[et["시장"] == "한국"], ["이름"], fmt, hi)
             + "<h4>기준</h4>" + P.rules(X.VALUE))
-    card = P.card(2, "Value Center", f"{weak}", f"/{have}", "나스닥100보다 약한 미국 종목 수 (3개월)",
-                  [("F점수 7 이상", ", ".join(V.loc[V.get("피오트로스키 F점수", pd.Series(dtype=float)) >= 7, "이름"].astype(str).head(6)) or "없음")])
+    card = P.card(2, "Value Center", rs["티커"].iloc[0] if len(rs) else "—", "", "나스닥100 대비 가장 강한 기업 (3개월)",
+                  [("강한 3개", " · ".join(rs["티커"]) or "—")])
     return P.section(2, "Value Center", "기업 먼저, ETF 아래 — 대표님 12/14 15:15", body), card
 
 
@@ -375,7 +375,6 @@ def section_flow(Fd, now):
 
 
 def section_quant(tabs, w):
-    days = [d for d, _ in tabs.values() if d is not None]
     cols = ["이름"] + [str(i) for i in QT.NAMES] + ["매수 수", "매도 수"]
     word = {1.0: "매수", -1.0: "매도", 0.0: "—"}
     hi = lambda c, x: ""  # noqa: E731
@@ -494,7 +493,7 @@ def main():
         except Exception as e:   # noqa: BLE001
             MISS.append(f"CTA: 계산 못 함 ({e})")
             cta_df = None
-        Lg, Sh = val.get("M10"), None
+        Lg = val.get("M10")
         Fd = safe("수급", X.flow, U, L, Cl, cta_df, Lg if Lg is not None else pd.Series(dtype=float))
         s4 = safe("수급 화면", section_flow, Fd, NOW) if Fd else None
         if s4:

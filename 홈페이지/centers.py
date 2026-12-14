@@ -74,17 +74,6 @@ def _fscore(q):
     return float(sum(bool(x) for x in tests))
 
 
-def _sue(q):
-    if "희석EPS" not in q:
-        return np.nan
-    e = q["희석EPS"].dropna()
-    d = (e - e.shift(4)).dropna()
-    if len(d) < 4:
-        return np.nan
-    sd = d.iloc[-8:].std()
-    return d.iloc[-1] / sd if sd else np.nan
-
-
 def _rel(c, b, n=63):
     c, b = c.dropna(), b.dropna()
     if len(c) <= n or not len(b) or b.index[0] > c.index[-1 - n]:
