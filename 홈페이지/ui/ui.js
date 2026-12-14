@@ -12,9 +12,18 @@
     document.title = /^#c\d$/.test(h) ? `${EN[+h[2]] || "Center"} · Studio Tom & Soo`
       : /^#m\d$|^#meet$/.test(h) ? "Meeting Room · Studio Tom & Soo" : "Studio Tom & Soo Daily Meeting";
   };
+  // Chart Center·Flow Center 그래프: 센터를 열 때 그래프 라이브러리를 한 번 싣고 그림 (12/14)
+  const charts = () => {
+    if (!document.querySelector("#cc,.lw") || !D.ui.lwc) return;
+    if (!window.LightweightCharts) { const s = document.createElement("script"); s.textContent = D.ui.lwc; document.head.appendChild(s); }
+    if (!window.ccDraw) new Function(D.ui.chart)();
+    const cc = document.getElementById("cc"), dd = document.getElementById("ccdata");
+    if (cc && dd && !cc.dataset.on) { cc.dataset.on = 1; window.ccDraw(cc, JSON.parse(dd.textContent)); }
+    if (window.lwDraw) document.querySelectorAll(".lw:not([data-on])").forEach(el => { el.dataset.on = 1; window.lwDraw(el); });
+  };
   openCenter = function (n) {             // 첫 화면에서 누르면 새 창, 그 창 안에서는 그대로
     if (onHome()) return win("#c" + n, "tomsoo_c" + n);
-    oCenter(n); title();
+    oCenter(n); title(); charts();
   };
   // 회의 원고(센터별 발언·질문)를 Meeting Room의 그 센터 보고서 위에 (12/4 의장 "이건 미팅룸에 넣으시죠")
   const script = () => {
@@ -33,73 +42,11 @@
   };
   // 주소(#c3, #m0)로 바로 열린 창은 닫기 단추가 새 동작을 쓰도록 다시 그림
   const h = location.hash;
-  if (/^#c\d$/.test(h)) oCenter(+h[2]);
+  if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); }
   else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
   else if (h === "#meet") { oMeet(0); script(); }
   title();
 
-  // ---- 차트센터 가격 그래프: 작은 그래프를 누르면 큰 그래프 새 창(#g종목) (12/3 의장) ----
-  document.body.addEventListener("click", e => {
-    const g = e.target.closest("[data-g]");
-    if (g) win("#g" + encodeURIComponent(g.dataset.g), "tomsoo_g_" + g.dataset.g);
-  });
-  document.body.addEventListener("keydown", e => {
-    const g = e.target.closest && e.target.closest("[data-g]");
-    if (g && e.key === "Enter") win("#g" + encodeURIComponent(g.dataset.g), "tomsoo_g_" + g.dataset.g);
-  });
-  function pxdata() {
-    const doc = new DOMParser().parseFromString(D.meeting.sections["3"] || "", "text/html");
-    const el = doc.getElementById("pxdata");
-    return el ? JSON.parse(el.textContent) : null;
-  }
-  const sma = (a, n) => a.map((_, i) => {
-    if (i < n - 1) return null;
-    let s = 0, k = 0;
-    for (let j = i - n + 1; j <= i; j++) if (a[j] != null) { s += a[j]; k++; }
-    return k === n ? s / n : null;
-  });
-  function bigChart(t) {
-    const X = pxdata(), s = X && X.s[t], c = document.getElementById("center");
-    c.innerHTML = "";
-    const bar = document.createElement("div"); bar.className = "bar";
-    const cl = document.createElement("button"); cl.className = "close"; cl.textContent = "← 창 닫기"; cl.onclick = () => home();
-    bar.append(cl);
-    c.append(bar);
-    if (!s) { c.insertAdjacentHTML("beforeend", "<p class='msg'>이 종목 그래프 자료가 없습니다.</p>"); show("center"); return; }
-    document.title = `${s.n} · Chart Center`;
-    // 빈 날(휴장) 줄을 빼고 이어 그림
-    const d0 = X.dates[s.m], keep = s.c.map((v, i) => v == null ? -1 : i).filter(i => i >= 0);
-    const x = keep.map(i => d0[i]), y = keep.map(i => s.c[i]);
-    const [a, b] = X.ma[s.m], ma1 = sma(y, a), ma2 = sma(y, b);
-    const h = document.createElement("h3"); h.textContent = `${s.n} (${t})`; h.style.margin = "4px 0 2px";
-    const note = document.createElement("div"); note.className = "msg";
-    note.textContent = `일봉 종가 · 마지막 ${x[x.length - 1]} · 이동평균 ${a}일선(주황) · ${b}일선(보라)` + (s.m === "kr" ? " — 한국 기준" : " — 미국 기준");
-    const P = {"1년": 12, "3년": 36, "5년": 60, "10년": 120};
-    let cur = "3년";
-    const el = document.createElement("div"); el.style.height = "min(78vh, 760px)";
-    const segw = seg(Object.keys(P), cur, o => { cur = o; draw2(); });
-    c.append(h, note, segw, el);
-    show("center");
-    function draw2() {
-      const last = Date.parse(x[x.length - 1] + "T00:00:00Z"), dd = new Date(last); dd.setUTCMonth(dd.getUTCMonth() - P[cur]);
-      const from = dd.toISOString().slice(0, 10);
-      const i0 = Math.max(0, x.findIndex(v => v >= from));
-      const vis = [].concat(y.slice(i0), ma1.slice(i0), ma2.slice(i0)).filter(v => v != null);
-      const lo = Math.min(...vis), hi = Math.max(...vis), pd = (hi - lo) * 0.05 || 1;
-      const up = y[y.length - 1] >= y[i0];
-      const L = (yy, nm, col, w) => ({x, y: yy, name: nm, mode: "lines", line: {color: col, width: w},
-        hovertemplate: "%{x|%Y-%m-%d}  %{y:,.2f}<extra>" + nm + "</extra>"});
-      Plotly.react(el, [L(ma1, `${a}일선`, "#f59e0b", 1.3), L(ma2, `${b}일선`, "#7c3aed", 1.3), L(y, "종가", up ? "#e0313b" : "#1f5fd6", 2)], {
-        margin: {l: 10, r: 10, t: 10, b: 30}, paper_bgcolor: "#fff", plot_bgcolor: "#fff", hovermode: "x unified", dragmode: false,
-        showlegend: true, legend: {orientation: "h", y: 1.04, x: 0, font: {size: 17}},
-        font: {family: "Noto Sans KR, sans-serif", size: 17},
-        xaxis: {range: [from, x[x.length - 1]], showgrid: true, gridcolor: "#eef0f3", fixedrange: true, automargin: true},
-        yaxis: {range: [lo - pd, hi + pd], side: "right", showgrid: true, gridcolor: "#eef0f3", fixedrange: true, automargin: true}
-      }, {displayModeBar: false, responsive: true});
-    }
-    draw2();
-  }
-  if (/^#g/.test(h)) bigChart(decodeURIComponent(h.slice(2)));
   // ---- 퀀트센터 '종목 넣기': 이름·티커를 넣으면 22개 모델 판정과 뜻이 바로 (12/4 의장) ----
   let QD = null;
   const qdata = () => {

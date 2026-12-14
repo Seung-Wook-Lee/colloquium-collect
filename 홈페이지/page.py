@@ -8,6 +8,7 @@
 import base64
 import html
 import io
+import json
 import os
 
 import matplotlib
@@ -88,13 +89,47 @@ def line(s, title, unit="", ref=None, years=3, now=None):
     return png(fig)
 
 
+def lw(s, name, unit="", dec=2, kind="band", ref=None, band=None, reg=None, years=3):
+    """커서를 대면 값이 뜨는 그래프 자리 (ui/chart.js lwDraw). 자료는 5년만 실음, 처음 보이는 기간 = years"""
+    s = s.dropna()
+    if s.empty:
+        return f"<div class='lw'><div class='lwh'>{esc(name)}</div><div class='ts-note'>결측: 자료가 비어 그리지 못했습니다.</div></div>"
+    s = s[s.index >= s.index[-1] - pd.DateOffset(years=5)]
+    if reg is not None:
+        r = reg.reindex(s.index)
+        d = [[f"{i:%Y-%m-%d}", round(float(v), dec), None if g != g else int(g)] for i, v, g in zip(s.index, s.values, r.values)]
+    else:
+        d = [[f"{i:%Y-%m-%d}", round(float(v), dec)] for i, v in zip(s.index, s.values)]
+    spec = json.dumps({"kind": kind, "name": name, "unit": unit, "dec": dec, "ref": ref or [], "band": band or [], "years": years, "d": d},
+                      ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return (f"<div class='lw'><div class='lwh'>{esc(name)}<span>{s.index[-1]:%Y-%m-%d} · {s.iloc[-1]:.{dec}f}{esc(unit)}</span></div>"
+            f"<div class='lwc'></div><div class='tip'></div><script type='application/json'>{spec}</script></div>")
+
+
+def vbars(title, items, unit="", note=""):
+    """세로 막대 (HTML): 플러스 초록, 마이너스 분홍 (대표님 12/14 16:04). items = [(이름, 값)]"""
+    v = [x for _, x in items if x == x and x is not None]
+    top = max([abs(x) for x in v] or [1]) or 1
+    cols = ""
+    for nm, x in items:
+        if x != x or x is None:
+            cols += f"<div class='bc'><div class='bv na'>—</div><div class='bt'></div><div class='bz'></div><div class='bb'></div><div class='bl'>{esc(nm)}</div></div>"
+            continue
+        h = max(2, round(abs(x) / top * 100))
+        bar = f"<i class='{'p' if x >= 0 else 'm'}' style='height:{h}%'></i>"
+        cols += (f"<div class='bc'><div class='bv {'p' if x >= 0 else 'm'}'>{x:+,.0f}</div><div class='bt'>{bar if x >= 0 else ''}</div><div class='bz'></div>"
+                 f"<div class='bb'>{bar if x < 0 else ''}</div><div class='bl'>{esc(nm)}</div></div>")
+    return (f"<div class='bx'><div class='lwh'>{esc(title)}<span>{esc(unit)}</span></div><div class='bg'>{cols}</div>"
+            + (f"<div class='bn'>{esc(note)}</div>" if note else "") + "</div>")
+
+
 def hbar(v, title, unit="백만원"):
-    """한국 순매수 막대: 산 쪽 빨강, 판 쪽 파랑 (상승 빨강·하락 파랑, 11/27 대표님)"""
+    """한국 순매수 막대: 플러스 초록, 마이너스 분홍 (대표님 12/14 16:04)"""
     v = pd.Series(v).dropna().sort_values()
     if v.empty:
         return ""
     fig, ax = plt.subplots(figsize=(7.2, max(2.2, 0.32 * len(v) + 0.8)))
-    ax.barh(v.index, v.values, color=np.where(v.values >= 0, RED, BLUE))
+    ax.barh(v.index, v.values, color=np.where(v.values >= 0, "#16a34a", "#ec4899"))
     ax.axvline(0, color=INK, lw=.8)
     ax.set_title(f"{title} ({unit})", loc="left", fontsize=11, fontweight="bold")
     ax.spines[["top", "right"]].set_visible(False)
@@ -172,14 +207,19 @@ def home(cards):
             f"<div class='cols'>{''.join(cards)}</div></div>")
 
 
-def section(n, title, sub, body):
+BASE = None   # 자료 기준일 (build.main이 넣음)
+
+
+def section(n, title, body):
+    sub = f"자료 기준 : {BASE:%Y.%m.%d}" if BASE is not None and BASE == BASE else ""
     return (f"<style>{CSS}</style><div class='ts-sec' style='--c:{COLOR[n][0]}'><h3>{esc(title)}</h3>"
             f"<div class='sub'>{esc(sub)}</div>{body}</div>")
 
 
 def ui():
     d = os.path.join(HERE, "ui")
-    return {"css": open(os.path.join(d, "ui.css"), encoding="utf-8").read(), "js": open(os.path.join(d, "ui.js"), encoding="utf-8").read()}
+    r = lambda f: open(os.path.join(d, f), encoding="utf-8").read()   # noqa: E731
+    return {"css": r("ui.css"), "js": r("ui.js"), "chart": r("chart.js"), "lwc": r("lightweight-charts.js")}
 
 
 UI_HOOK = ("<style id='ui-css'>{css}</style>"

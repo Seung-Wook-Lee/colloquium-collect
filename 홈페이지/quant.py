@@ -54,7 +54,7 @@ def tert(S):
 
 
 def below_median(S, mask):
-    """mask 안 종목끼리 그날 중앙값 이하인가"""
+    """mask 안 종목끼리 당일 중앙값 이하인가"""
     med = S.where(mask).median(axis=1)
     return S.le(med, axis=0)
 
@@ -111,7 +111,7 @@ def trend_daily(C):
 
 
 def downside_beta(R, rm, days):
-    """10번: days 날마다 지난 252거래일 중 지수 수익률이 그 기간 평균보다 낮은 날만의 베타 (그날 값만 계산)"""
+    """10번: days 날마다 지난 252거래일 중 지수 수익률이 그 기간 평균보다 낮은 날만의 베타 (당일 값만 계산)"""
     out = pd.DataFrame(np.nan, index=days, columns=R.columns)
     pos = {d: i for i, d in enumerate(R.index)}
     for d in days:
