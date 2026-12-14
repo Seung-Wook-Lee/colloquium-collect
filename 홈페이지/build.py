@@ -235,17 +235,19 @@ def section_market(val, lit, p10, now):
         o = lt.get(k, np.nan)
         rows.append({"번호": k, "지표": NAMES[k], "켜짐 기준": RULE[k],
                      "값": (f"{v.iloc[-1]:.2f}" if len(v) else "") + (f" (52주 백분위 {p10.dropna().iloc[-1]:.0f})" if k == "M10" and p10.notna().any() else ""),
-                     "날짜": f"{v.index[-1]:%Y-%m-%d}" if len(v) else "", "오늘": "켜짐" if o == 1 else ("꺼짐" if o == 0 else "")})
+                     "날짜": f"{v.index[-1]:%Y-%m-%d}" if len(v) else "", "오늘": "@ON@" if o == 1 else ("@OFF@" if o == 0 else "")})
     T = pd.DataFrame(rows)
     imgs = [P.bars(k, NAMES[k], RULE[k], val[k], lit[k], now) for k in NAMES]
     n_on, n_have = int(lt.sum()) if len(lt) else 0, int(lt.notna().sum()) if len(lt) else 0
     body = (f"<div class='ts-big'><div class='k'><b>{n_on} / {n_have}</b><span>켜진 기준 수 / 자료 있는 기준 수 · 기준일 {last:%Y-%m-%d}</span></div>"
-            f"<div class='k'><b>산다스</b><span>바닥 신호 (지금 10개 기준) · 판다스(고점 경고)는 구성 대기</span></div></div>"
+            f"<div class='k'><b>Sandass</b><span>바닥 신호 (지금 10개 기준) · Pandass(고점 경고)는 구성 대기</span></div></div>"
             + P.table(T, ["번호", "지표", "켜짐 기준", "값", "날짜", "오늘"], hi=None)
+              .replace("<td class=''>@ON@</td>", "<td class=''><span class='lamp on' title='켜짐'></span></td>")
+              .replace("<td class=''>@OFF@</td>", "<td class=''><span class='lamp off' title='꺼짐'></span></td>")
             + "<h4>그래프 (켜진 날 빨간 막대, 점선 = 켜짐 기준)</h4><div class='ts-grid'>" + "".join(P.img(b, NAMES[k]) for b, k in zip(imgs, NAMES)) + "</div>")
     card = P.card(1, "Market Center", f"{n_on}", f"/{n_have}", f"켜진 바닥 기준 수 (기준일 {last:%Y-%m-%d})",
                   [("켜진 것", ", ".join(NAMES[k] for k in NAMES if lt.get(k) == 1) or "없음")])
-    return P.section(1, "Market Center", "바닥 신호(산다스) 10개 — 대표님 12/14 확정 목록", body), card, [b for b in imgs if b]
+    return P.section(1, "Market Center", "바닥 신호(Sandass) 10개 — 대표님 12/14 확정 목록", body), card, [b for b in imgs if b]
 
 
 def section_value(V):
