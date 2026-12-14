@@ -398,6 +398,55 @@ def move_rut():
     return pd.DataFrame(out, columns=COLS)
 
 
+
+# ---------------- 편입 (한 번만 쓰고 지움, 대표님 12/15 04:51 "NEE 유니버스 파일에 넣고 수집") ----------------
+ADD = ("U8-1", "NextEra Energy", "NEE", "미국", "개별주", "NYS")
+START = "20160104"
+
+
+def add_one():
+    """안전장치: ① 1주일치 먼저 → 없으면 멈춤(유니버스는 그대로) ② 한투 요청 60번·드라이브 올리기 40번 넘으면 멈춤
+    ③ 실패하면 다시 시도하지 않고 멈춤 ④ 가격을 다 올린 뒤에만 유니버스 파일에 넣음."""
+    no, name, tick, mkt, kind, ex = ADD
+    u = get_parquet("유니버스50.parquet")
+    if tick in set(u["티커"].astype(str)):
+        raise Stop(f"{tick}는 이미 유니버스에 있음 — 아무것도 바꾸지 않음")
+    k = Kis()
+    calls = [0]
+
+    def daily(end):
+        calls[0] += 1
+        if calls[0] > 60:
+            raise Stop(f"{tick} 한투 요청 60번 넘음 — 멈춤")
+        return us_daily(k, ex, tick, end)
+    wk = (NOW - pd.Timedelta(days=7)).strftime("%Y%m%d")
+    got = {d: v for d, v in daily(NOW.strftime("%Y%m%d")).items() if d >= wk}
+    if not got:
+        raise Stop(f"{tick} 최근 1주일 가격이 빈 답 — 10년치를 받지 않고 멈춤")
+    print(f"[1주일치] {tick} {min(got)}~{max(got)} {len(got)}일 — 10년치로 넘어감", flush=True)
+    data, end = {}, NOW.strftime("%Y%m%d")
+    while end >= START:
+        g = daily(end)
+        if not g:
+            if data:
+                print(f"[10년치] {tick}: {min(data)} 앞은 빈 답 (상장 전으로 보고 끝)", flush=True)
+                break
+            raise Stop(f"{tick} {end} 이전 가격 빈 답 — 멈춤")
+        data.update({d: v for d, v in g.items() if d >= START})
+        if min(g) <= START:
+            break
+        end = (pd.Timestamp(min(g)) - pd.Timedelta(days=1)).strftime("%Y%m%d")
+    rows = pd.DataFrame(rows_of(no, name, tick, data), columns=COLS)
+    print(f"[10년치] {tick} {rows['날짜'].min()}~{rows['날짜'].max()} {rows['날짜'].nunique()}일, 한투 요청 {calls[0]}번", flush=True)
+    names = {f["name"] for f in drive("list", path=FOLDER)["files"]}
+    nfiles = rows["날짜"].map(lambda d: file_for("", d, names)).nunique()
+    if nfiles > 40:
+        raise Stop(f"올릴 파일 {nfiles}개가 40개를 넘음 — 멈춤")
+    save(f"{tick} 10년치", "", rows, names)
+    u2 = pd.concat([u, pd.DataFrame([{"번호": no, "기업이름": name, "티커": tick, "시장": mkt, "구분": kind}])], ignore_index=True)
+    put_parquet("유니버스50.parquet", u2)
+    print(f"[유니버스] {tick} 넣음 → {len(u2)}개", flush=True)
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "아침"
     t0 = time.time()
@@ -421,6 +470,8 @@ def main():
             if k is not None:
                 part("한투 한국 가격", lambda: save("가격", "", day_only(recent_prices(k, uni)), names))
                 part("한투 순매수", lambda: save("순매수", "수급_", day_only(flows(k, kr)), names))
+        elif mode == "편입":
+            add_one()
         else:
             raise Stop(f"모르는 실행 이름: {mode}")
     except Stop as e:
