@@ -404,13 +404,23 @@ ADD = ("U8-1", "NextEra Energy", "NEE", "미국", "개별주", "NYS")
 START = "20160104"
 
 
-def add_one():
-    """안전장치: ① 1주일치 먼저 → 없으면 멈춤(유니버스는 그대로) ② 한투 요청 60번·드라이브 올리기 40번 넘으면 멈춤
-    ③ 실패하면 다시 시도하지 않고 멈춤 ④ 가격을 다 올린 뒤에만 유니버스 파일에 넣음."""
-    no, name, tick, mkt, kind, ex = ADD
+def add_name():
+    """유니버스 파일에만 넣음 (드라이브만, 한투 안 씀). 이미 있으면 아무것도 바꾸지 않고 멈춤."""
+    no, name, tick, mkt, kind, _ = ADD
     u = get_parquet("유니버스50.parquet")
     if tick in set(u["티커"].astype(str)):
         raise Stop(f"{tick}는 이미 유니버스에 있음 — 아무것도 바꾸지 않음")
+    u2 = pd.concat([u, pd.DataFrame([{"번호": no, "기업이름": name, "티커": tick, "시장": mkt, "구분": kind}])], ignore_index=True)
+    put_parquet("유니버스50.parquet", u2)
+    back = get_parquet("유니버스50.parquet")
+    if tick not in set(back["티커"].astype(str)) or len(back) != len(u2):
+        raise Stop(f"유니버스 파일을 다시 읽어 보니 {tick}가 없음 — 올리기 확인 실패")
+    print(f"[유니버스] {tick} 넣음 → {len(u2)}개 (다시 읽어 확인)", flush=True)
+
+
+def add_history():
+    """안전장치: ① 1주일치 먼저 → 없으면 멈춤 ② 한투 요청 60번·올릴 파일 40개 넘으면 멈춤 ③ 실패하면 다시 시도하지 않고 멈춤."""
+    no, name, tick, mkt, kind, ex = ADD
     k = Kis()
     calls = [0]
 
@@ -443,9 +453,7 @@ def add_one():
     if nfiles > 40:
         raise Stop(f"올릴 파일 {nfiles}개가 40개를 넘음 — 멈춤")
     save(f"{tick} 10년치", "", rows, names)
-    u2 = pd.concat([u, pd.DataFrame([{"번호": no, "기업이름": name, "티커": tick, "시장": mkt, "구분": kind}])], ignore_index=True)
-    put_parquet("유니버스50.parquet", u2)
-    print(f"[유니버스] {tick} 넣음 → {len(u2)}개", flush=True)
+
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "아침"
@@ -470,8 +478,10 @@ def main():
             if k is not None:
                 part("한투 한국 가격", lambda: save("가격", "", day_only(recent_prices(k, uni)), names))
                 part("한투 순매수", lambda: save("순매수", "수급_", day_only(flows(k, kr)), names))
-        elif mode == "편입":
-            add_one()
+        elif mode == "편입명단":
+            add_name()
+        elif mode == "편입10년":
+            add_history()
         else:
             raise Stop(f"모르는 실행 이름: {mode}")
     except Stop as e:
