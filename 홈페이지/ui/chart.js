@@ -38,14 +38,14 @@ function draw(el){
   const c=LightweightCharts.createChart(el.querySelector('.ch'),OPT(false));
   const cs=c.addCandlestickSeries({priceFormat:{type:'price',precision:s.k==='kr'?0:2,minMove:s.k==='kr'?1:0.01},upColor:'#e0313b',downColor:'#1f5fd6',borderVisible:false,wickUpColor:'#e0313b',wickDownColor:'#1f5fd6'});
   cs.setData(s.d.map(r=>({time:r[0],open:r[1],high:r[2],low:r[3],close:r[4]})));
-  [[6,'#16a34a'],[7,'#dc2626'],[8,'#f59e0b']].forEach(([i,col])=>{const l=c.addLineSeries({color:col,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});l.setData(s.d.filter(r=>r[i]!=null).map(r=>({time:r[0],value:r[i]})))});
+  [[6,'#0b5a35'],[7,'#dc2626'],[8,'#f59e0b']].forEach(([i,col])=>{const l=c.addLineSeries({color:col,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});l.setData(s.d.filter(r=>r[i]!=null).map(r=>({time:r[0],value:r[i]})))});
   const v=c.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v',lastValueVisible:false,priceLineVisible:false});
   c.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});
   v.setData(s.d.map(r=>({time:r[0],value:r[5],color:r[4]>=r[1]?'rgba(224,49,59,.35)':'rgba(31,95,214,.35)'})));
   const r2=LightweightCharts.createChart(el.querySelector('.rsi'),OPT(false));
   const rd=s.d.map((r,i)=>K.rsi[i]==null?{time:r[0]}:{time:r[0],value:+K.rsi[i].toFixed(1)}),T='rgba(0,0,0,0)';
   [[70,'rgba(22,163,74,.45)',T],[30,T,'rgba(236,72,153,.40)']].forEach(([b,tf,bf])=>{const z=r2.addBaselineSeries({baseValue:{type:'price',price:b},topLineColor:T,bottomLineColor:T,topFillColor1:tf,topFillColor2:tf,bottomFillColor1:bf,bottomFillColor2:bf,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});z.setData(rd);z.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})})});
-  const rl=r2.addLineSeries({color:'#14857a',lineWidth:1.5,priceLineVisible:false,lastValueVisible:true});
+  const rl=r2.addLineSeries({color:'#0b5a4a',lineWidth:1.5,priceLineVisible:false,lastValueVisible:true});
   rl.setData(rd);
   rl.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
   [70,30].forEach(y=>rl.createPriceLine({price:y,color:'#111827',lineWidth:1,lineStyle:0,axisLabelVisible:false}));
@@ -53,8 +53,8 @@ function draw(el){
   const sym=f=>{const r=f();if(!r||!r.priceRange)return r;const a=Math.max(Math.abs(r.priceRange.minValue),Math.abs(r.priceRange.maxValue));return {priceRange:{minValue:-a,maxValue:a}}};
   const hs=m2.addHistogramSeries({priceScaleId:'h',priceLineVisible:false,lastValueVisible:false});
   m2.priceScale('h').applyOptions({visible:false,scaleMargins:{top:0.04,bottom:0.04}});
-  hs.applyOptions({autoscaleInfoProvider:sym});hs.setData(s.d.map((r,i)=>({time:r[0],value:K.m[i]-K.sg[i],color:K.m[i]-K.sg[i]>=0?'#14857a':'#ef4444'})));
-  const ml=m2.addLineSeries({color:'#14857a',lineWidth:1,priceLineVisible:false,lastValueVisible:false});ml.applyOptions({autoscaleInfoProvider:sym});ml.setData(s.d.map((r,i)=>({time:r[0],value:K.m[i]})));
+  hs.applyOptions({autoscaleInfoProvider:sym});hs.setData(s.d.map((r,i)=>({time:r[0],value:K.m[i]-K.sg[i],color:K.m[i]-K.sg[i]>=0?'#0b5a4a':'#ef4444'})));
+  const ml=m2.addLineSeries({color:'#0b5a4a',lineWidth:1,priceLineVisible:false,lastValueVisible:false});ml.applyOptions({autoscaleInfoProvider:sym});ml.setData(s.d.map((r,i)=>({time:r[0],value:K.m[i]})));
   const sl=m2.addLineSeries({color:'#ef4444',lineWidth:1,priceLineVisible:false,lastValueVisible:false});sl.applyOptions({autoscaleInfoProvider:sym});sl.setData(s.d.map((r,i)=>({time:r[0],value:K.sg[i]})));
   const all=[c,r2,m2];
   all.forEach(a=>a.timeScale().subscribeVisibleLogicalRangeChange(rg=>{if(!rg)return;all.forEach(b=>{if(b!==a)b.timeScale().setVisibleLogicalRange(rg)})}));

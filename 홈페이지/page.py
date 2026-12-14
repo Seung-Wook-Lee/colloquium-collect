@@ -20,7 +20,7 @@ import pandas as pd  # noqa: E402
 plt.rcParams.update({"font.family": ["NanumGothic", "NanumBarunGothic", "DejaVu Sans"], "axes.unicode_minus": False, "font.size": 10})
 HERE = os.path.dirname(os.path.abspath(__file__))
 RED, GREY, INK, BLUE = "#d62728", "#c4c4c4", "#333333", "#1f5fbf"
-COLOR = {1: ("#047857", "#10b981"), 2: ("#a16207", "#eab308"), 3: ("#b91c1c", "#ef4444"), 4: ("#1d4ed8", "#3b82f6"), 5: ("#6d28d9", "#a855f7"), 6: ("#111111", "#4b5563")}
+COLOR = {1: ("#064e2f", "#137a4b"), 2: ("#a16207", "#eab308"), 3: ("#b91c1c", "#ef4444"), 4: ("#1d4ed8", "#3b82f6"), 5: ("#6d28d9", "#a855f7"), 6: ("#111111", "#4b5563")}
 LINE = {"M01": [15], "M02": [0.7], "M03": [-3.0], "M04": [30, 25], "M05": [1.0], "M06": [99.75],
         "M07": [47.5], "M08": [3.7], "M09": [4.8], "M10": []}
 
@@ -112,7 +112,7 @@ def hbar(v, title, unit="백만원"):
     if v.empty:
         return ""
     fig, ax = plt.subplots(figsize=(7.2, max(2.2, 0.32 * len(v) + 0.8)))
-    ax.barh(v.index, v.values, color=np.where(v.values >= 0, "#16a34a", "#ec4899"))
+    ax.barh(v.index, v.values, color=np.where(v.values >= 0, "#0b5a35", "#ec4899"))
     ax.axvline(0, color=INK, lw=.8)
     ax.set_title(f"{title} ({unit})", loc="left", fontsize=11, fontweight="bold")
     ax.spines[["top", "right"]].set_visible(False)
@@ -157,8 +157,8 @@ CSS = """
 .tw{overflow-x:auto;margin:0 0 10px}.t{border-collapse:collapse;background:#fff;font-size:.8rem;min-width:100%}
 .t th,.t td{border-bottom:1px solid #eef0f3;padding:11px 10px;text-align:right;white-space:nowrap}.t th{background:#f8fafc}
 .t td:first-child,.t th:first-child,.t td:nth-child(2),.t th:nth-child(2){text-align:left}
-.t td.up{color:#c0392b;font-weight:700}.t td.g{color:#16a34a;font-weight:700}.t td.qb{background:#dcfce7;color:#15803d;font-weight:700}.t td.qs{background:#fce7f3;color:#be185d;font-weight:700}.t td.dn{color:#1f5fbf;font-weight:700}.na{color:#cbd5e1}
-.lamp{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:middle}.lamp.on{background:radial-gradient(circle at 35% 35%,#86efac,#16a34a 60%,#14532d);box-shadow:0 0 6px #22c55e}.lamp.off{background:radial-gradient(circle at 35% 35%,#fca5a5,#dc2626 60%,#7f1d1d);box-shadow:0 0 6px #ef4444}
+.t td.up{color:#c0392b;font-weight:700}.t td.g{color:#0b5a35;font-weight:700}.t td.qb{background:#dcfce7;color:#0b5a35;font-weight:700}.t td.qs{background:#fce7f3;color:#be185d;font-weight:700}.t td.dn{color:#1f5fbf;font-weight:700}.na{color:#cbd5e1}
+.lamp{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:middle}.lamp.on{background:radial-gradient(circle at 35% 35%,#2f8f5a,#0b5a35 60%,#14532d);box-shadow:0 0 6px #0b5a35}.lamp.off{background:radial-gradient(circle at 35% 35%,#fca5a5,#dc2626 60%,#7f1d1d);box-shadow:0 0 6px #ef4444}
 .rl{font-size:.8rem;color:#475569;line-height:1.7;background:#fff;border-radius:12px;padding:12px 16px;margin:6px 0 0}
 .rl i{color:#94a3b8}.ts-note{font-size:.85rem;color:#475569;background:#fffbeb;border-left:4px solid #f59e0b;padding:8px 12px;border-radius:6px;margin:8px 0 14px}
 """

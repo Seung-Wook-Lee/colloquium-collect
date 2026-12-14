@@ -395,7 +395,7 @@ def section_flow(Fd):
     return P.section(4, "Flow Analysis Center", body), card, []
 
 
-def section_quant(tabs, w):
+def section_quant(tabs, w, U):
     cols = ["이름"] + [str(i) for i in QT.NAMES] + ["매수 수", "매도 수"]
     word = {1.0: "매수", -1.0: "매도", 0.0: "—"}
     hi = lambda c, x: ""  # noqa: E731
@@ -415,7 +415,10 @@ def section_quant(tabs, w):
         body += f"<h4>{mkt} — 기준일 {day:%Y-%m-%d}</h4>" + html
         top += [f"{r['이름']} {int(r['매수 수'])}" for _, r in p.head(3).iterrows()]
     if w is not None and len(w):
-        wt = pd.DataFrame({"이름": w.index, "비중(%)": (w.values * 100)})
+        nm = dict(zip(U["티커"].astype(str), U["기업이름"]))
+        kr = set(U.loc[U["시장"] == "한국", "티커"].astype(str))
+        label = [nm.get(str(t), str(t)) if str(t) in kr else str(t) for t in w.index]   # 한국은 기업 이름, 미국은 티커 (대표님 12/15 00:07)
+        wt = pd.DataFrame({"이름": label, "비중(%)": (w.values * 100)})
         body += ("<h4>참고 — Hierarchical Risk Parity (계층적 위험 균형)</h4>"
                  f"<div class='ts-note'>공식 {len(QT.NAMES)}개 중 매수 의견 5개 이상인 종목들 사이의 비중입니다 (1년 일별 수익률 상관, López de Prado 2016).</div>"
                  + P.table(wt, ["이름", "비중(%)"], {"비중(%)": "{:.1f}"}))
@@ -538,7 +541,7 @@ def main():
         except Exception as e:   # noqa: BLE001
             raise Stop(f"퀀트 계산 실패: {type(e).__name__}: {str(e)[:200]}")
         # 계산이 실패하면 safe로 넘기지 않고 바로 멈추고 보고 (대표님 12/14 04:45)
-        s5 = safe("퀀트 화면", section_quant, tabs, w) if tabs else None
+        s5 = safe("퀀트 화면", section_quant, tabs, w, U) if tabs else None
         if s5:
             sec["5"], c5 = s5
             cards.append(c5)
