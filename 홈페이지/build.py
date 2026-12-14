@@ -252,8 +252,9 @@ def section_market(val, lit, p10, now):
 
 def section_value(V):
     """기업 먼저, ETF는 아래 (대표님 12/14 15:15). 칸 순서 PER·PBR·ROE·매출 증가율·영업이익률 … (15:16)"""
-    cols = ["이름", "티커"] + [n for n, *_ in X.VALUE]
-    etf_cols = ["이름", "티커", "배당수익률", "상대 강도 (나스닥100)", "상대 강도 (SPYM)"]
+    vals = [n for n, *_ in X.VALUE]
+    us_cols, kr_cols = ["티커"] + vals, ["이름"] + vals   # 미국은 티커만, 한국은 이름만 (대표님 12/14 15:16 "좌우가 너무 길어서")
+    etf_us = ["티커", "배당수익률", "상대 강도 (나스닥100)", "상대 강도 (SPYM)"]
     us = V[V["시장"] == "미국"]
     weak = int((us["상대 강도 (나스닥100)"] < 0).sum()) if "상대 강도 (나스닥100)" in us else 0
     have = int(us["상대 강도 (나스닥100)"].notna().sum()) if "상대 강도 (나스닥100)" in us else 0
@@ -264,10 +265,10 @@ def section_value(V):
     body = (f"<div class='ts-big'><div class='k'><b>{weak} / {have}</b><span>3개월 동안 나스닥100보다 약한 미국 종목 수</span></div></div>"
             "<div class='ts-note'>분기 재무는 드라이브 기업자료_(DART·SEC)에 있는 종목만 계산됩니다. 재무가 없는 칸은 결측(—)입니다. "
             "배당수익률은 미국만(한국 배당 자료 없음), 상대 강도는 미국만(대표님 11/29).</div>"
-            "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], cols, fmt, hi)
-            + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], cols, fmt, hi)
-            + "<h4>ETF — 미국</h4>" + P.table(et[et["시장"] == "미국"], etf_cols, fmt, hi)
-            + "<h4>ETF — 한국</h4>" + P.table(et[et["시장"] == "한국"], etf_cols, fmt, hi)
+            "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi)
+            + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi)
+            + "<h4>ETF — 미국</h4>" + P.table(et[et["시장"] == "미국"], etf_us, fmt, hi)
+            + "<h4>ETF — 한국</h4>" + P.table(et[et["시장"] == "한국"], ["이름"], fmt, hi)
             + "<h4>기준</h4>" + P.rules(X.VALUE))
     card = P.card(2, "Value Center", f"{weak}", f"/{have}", "나스닥100보다 약한 미국 종목 수 (3개월)",
                   [("F점수 7 이상", ", ".join(V.loc[V.get("피오트로스키 F점수", pd.Series(dtype=float)) >= 7, "이름"].astype(str).head(6)) or "없음")])
