@@ -3,7 +3,7 @@
 (function () {
   if (window.__tsui) return;
   window.__tsui = 1;
-  const EN = {1: "Market Center", 2: "Value Center", 3: "Chart Center", 4: "Flow Analysis Center", 5: "Quant Center", 6: "Dojima Ran"};
+  const EN = {1: "Market Center", 2: "Value Center", 3: "Chart Center", 4: "Flow Analysis Center", 5: "Quant Center", 6: "堂島 蘭"};
   const onHome = () => document.getElementById("home").classList.contains("on");
   const win = (h, name) => { const w = window.open(location.pathname + h, name); if (w) w.focus(); };
   const oCenter = openCenter, oMeet = openMeet, oHome = home;
@@ -24,7 +24,7 @@
   // Dojima Ran (6번): 첫 화면 안의 옛 이름표(RedBricks)를 바꾸고, 그래프 라이브러리를 실은 뒤 ran.js로 그림 (12/14)
   const ran = n => {
     if (n != 6) return;
-    const h = document.querySelector("#center h3"); if (h) h.textContent = "6. Dojima Ran";
+    const h = document.querySelector("#center h3"); if (h) h.textContent = "6. 堂島 蘭";
     const el = document.getElementById("ran"), dd = document.getElementById("randata");
     if (!el || !dd || el.dataset.on || !D.ui.lwc || !D.ui.ran) return;
     if (!window.LightweightCharts) { const s = document.createElement("script"); s.textContent = D.ui.lwc; document.head.appendChild(s); }
