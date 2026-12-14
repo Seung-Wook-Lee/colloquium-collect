@@ -81,7 +81,8 @@ window.ranDraw = function (root, J) {
       return out.flatMap(z => [L(z.t, z.a, 'rgba(0,0,0,0)', 0), Object.assign(L(z.t, z.b, 'rgba(0,0,0,0)', 0), {fill: 'tonexty', fillcolor: z.k ? 'rgba(80,200,220,.30)' : 'rgba(240,150,150,.30)'})]); };
     const wx = [w.t[0], w.ta[w.ta.length - 1]];
     S.p.forEach((x, i) => { const k = x[1];
-      if (k === 'w130' && S.g.w130) { const z = S.g.w130; draw(i, [cand(z), L(z.t, z.m30, '#9aa0a8', 1), L(z.t, z.m, '#111', 2.2)]); }
+      if (k === 'd200' && S.g.d200) { const z = S.g.d200; draw(i, [L(z.t, z.c, '#374151', 1.2), L(z.t, z.m150, '#9aa0a8', 1, 'dot'), L(z.t, z.m, '#111', 2.2)], {xaxis: Object.assign({}, ax, {showgrid: false, rangebreaks: [{bounds: ['sat', 'mon']}]})}); }
+      else if (k === 'w130' && S.g.w130) { const z = S.g.w130; draw(i, [cand(z), L(z.t, z.m30, '#9aa0a8', 1), L(z.t, z.m, '#111', 2.2)]); }
       else if (k === 'w30') draw(i, [cand(w), L(w.t, w.w30, '#111', 2)]);
       else if (k === 'lv') draw(i, [L(w.t, w.c, '#374151', 1.4)], {shapes: w.lv ? [H(w.lv, '#111', 'dash')] : []});
       else if (k === 'ic') draw(i, [...cloud(), cand(w), L(w.t, w.cv, '#0b5a4a', 1.2), L(w.t, w.bs, '#e0313b', 1.2)], {xaxis: Object.assign({}, ax, {range: wx, rangeslider: {visible: false}, showgrid: false})});

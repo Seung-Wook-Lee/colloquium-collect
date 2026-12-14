@@ -589,7 +589,7 @@ def summary(t, name, mkt, d, fr, peers, ixt):
     P = []
     # 0. 미국 기업·ETF: 130주선 (대표님 12/15 04:44 "강한 것들은 반드시 그 위에서 노는 경향" → 이 이야기로 풀어 감)
     w130 = W["c"].rolling(130).mean()
-    t130, near130 = None, None
+    t130 = None
     if mkt == "미국" and w130.notna().sum() >= 26:
         ok_ = w130.notna()
         ab = (W["c"] > w130)[ok_]
@@ -612,7 +612,6 @@ def summary(t, name, mkt, d, fr, peers, ixt):
             else:
                 break
         t130 = ("상향 돌파" if a130 else "하향 이탈") if r130 <= 2 else None
-        near130 = a130 and gap < 0.03
         how = "거의 언제나" if share > 0.85 else "대부분" if share > 0.65 else "절반쯤" if share > 0.4 else "대부분 아래에 있었고, 위에 있었던 때는 일부"
         y0 = w130.first_valid_index().year
         grp = []
@@ -651,7 +650,31 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         hist = f"최근 3년 동안은 30주선 위아래와 흐름이 잘 맞지 않았습니다."
     now = (f"지금은 {K('30주선 위')}에 있습니다" + (" — 막 올라섰습니다." if run <= 3 else ".")) if above else \
           (f"지금은 {K('30주선 아래')}에 있습니다" + (" — 막 내려왔습니다." if run <= 3 else "."))
-    P.append(["30주 이동평균선", "w30", f"{hist} {now}"])
+    P.append(["150일선 · 30주선" if mkt == "미국" else "30주 이동평균선", "w30", f"{hist} {now}"])
+    # 미국: 200일선 (대표님 12/15 05:02 "150일선·30주선을 제일 앞, 그다음 200일선") — 미국 기관이 가장 많이 보는 장기선
+    d200 = d["c"].rolling(200).mean()
+    t200, a200 = None, None
+    if mkt == "미국" and d200.notna().sum() >= 60:
+        a200 = c > d200.iloc[-1]
+        y = pd.DataFrame({"r": d["c"].pct_change(21).shift(-21), "a": d["c"] > d200}).iloc[-756:-21].dropna()
+        r_a, r_b = y.loc[y["a"], "r"].mean(), y.loc[~y["a"], "r"].mean()
+        r200 = 0
+        for v in (d["c"] > d200).iloc[::-1]:
+            if v == a200:
+                r200 += 1
+            else:
+                break
+        t200 = ("상향 돌파" if a200 else "하향 이탈") if r200 <= 5 else None
+        g200 = c / d200.iloc[-1] - 1
+        h = ("최근 3년 동안 200일선 위에 있을 때는 올랐고, 아래로 내려가면 빠졌습니다." if r_a > 0 > r_b else
+             "최근 3년 동안 200일선 위에 있을 때가 아래에 있을 때보다 흐름이 좋았습니다." if r_a > r_b else
+             "최근 3년 동안은 200일선 위아래와 흐름이 잘 맞지 않았습니다.")
+        nw = ("지금은 200일선 위에 있습니다" + (" — 막 올라섰습니다." if r200 <= 5 else ("." if g200 > 0.03 else ", 다만 선에 바짝 붙어 있습니다.")))\
+            if a200 else ("지금은 200일선 아래에 있습니다" + (" — 막 내려왔습니다." if r200 <= 5 else "."))
+        P.append(["200일선", "d200", f"200일선은 미국 기관이 가장 많이 보는 장기선입니다. {h} {nw}"])
+    if mkt == "미국":   # 순서: 150일선·30주선 → 200일선 → 130주선
+        order = {"w30": 0, "d200": 1, "w130": 2}
+        P.sort(key=lambda z: order.get(z[1], 9))
     # 2. 주봉: 지지·저항과 구름대
     LV = [z for z in _levels(W) if z[1] >= 2]
     lv = min(LV, key=lambda z: abs(z[0] - c) / c - z[1] * 0.01)[0] if LV else None
@@ -753,12 +776,14 @@ def summary(t, name, mkt, d, fr, peers, ixt):
     # 머리 한 줄: 가장 중요한 변화 하나만 (대표님 12/15 04:19 "META 차트 분석 : 주봉 기준 MACD 상승 전환" 처럼)
     sl_up = wm.iloc[-1] > wm.iloc[-2]            # MACD 선 기울기 (Appel)
     wturn = sl_up != (wm.iloc[-2] > wm.iloc[-3])
-    if t130:
-        hd = "주봉 기준 130주선 " + t130
+    if mkt == "미국" and run <= 1:
+        hd = "주봉 기준 30주선 " + ("상향 돌파" if above else "하향 이탈")
+    elif mkt == "미국" and t200:
+        hd = "일봉 기준 200일선 " + t200
     elif wturn:
         hd = "주봉 기준 MACD " + ("상승 전환" if sl_up else "하락 전환")
-    elif near130:
-        hd = "주봉 기준 130주선 지지 시험"
+    elif t130:
+        hd = "주봉 기준 130주선 " + t130
     elif run <= 1:
         hd = "주봉 기준 30주선 " + ("상향 돌파" if above else "하향 이탈")
     elif c > top and (W["c"].iloc[-2] <= max(A.loc[W.index[-2]], B.loc[W.index[-2]])):
@@ -767,6 +792,9 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         hd = f"주봉 기준 지지·저항선 {fp(lv)} 부근"
     else:
         hd = "주봉 기준 " + ("30주선 위 " if above else "30주선 아래 ") + ("MACD 상승 중" if sl_up else "MACD 하락 중")
+    if mkt == "미국" and d200.notna().sum() >= 60:
+        q2 = slice(-504, None)
+        g["d200"] = {"t": _dt(d.index[q2]), "c": ser(d["c"].iloc[q2]), "m": ser(d200.iloc[q2]), "m150": ser(d["c"].rolling(150).mean().iloc[q2])}
     if mkt == "미국" and w130.notna().sum() >= 26:
         Wl = W.iloc[-260:]
         g["w130"] = {"t": _dt(Wl.index), "o": ser(Wl["o"]), "h": ser(Wl["h"]), "l": ser(Wl["l"]), "c": ser(Wl["c"]),
