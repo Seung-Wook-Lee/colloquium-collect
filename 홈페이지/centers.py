@@ -23,7 +23,8 @@ def last_ok(s):
 
 
 # ---------------------------------------------------------------- 밸류
-VALUE = [("PBR", "시가총액 ÷ 자본", "Fama·French, 1992"),
+VALUE = [("PER", "주가 ÷ 희석EPS(4분기 합), 적자면 결측", "Basu, 1977"),
+         ("PBR", "시가총액 ÷ 자본", "Fama·French, 1992"),
          ("ROE", "순이익(4분기 합) ÷ 자본, %", "듀폰 분석"),
          ("매출 증가율", "매출(4분기 합) ÷ 1년 전 4분기 합 − 1, %", "표준 재무비율"),
          ("영업이익률", "영업이익 ÷ 매출(4분기 합), %", "표준 재무비율"),
@@ -31,8 +32,7 @@ VALUE = [("PBR", "시가총액 ÷ 자본", "Fama·French, 1992"),
          ("총이익 ÷ 총자산", "매출총이익(4분기 합) ÷ 자산, %", "Novy-Marx, 2013"),
          ("피오트로스키 F점수", "재무 건전성 9개 항목 중 맞는 수 (0~9)", "Piotroski, 2000"),
          ("상대 강도 (나스닥100)", "종목 3개월 수익률 − 나스닥100 3개월 수익률, %p (미국만)", "Levy, 1967 / Jegadeesh·Titman, 1993"),
-         ("상대 강도 (SPYM)", "종목 3개월 수익률 − SPYM 3개월 수익률, %p (미국만)", "Levy, 1967 / Jegadeesh·Titman, 1993"),
-         ("실적 발표 뒤 흐름", "(이번 분기 EPS − 1년 전 같은 분기) ÷ 그 차이의 8분기 표준편차", "Bernard·Thomas, 1989")]
+         ("상대 강도 (SPYM)", "종목 3개월 수익률 − SPYM 3개월 수익률, %p (미국만)", "Levy, 1967 / Jegadeesh·Titman, 1993")]
 
 
 def _quarters(F, t):
@@ -107,11 +107,11 @@ def value(uni, F, Cl, DIV):
             cap = price * sh if sh == sh else np.nan
             eq, sales = _bal(q, "자본"), _ttm(q, "매출")
             pos = lambda v: v if v == v and v > 0 else np.nan
-            r.update({"PBR": cap / pos(eq), "ROE": _ttm(q, "순이익") / pos(eq) * 100,
+            r.update({"PER": price / pos(eps), "PBR": cap / pos(eq), "ROE": _ttm(q, "순이익") / pos(eq) * 100,
                       "매출 증가율": (sales / pos(_ttm(q, "매출", 4)) - 1) * 100,
                       "영업이익률": _ttm(q, "영업이익") / pos(sales) * 100,
                       "총이익 ÷ 총자산": _ttm(q, "매출총이익") / pos(_bal(q, "자산")) * 100,
-                      "피오트로스키 F점수": _fscore(q) if "자산" in q else np.nan, "실적 발표 뒤 흐름": _sue(q),
+                      "피오트로스키 F점수": _fscore(q) if "자산" in q else np.nan,
                       "재무 분기": q.index[-1].strftime("%Y-%m-%d")})
         if not kr and day is not None and DIV is not None:
             d = DIV.get(t)
