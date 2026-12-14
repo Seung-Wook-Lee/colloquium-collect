@@ -20,7 +20,7 @@ import pandas as pd  # noqa: E402
 plt.rcParams.update({"font.family": ["NanumGothic", "NanumBarunGothic", "DejaVu Sans"], "axes.unicode_minus": False, "font.size": 10})
 HERE = os.path.dirname(os.path.abspath(__file__))
 RED, GREY, INK, BLUE = "#d62728", "#c4c4c4", "#333333", "#1f5fbf"
-COLOR = {1: ("#047857", "#10b981"), 2: ("#a16207", "#eab308"), 3: ("#b91c1c", "#ef4444"), 4: ("#1d4ed8", "#3b82f6"), 5: ("#6d28d9", "#a855f7")}
+COLOR = {1: ("#047857", "#10b981"), 2: ("#a16207", "#eab308"), 3: ("#b91c1c", "#ef4444"), 4: ("#1d4ed8", "#3b82f6"), 5: ("#6d28d9", "#a855f7"), 6: ("#111111", "#4b5563")}
 LINE = {"M01": [15], "M02": [0.7], "M03": [-3.0], "M04": [30, 25], "M05": [1.0], "M06": [99.75],
         "M07": [47.5], "M08": [3.7], "M09": [4.8], "M10": []}
 
@@ -165,7 +165,7 @@ CSS = """
 
 HOME_CSS = """
 .root>h1{margin:6px 0 2px}
-.cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
 .c{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.07)}
 .c .head{color:#fff;padding:10px 14px}
 #home .c .head .t{white-space:nowrap!important;overflow:hidden;font-size:clamp(.7rem,1vw,1rem)!important;min-width:0}
@@ -202,7 +202,7 @@ def section(n, title, body):
 def ui():
     d = os.path.join(HERE, "ui")
     r = lambda f: open(os.path.join(d, f), encoding="utf-8").read()   # noqa: E731
-    return {"css": r("ui.css"), "js": r("ui.js"), "chart": r("chart.js"), "lwc": r("lightweight-charts.js")}
+    return {"css": r("ui.css"), "js": r("ui.js"), "chart": r("chart.js"), "ran": r("ran.js"), "lwc": r("lightweight-charts.js")}
 
 
 UI_HOOK = ("<style id='ui-css'>{css}</style>"
