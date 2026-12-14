@@ -277,7 +277,7 @@ MGK_MA = [(80, '#a93226', '-'), (90, '#a93226', ':'), (100, '#1e8449', '-'), (11
 
 
 def fig9(D, out):
-    c = D['MGK'].dropna(); C = _wk(c); hi_, lo_ = D.get('MGK_HIGH', c).fillna(c), D.get('MGK_LOW', c).fillna(c); T = ctm(D, 'MGK'); a = '2017-01-01'
+    c = D['MGK'].dropna(); C = _wk(c); T = ctm(D, 'MGK'); a = '2017-01-01'
     fig, (ax, bx) = plt.subplots(2, 1, figsize=(11, 6.2), gridspec_kw={'height_ratios': [3.3, 1]}, sharex=True)
     z = C.loc[a:]; ax.plot(z.index, z, color='#1c1f5c', lw=1, label=f'MGK (Weekly) {C.iloc[-1]:.2f}')
     for p, col, ls in MGK_MA:

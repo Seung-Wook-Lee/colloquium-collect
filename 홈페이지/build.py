@@ -45,8 +45,8 @@ OUT = f"{ROOT}/everydaydata"
 COPY = "사본"
 COLS = ["번호", "기업이름", "티커", "날짜", "항목", "값"]
 NOW = pd.Timestamp.now(tz="Asia/Seoul").tz_localize(None)
-NAMES = {"M01": "공포와 탐욕", "M02": "풋콜 비율 CPCE", "M03": "CTA", "M04": "VIX", "M05": "VIX ÷ VIX3M",
-         "M06": "MOVE", "M07": "OVX", "M08": "하이일드 스프레드", "M09": "미국 10년물", "M10": "자산운용사 순매수 비율"}
+NAMES = {"M01": "Fear & Greed", "M02": "CPCE", "M03": "CTA", "M04": "VIX", "M05": "VIX ÷ VIX3M",
+         "M06": "MOVE", "M07": "OVX", "M08": "High Yield Spread", "M09": "US 10Y Treasury", "M10": "자산운용사 순매수 비율"}
 RULE = {"M01": "15 이하", "M02": "0.7 이상", "M03": "−3σ 이하", "M04": "30 이상 켜짐, 25 아래 꺼짐", "M05": "1 이상",
         "M06": "99.75 이상, 5거래일 유지", "M07": "47.5 이상", "M08": "3.7% 이상", "M09": "4.8% 이상", "M10": "최근 52주 하위 10%"}
 WANT = {"^GSPC", "^NDX", "^RUT", "^MOVE", "VIX", "VIX3M", "OVX", "CPCE", "DGS10", "BAMLH0A0HYM2", "13874A", "CNN_FG"}
@@ -235,35 +235,41 @@ def section_market(val, lit, p10, now):
         o = lt.get(k, np.nan)
         rows.append({"번호": k, "지표": NAMES[k], "켜짐 기준": RULE[k],
                      "값": (f"{v.iloc[-1]:.2f}" if len(v) else "") + (f" (52주 백분위 {p10.dropna().iloc[-1]:.0f})" if k == "M10" and p10.notna().any() else ""),
-                     "날짜": f"{v.index[-1]:%Y-%m-%d}" if len(v) else "", "오늘": "켜짐" if o == 1 else ("꺼짐" if o == 0 else "")})
+                     "날짜": f"{v.index[-1]:%Y-%m-%d}" if len(v) else "", "오늘": "@ON@" if o == 1 else ("@OFF@" if o == 0 else "")})
     T = pd.DataFrame(rows)
     imgs = [P.bars(k, NAMES[k], RULE[k], val[k], lit[k], now) for k in NAMES]
     n_on, n_have = int(lt.sum()) if len(lt) else 0, int(lt.notna().sum()) if len(lt) else 0
     body = (f"<div class='ts-big'><div class='k'><b>{n_on} / {n_have}</b><span>켜진 기준 수 / 자료 있는 기준 수 · 기준일 {last:%Y-%m-%d}</span></div>"
-            f"<div class='k'><b>산다스</b><span>바닥 신호 (지금 10개 기준) · 판다스(고점 경고)는 구성 대기</span></div></div>"
+            f"<div class='k'><b>Sandass</b><span>바닥 신호 (지금 10개 기준) · Pandass(고점 경고)는 구성 대기</span></div></div>"
             + P.table(T, ["번호", "지표", "켜짐 기준", "값", "날짜", "오늘"], hi=None)
+              .replace("<td class=''>@ON@</td>", "<td class=''><span class='lamp on' title='켜짐'></span></td>")
+              .replace("<td class=''>@OFF@</td>", "<td class=''><span class='lamp off' title='꺼짐'></span></td>")
             + "<h4>그래프 (켜진 날 빨간 막대, 점선 = 켜짐 기준)</h4><div class='ts-grid'>" + "".join(P.img(b, NAMES[k]) for b, k in zip(imgs, NAMES)) + "</div>")
     card = P.card(1, "Market Center", f"{n_on}", f"/{n_have}", f"켜진 바닥 기준 수 (기준일 {last:%Y-%m-%d})",
                   [("켜진 것", ", ".join(NAMES[k] for k in NAMES if lt.get(k) == 1) or "없음")])
-    return P.section(1, "Market Center", "바닥 신호(산다스) 10개 — 대표님 12/14 확정 목록", body), card, [b for b in imgs if b]
+    return P.section(1, "Market Center", "바닥 신호(Sandass) 10개 — 대표님 12/14 확정 목록", body), card, [b for b in imgs if b]
 
 
 def section_value(V):
-    cols = ["이름", "티커"] + [n for n, *_ in X.VALUE]
-    us = V[V["시장"] == "미국"]
-    weak = int((us["상대 강도 (나스닥100)"] < 0).sum()) if "상대 강도 (나스닥100)" in us else 0
-    have = int(us["상대 강도 (나스닥100)"].notna().sum()) if "상대 강도 (나스닥100)" in us else 0
-    hi = lambda c, x: ("up" if x >= 7 else ("dn" if x <= 3 else "")) if c == "피오트로스키 F점수" else (("up" if x > 0 else "dn") if c.startswith("상대 강도") else "")  # noqa: E731
-    fmt = {"PBR": "{:.2f}", "피오트로스키 F점수": "{:.0f}", "실적 발표 뒤 흐름": "{:.2f}"}
-    body = (f"<div class='ts-big'><div class='k'><b>{weak} / {have}</b><span>3개월 동안 나스닥100보다 약한 미국 종목 수</span></div></div>"
-            "<div class='ts-note'>분기 재무는 드라이브 기업자료_(DART·SEC)에 있는 34종목만 계산됩니다. ETF와 재무가 없는 종목은 결측(—)입니다. "
-            "배당수익률은 미국만(한국 배당 자료 없음), 상대 강도는 미국만(대표님 11/29).</div>"
-            "<h4>미국</h4>" + P.table(V[V["시장"] == "미국"], cols, fmt, hi)
-            + "<h4>한국</h4>" + P.table(V[V["시장"] == "한국"], cols, fmt, hi)
+    """기업 먼저, ETF는 아래 (대표님 12/14 15:15). 칸 순서 PER·PBR·ROE·매출 증가율·영업이익률 … (15:16)"""
+    vals = [n for n, *_ in X.VALUE]
+    us_cols, kr_cols = ["티커"] + vals, ["이름"] + vals   # 미국은 티커만, 한국은 이름만 (대표님 12/14 15:16 "좌우가 너무 길어서")
+    etf_us = ["티커", "배당수익률", "상대 강도 (나스닥100)", "상대 강도 (SPYM)"]
+    hi = lambda c, x: "g" if (c == "상대 강도 (SPYM)" and x > 0) else ""  # noqa: E731  S&P500(SPYM) 대비 플러스만 초록 글자 (대표님 12/14 15:18)
+    fmt = {"PER": "{:.1f}", "PBR": "{:.2f}", "피오트로스키 F점수": "{:.0f}"}
+    co = V[V["구분"] != "ETF"]
+    et = V[V["구분"] == "ETF"]
+    rs = co[co["시장"] == "미국"].dropna(subset=["상대 강도 (나스닥100)"]).nlargest(3, "상대 강도 (나스닥100)") if "상대 강도 (나스닥100)" in co else co.head(0)
+    top3 = "".join(f"<div class='k'><b>{r['티커']}</b><span>나스닥100 대비 {r['상대 강도 (나스닥100)']:+.1f}%p (3개월)</span></div>" for _, r in rs.iterrows())
+    body = (f"<div class='ts-big'>{top3}</div>"   # 나스닥100 대비 강도가 가장 강한 기업 3개 (대표님 12/14 15:18)
+            + "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi)
+            + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi)
+            + "<h4>ETF — 미국</h4>" + P.table(et[et["시장"] == "미국"], etf_us, fmt, hi)
+            + "<h4>ETF — 한국</h4>" + P.table(et[et["시장"] == "한국"], ["이름"], fmt, hi)
             + "<h4>기준</h4>" + P.rules(X.VALUE))
-    card = P.card(2, "Value Center", f"{weak}", f"/{have}", "나스닥100보다 약한 미국 종목 수 (3개월)",
-                  [("F점수 7 이상", ", ".join(V.loc[V.get("피오트로스키 F점수", pd.Series(dtype=float)) >= 7, "이름"].astype(str).head(6)) or "없음")])
-    return P.section(2, "Value Center", "밸류 기준 10개 — 대표님 12/14 확정 목록 (실적 발표 뒤 흐름은 남길지 결정 대기)", body), card
+    card = P.card(2, "Value Center", rs["티커"].iloc[0] if len(rs) else "—", "", "나스닥100 대비 가장 강한 기업 (3개월)",
+                  [("강한 3개", " · ".join(rs["티커"]) or "—")])
+    return P.section(2, "Value Center", "기업 먼저, ETF 아래 — 대표님 12/14 15:15", body), card
 
 
 def section_chart(T, figs, lines):
@@ -321,7 +327,7 @@ def section_chart(T, figs, lines):
 
 def section_flow(Fd, now):
     cta = Fd["cta"]
-    b_cta = P.line(cta, "CTA 포지션 (σ, 점선 −3σ)", "σ", [-3.0], 3, now)
+    b_cta = P.line(cta, "CTA (σ, 점선 −3σ)", "σ", [-3.0], 3, now)
     b_ratio = P.line(Fd["ratio"], "자산운용사 순매수 비율 (%)", "%", None, 3, now)
     dg = Fd["dg"]
     dg20 = (dg / dg.shift(20) - 1) * 100 if len(dg) else dg
@@ -336,7 +342,7 @@ def section_flow(Fd, now):
             rg_img += P.img(P.line(s, f"{nm} 국면 (1 = 강세, 0 = 약세)", "", None, 3, now), nm)
         else:
             rg_k += f"<div class='k'><b>—</b><span>{nm} 국면 (자료 없음, 결측)</span></div>"
-    us = (f"<div class='ts-big'><div class='k'><b>{P.num(c_last, '{:.2f}σ') or '—'}</b><span>CTA 포지션 (−3σ 이하 = 많이 판 상태)</span></div>"
+    us = (f"<div class='ts-big'><div class='k'><b>{P.num(c_last, '{:.2f}σ') or '—'}</b><span>CTA (−3σ 이하 = 많이 판 상태)</span></div>"
           f"<div class='k'><b>{P.num(Fd['ratio'].dropna().iloc[-1] if len(Fd['ratio'].dropna()) else np.nan, '{:.1f}%') or '—'}</b><span>자산운용사 순매수 비율</span></div>"
           f"<div class='k'><b>{P.num(dg20.dropna().iloc[-1] if len(dg20.dropna()) else np.nan, '{:+.1f}%') or '—'}</b><span>방어÷성장 20일 변화 (오르면 방어 쏠림)</span></div></div>"
           + "<div class='ts-grid'>" + P.img(b_cta, "CTA") + P.img(b_ratio, "자산운용사") + P.img(b_dg, "방어 대 성장") + "</div>"
@@ -363,13 +369,12 @@ def section_flow(Fd, now):
     body = ("<h4 style='font-size:1.25rem'>1. 미국장 수급 — 헤지펀드·CTA</h4>" + us
             + "<h4 style='font-size:1.25rem'>2. 한국장 수급 — 외국인·기관·개인 그날 매수·매도</h4>" + kr
             + "<h4>기준</h4>" + P.rules(X.FLOW_US + [(a, b) for a, b in X.FLOW_KR]))
-    card = P.card(4, "Flow Analysis Center", f"{P.num(c_last, '{:.1f}')}σ", "", "CTA 포지션 (미국장 먼저)",
+    card = P.card(4, "Flow Analysis Center", f"{P.num(c_last, '{:.1f}')}σ", "", "CTA (미국장 먼저)",
                   [("한국장", f"{kr_n} · {kr_sub}")])
     return P.section(4, "Flow Analysis Center", "미국장 수급 먼저, 한국장 수급 다음 — 대표님 12/14 01:34", body), card, [b for b in (b_cta, b_ratio, b_dg) if b]
 
 
 def section_quant(tabs, w):
-    days = [d for d, _ in tabs.values() if d is not None]
     cols = ["이름"] + [str(i) for i in QT.NAMES] + ["매수 수", "매도 수"]
     word = {1.0: "매수", -1.0: "매도", 0.0: "—"}
     hi = lambda c, x: ""  # noqa: E731
@@ -488,7 +493,7 @@ def main():
         except Exception as e:   # noqa: BLE001
             MISS.append(f"CTA: 계산 못 함 ({e})")
             cta_df = None
-        Lg, Sh = val.get("M10"), None
+        Lg = val.get("M10")
         Fd = safe("수급", X.flow, U, L, Cl, cta_df, Lg if Lg is not None else pd.Series(dtype=float))
         s4 = safe("수급 화면", section_flow, Fd, NOW) if Fd else None
         if s4:
