@@ -433,9 +433,9 @@ def section_ran(js, summ):
     """6. Dojima Ran: 50종목 목록 + 종목을 누르면 차트 보고서 (대표님 12/14 19:17 '홈페이지에 따로 새 메뉴')"""
     body = ("<div id='ran'><div class='rlist'></div><div class='rbody'></div></div>"
             f"<script type='application/json' id='randata'>{js}</script>")
-    card = P.card(6, "堂島 蘭", f"{len(summ['s2'])}", f"/{summ['n']}", "주봉 2단계(상승) 종목 수 (Weinstein)",
+    card = P.card(6, "堂島 蘭 Dojima Ran", f"{len(summ['s2'])}", f"/{summ['n']}", "주봉 2단계(상승) 종목 수 (Weinstein)",
                   [("이번 주 주봉 MACD 상승 전환", " · ".join(summ["turn"]) or "없음"), ("堂島 蘭의 의견", f"{summ['op']}종목")])
-    return P.section(6, "堂島 蘭", body), card
+    return P.section(6, "堂島 蘭 Dojima Ran", body), card
 
 
 def quant_store(U, Cl, Vo, F):
