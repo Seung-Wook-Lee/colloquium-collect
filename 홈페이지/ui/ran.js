@@ -14,7 +14,7 @@ window.ranDraw = function (root, J) {
   const groups = [['미국 기업', r => r.m === '미국' && !r.e], ['미국 ETF', r => r.m === '미국' && r.e], ['한국 기업', r => r.m === '한국' && !r.e], ['한국 ETF', r => r.m === '한국' && r.e]];
   list.innerHTML = groups.map(([g, f]) => `<div class="rg"><div class="rgt">${g}</div><div class="rgb">` + J.reps.filter(f).map(r => {
     const s = r.F && r.F.stage;
-    return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}"><span class="no">${r.no}</span>${esc(nm(r))}${s ? `<i class="s${s}">${STG[s]}</i>` : ''}${r.op ? '<b class="op">의견</b>' : ''}</button>`;
+    return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}">${esc(nm(r))}</button>`;
   }).join('') + '</div></div>').join('');
   list.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) show(b.dataset.t); });
 
@@ -48,6 +48,52 @@ window.ranDraw = function (root, J) {
     return out;
   }
 
+  // ---- 요약 (대표님 12/15 04:12~04:17: 그래프와 해석, 숫자 나열 금지, 주제마다 줄바꿈, 지표 이름 색 꼬리표)
+  function summ(r) {
+    const S = r.S; if (!S) return '<p class="rmsg">자료가 짧아 요약을 만들지 않았습니다.</p>';
+    const P = S.p, blk = (i, extra) => P[i] ? `<div class="sp"><h5>${P[i][0]}</h5><p>${P[i][1]}</p>${extra || ''}</div>` : '';
+    return blk(0) + blk(1, '<div class="rc"><div class="sW" style="height:560px"></div><div class="cn">주봉 · 일목균형표(전환선 9 · 기준선 26 · 선행스팬 52, 구름은 26주 앞까지) · 30주선 · 점선 = 지지·저항선 / MACD(12·26·9) / RSI(14)·시그널(6), 30·70 기준선</div></div>')
+      + blk(2, '<div class="rc"><div class="sC" style="height:260px"></div><div class="cn">최근 6개월, 6개월 전 = 100</div></div>')
+      + blk(3, '<div class="rc"><div class="sM" style="height:330px"></div><div class="cn">월봉 3년 · 5개월선(주황) · 20개월선(녹색) · 60개월선(빨강)</div></div>')
+      + blk(4)
+      + `<div class="sp"><h5>보조지표</h5><div class="g2e">${S.ind.map((x, i) => `<div class="mi"><p><span class="tg ${x[1]}">${i + 1}) ${x[0]}</span><br>${x[2]}</p><div class="sI${i}" style="height:150px"></div></div>`).join('')}</div></div>`
+      + blk(5) + '<div class="sig">— 堂島 蘭 Dojima Ran</div>';
+  }
+  function summDraw(r, q) {
+    const S = r.S; if (!S || !window.Plotly) return; const g = S.g, w = g.w, CF = {displayModeBar: false, responsive: true};
+    const ax = {gridcolor: 'rgba(0,0,0,.06)', zeroline: false, tickfont: {size: 10}, fixedrange: true};
+    const cand = (o, xa, ya) => ({type: 'candlestick', x: o.t, open: o.o, high: o.h, low: o.l, close: o.c, xaxis: xa, yaxis: ya, increasing: {line: {color: UP, width: 1}, fillcolor: UP}, decreasing: {line: {color: DN, width: 1}, fillcolor: DN}, showlegend: false, hoverinfo: 'skip'});
+    const L = (x, y, c, n, wd, xa, ya, dash) => ({type: 'scatter', mode: 'lines', x, y, name: n, line: {color: c, width: wd || 1.2, dash}, xaxis: xa || 'x', yaxis: ya || 'y', connectgaps: false});
+    // 구름: A·B 사이를 위아래가 바뀔 때마다 나눠 칠함
+    const cl = []; let seg = null;
+    w.ta.forEach((t, i) => { const a = w.A[i], b = w.B[i]; if (a == null || b == null) { seg = null; return; } const k = a >= b;
+      if (!seg || seg.k !== k) { seg = {k, t: [], a: [], b: []}; cl.push(seg); } seg.t.push(t); seg.a.push(a); seg.b.push(b); });
+    const tr = []; cl.forEach(z => { tr.push(L(z.t, z.a, 'rgba(0,0,0,0)', '', 0)); tr.push(Object.assign(L(z.t, z.b, 'rgba(0,0,0,0)', '', 0), {fill: 'tonexty', fillcolor: z.k ? 'rgba(80,200,220,.28)' : 'rgba(240,150,150,.28)', hoverinfo: 'skip', showlegend: false})); });
+    tr.forEach(x => { x.showlegend = false; x.hoverinfo = 'skip'; });
+    tr.push(cand(w, 'x', 'y'), L(w.t, w.cv, '#0b5a4a', '전환선', 1.3), L(w.t, w.bs, '#e0313b', '기준선', 1.3), L(w.t, w.lag, '#8b5cf6', '후행스팬', 1), L(w.t, w.w30, '#111', '30주선', 2));
+    tr.push(Object.assign({type: 'bar', x: w.t, y: w.hs, xaxis: 'x', yaxis: 'y2', marker: {color: w.hs.map(v => v >= 0 ? '#0b5a4a' : '#e0313b')}, showlegend: false, hoverinfo: 'skip'}), L(w.t, w.m, '#0b5a4a', 'MACD', 1.2, 'x', 'y2'), L(w.t, w.s, '#e0313b', 'Signal', 1.2, 'x', 'y2'));
+    tr.push(L(w.t, w.r, '#0b5a4a', 'RSI', 1.2, 'x', 'y3'), L(w.t, w.rs, '#e0313b', 'RSI Signal', 1, 'x', 'y3'));
+    const x0 = w.t[0], x1 = w.ta[w.ta.length - 1], hl = (y, ya, c, d) => ({type: 'line', xref: 'x', yref: ya, x0, x1, y0: y, y1: y, line: {color: c, width: 1, dash: d}});
+    const sh = [hl(30, 'y3', '#999'), hl(70, 'y3', '#999'), hl(0, 'y2', '#bbb')]; if (w.lv) sh.push(hl(w.lv, 'y', '#111', 'dash'));
+    Plotly.newPlot(q('.sW'), tr, {margin: {l: 8, r: 56, t: 24, b: 24}, paper_bgcolor: '#fff', plot_bgcolor: '#fff', hovermode: false, shapes: sh,
+      legend: {orientation: 'h', x: 0, y: 1.06, font: {size: 10}}, font: {family: 'Pretendard, Noto Sans KR, sans-serif', size: 11},
+      xaxis: Object.assign({}, ax, {range: [x0, x1], rangeslider: {visible: false}, anchor: 'y3'}), yaxis: Object.assign({}, ax, {domain: [.42, 1], side: 'right'}),
+      yaxis2: Object.assign({}, ax, {domain: [.22, .39], side: 'right'}), yaxis3: Object.assign({}, ax, {domain: [0, .19], side: 'right', range: [0, 100]})}, CF);
+    const C = ['#111', '#e0313b', '#1f5fd6', '#9ca3af'];
+    Plotly.newPlot(q('.sC'), g.c.s.map((z, i) => L(z[0], z[1], C[i % 4], g.c.n[i], i ? 1.4 : 2.4)), {margin: {l: 8, r: 40, t: 24, b: 24}, paper_bgcolor: '#fff', plot_bgcolor: '#fff', hovermode: 'x unified',
+      legend: {orientation: 'h', x: 0, y: 1.12, font: {size: 10}}, font: {family: 'Pretendard, Noto Sans KR, sans-serif', size: 11}, xaxis: Object.assign({}, ax), yaxis: Object.assign({}, ax, {side: 'right'})}, CF);
+    const m = g.m;
+    Plotly.newPlot(q('.sM'), [cand(m, 'x', 'y'), L(m.t, m.m5, '#f07f1a', '5개월선', 1.6), L(m.t, m.m20, '#0b5a35', '20개월선', 1.6), L(m.t, m.m60, '#e0313b', '60개월선', 1.6)],
+      {margin: {l: 8, r: 56, t: 24, b: 24}, paper_bgcolor: '#fff', plot_bgcolor: '#fff', hovermode: false, legend: {orientation: 'h', x: 0, y: 1.1, font: {size: 10}}, font: {family: 'Pretendard, Noto Sans KR, sans-serif', size: 11},
+       xaxis: Object.assign({}, ax, {rangeslider: {visible: false}}), yaxis: Object.assign({}, ax, {side: 'right'})}, CF);
+    const I = g.i, mini = (k, tr, ly) => Plotly.newPlot(q('.sI' + k), tr, Object.assign({margin: {l: 6, r: 40, t: 6, b: 20}, paper_bgcolor: '#fff', plot_bgcolor: '#fff', showlegend: false, hovermode: false,
+      font: {size: 10}, xaxis: Object.assign({}, ax, {showgrid: false}), yaxis: Object.assign({}, ax, {side: 'right'})}, ly || {}), CF);
+    const H = (y, c) => ({type: 'line', xref: 'paper', x0: 0, x1: 1, y0: y, y1: y, line: {color: c || '#aaa', width: .8, dash: 'dot'}});
+    mini(0, [L(I.t, I.bu, '#e0313b', '상단', 1), L(I.t, I.bm, '#999', '중심', 1, 'x', 'y', 'dot'), L(I.t, I.bl, '#1f5fd6', '하단', 1), L(I.t, I.c, '#111', '종가', 1.5)]);
+    mini(1, [L(I.t, I.k, '#0b5a4a', '%K', 1.3), L(I.t, I.d, '#e0313b', '%D', 1.1)], {yaxis: Object.assign({}, ax, {side: 'right', range: [0, 100]}), shapes: [H(20), H(80)]});
+    mini(2, [L(I.t, I.pdi, '#e0313b', '+DI', 1.1), L(I.t, I.mdi, '#1f5fd6', '−DI', 1.1), L(I.t, I.adx, '#111', 'ADX', 1.6)], {shapes: [H(20)]});
+    mini(3, [L(I.t, I.obv, '#0b5a4a', 'OBV', 1.4), L(I.t, I.obm, '#e0313b', '20일 평균', 1, 'x', 'y', 'dot')]);
+  }
   function show(t, quiet) {
     list.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
     const r = J.reps.find(x => x.t === t);
@@ -62,30 +108,23 @@ window.ranDraw = function (root, J) {
     const F = r.F, X = facts(r), c0 = r.close, cone = r.cone;
     const up6 = cone ? cone.rows.filter(x => x.r6 > 0).length : null;
     const on = r.rec.filter(x => x.on);
-    box.innerHTML = head + `<h2>${esc(X.head)}</h2>
-      <div class="kp"><div><b>${fx(r, c0)}</b><span>종가 · 당일 ${pc(r.chg)}</span></div><div><b>${pc(F.pw30)}</b><span>30주선(${fx(r, F.w30)}) 대비</span></div>
-      <div><b>${sg(F.mrs)}</b><span>${esc(r.ixn)} 대비 상대 강도 (13주 전 ${sg(F.mrs13)})</span></div><div><b>${cone ? up6 + ' / ' + cone.n : '—'}</b><span>닮은 과거 장면 중 6개월 뒤 상승</span></div></div></div>
-      <div class="rnav">${['Verdict', 'Price Structure', 'Trend Stage', 'Relative Rotation', 'Momentum', 'Historical Analogs', 'Signal Record', 'Risk / Reward', 'Limits'].map((s, i) => `<a data-i="${i}">${s}</a>`).join('')}</div>
-      <section><h3>Verdict</h3><p class="sub">정의가 숫자로 정해진 항목만 코드가 판정했습니다. 괄호 안은 판정 기준의 출처입니다. 매매 판단은 대표님이 하십니다.</p>
-        <div class="verd">${r.verdict.map(v => `<div class="v"><div class="l">${esc(v[0])}</div><div class="s ${v[2]}">${esc(v[1])}</div><div class="r">${esc(v[3])}</div></div>`).join('')}</div>
-        <div class="op">${r.op ? `<div class="h">堂島 蘭의 의견</div><div class="mt">${esc(r.op.meta)}${r.op.meta.indexOf(r.date) < 0 ? ' · 지금 자료(' + r.date + ')보다 앞서 쓴 의견입니다' : ''}</div>` + r.op.p.map(p => `<p>${esc(p)}</p>`).join('')
-          : '<div class="h">堂島 蘭의 의견</div><p class="mt">아직 쓰지 않았습니다. 대표님이 물으시면 아래 자료를 근거로 써서 이 칸에 싣습니다.</p>'}</div></section>
+    box.innerHTML = `<div class="rhd2"><div><div class="rh1">${esc(nm(r))} 차트 분석 <span>:</span> ${esc(r.S ? r.S.head : '')}</div><span class="rt">${esc(r.n)} · ${esc(r.t)} · ${esc(r.m)}</span></div>
+      <div class="rp"><b>${fx(r, c0)}</b> <span class="${r.chg >= 0 ? 'pos' : 'neg'}">${pc(r.chg, 2)}</span><span class="rd">자료 기준 ${esc(r.date)} 종가</span></div></div>
+      <div class="rnav">${['Summary', 'Price Structure', 'Trend Stage', 'Relative Rotation', 'Momentum', 'Historical Analogs', 'Signal Record', 'Risk / Reward', 'Limits'].map((s, i) => `<a data-i="${i}">${s}</a>`).join('')}</div>
+      <section class="sum"><h3>Summary</h3>${summ(r)}</section>
       <section><h3>Price Structure</h3><p class="sub">일봉 · 이동평균 20/60/150/200일 · 일목 선행스팬 · 가까운 가격대 · 가격대별 거래량(1년)</p>
         <div class="g2"><div class="rc"><div class="btns pb"></div><div class="cD" style="height:420px"></div><div class="cV" style="height:100px"></div>
           <div class="cn">빨강 양봉·파랑 음봉. 녹색 20일·빨강 60일·주황 150일·회색 200일선. 회색 점선 두 줄은 일목 선행스팬 A·B(구름 경계). 가로 점선은 위아래 가까운 가격대입니다.</div></div>
-          <div class="rc"><div class="ct">Volume by Price · 최근 1년</div><div class="vp" style="height:520px"></div><div class="cn">${r.vp ? `거래가 가장 많이 쌓인 가격(POC) ${fx(r, r.vp.poc)}, 거래의 70%가 일어난 구간 ${fx(r, r.vp.val)}~${fx(r, r.vp.vah)}.` : '결측: 거래량 자료가 없습니다.'}</div></div></div>
-        <p>${X.v}</p></section>
+          <div class="rc"><div class="ct">Volume by Price · 최근 1년</div><div class="vp" style="height:520px"></div><div class="cn">${r.vp ? `거래가 가장 많이 쌓인 가격(POC) ${fx(r, r.vp.poc)}, 거래의 70%가 일어난 구간 ${fx(r, r.vp.val)}~${fx(r, r.vp.vah)}.` : '결측: 거래량 자료가 없습니다.'}</div></div></div></section>
       <section><h3>Trend Stage</h3><p class="sub">주봉 3년 · Weinstein 30주선 · 주봉 MACD · ${esc(r.ixn)} 대비 상대 강도 / 월봉 10년</p>
         <div class="g2e"><div class="rc"><div class="ct">Weekly · 30주선과 단계</div><div class="cW" style="height:280px"></div><div class="cWm" style="height:110px"></div><div class="cWr" style="height:100px"></div>
           <div class="cn">위: 주봉과 30주선(검정)·10주선(녹색). 가운데: MACD(청록)·시그널(빨강)·히스토그램. 아래: Mansfield 상대 강도(0 위 = 지수보다 강함).</div></div>
-          <div class="rc"><div class="ct">Monthly · 5/10/20개월선 (로그 눈금)</div><div class="cM" style="height:518px"></div><div class="cn">녹색 5개월·빨강 10개월·주황 20개월선.</div></div></div>
-        <p>${X.m}</p><p>${X.w}</p></section>
+          <div class="rc"><div class="ct">Monthly · 5/10/20개월선 (로그 눈금)</div><div class="cM" style="height:518px"></div><div class="cn">녹색 5개월·빨강 10개월·주황 20개월선.</div></div></div></section>
       <section><h3>Relative Rotation</h3><p class="sub">${esc(r.m)} 유니버스 · ${esc(r.ixn)} 대비 · 최근 8주 궤적</p>
-        <div class="g2"><div class="rc"><div class="rrg" style="height:480px"></div><div class="cn">가로축: 상대 강도 수준(100 위 = 지수보다 강함). 세로축: 상대 강도의 가속(100 위 = 강해지는 중). 오른쪽 위 '선도', 왼쪽 위 '개선', 왼쪽 아래 '부진', 오른쪽 아래 '약화'. 빨간 선이 ${esc(nm(r))}, 회색 점은 같은 시장 다른 종목입니다.</div></div>
+        <div class="g2e"><div class="rc"><div class="ct">${esc(r.ixn)} 대비</div><div class="rrg" style="height:430px"></div></div>${r.m === '미국' ? '<div class="rc"><div class="ct">S&amp;P500 대비</div><div class="rrg2" style="height:430px"></div></div>' : ''}</div><div class="g2"><div class="rc" style="display:none"><div class="cn">가로축: 상대 강도 수준(100 위 = 지수보다 강함). 세로축: 상대 강도의 가속(100 위 = 강해지는 중). 오른쪽 위 '선도', 왼쪽 위 '개선', 왼쪽 아래 '부진', 오른쪽 아래 '약화'. 빨간 선이 ${esc(nm(r))}, 회색 점은 같은 시장 다른 종목입니다.</div></div>
           <div><p>상대 회전 그래프(Relative Rotation Graph, Julius de Kempenaer)는 여러 종목이 지수 대비 어디에 있고 어느 쪽으로 움직이는지를 한 장에 보여 줍니다. 원 공식은 공개되지 않아 널리 쓰이는 공개 근사식으로 계산했습니다.</p><p class="rrgt"></p></div></div></section>
       <section><h3>Momentum</h3><p class="sub">일봉 RSI(14) · MACD(12, 26, 9)</p>
-        <div class="rc"><div class="btns mb"></div><div class="cR" style="height:140px"></div><div class="cMa" style="height:150px"></div><div class="cn">RSI 30·70 기준선. MACD 청록·시그널 빨강, 히스토그램 0 위 청록·아래 빨강.</div></div>
-        <p>${X.d}</p></section>
+        <div class="rc"><div class="btns mb"></div><div class="cR" style="height:140px"></div><div class="cMa" style="height:150px"></div><div class="cn">RSI 30·70 기준선. MACD 청록·시그널 빨강, 히스토그램 0 위 청록·아래 빨강.</div></div></section>
       <section><h3>Historical Analogs</h3><p class="sub">50종목 10년에서 지금 주봉 상태와 가장 닮은 장면 ${cone ? cone.n : 0}개 · 그 뒤 26주</p>${cone ? `
         <div class="g2"><div class="rc"><div class="cone" style="height:400px"></div><div class="cn">기준일 = 100. 진한 띠 25~75%, 옅은 띠 10~90%, 검정 선 중앙값. 왼쪽 빨간 점선은 지금 ${esc(nm(r))}의 지난 26주.</div></div>
           <div class="rc"><div class="ct">장면의 연도</div><div class="yrs" style="height:180px"></div><div class="ct" style="margin-top:8px">6개월 뒤 결과 (작은 것부터)</div><div class="a6" style="height:180px"></div></div></div>
@@ -101,6 +140,7 @@ window.ranDraw = function (root, J) {
 
     // ---- 그리기
     const q = s => box.querySelector(s);
+    summDraw(r, q);
     box.querySelectorAll('.rnav a').forEach(a => a.onclick = () => box.querySelectorAll('section')[+a.dataset.i].scrollIntoView({behavior: 'smooth', block: 'start'}));
     const d = r.daily, nd = r.m === '한국' ? 0 : 2, pf = {priceFormat: {type: 'price', precision: nd, minMove: nd ? 0.01 : 1}};
     const eD = q('.cD'), eV = q('.cV'), cD = base(eD, 420, {timeScale: {visible: false}}), cV = base(eV, 100);
@@ -147,18 +187,19 @@ window.ranDraw = function (root, J) {
          annotations: [{xref: 'paper', x: 1, y: c0, text: '종가 ' + fx(r, c0), showarrow: false, xanchor: 'right', yanchor: 'bottom', font: {color: UP}}, {xref: 'paper', x: 1, y: vp.poc, text: 'POC ' + fx(r, vp.poc), showarrow: false, xanchor: 'right', yanchor: 'top'}],
          xaxis: {title: {text: '거래량 (가장 많은 가격 = 100)'}, fixedrange: true, gridcolor: GRID}}); }
     // 상대 회전 그래프
-    const RG = (J.rrg || {})[r.m] || {}, me = RG[r.t];
+    const rrgDraw = (el, RG, out) => { if (!el) return; const me = RG[r.t];
     const rt = Object.entries(RG).filter(([t]) => t !== r.t).map(([t, p]) => ({x: [p.x[p.x.length - 1]], y: [p.y[p.y.length - 1]], mode: 'markers+text', text: [(J.reps.find(z => z.t === t) || {}).m === '한국' ? (J.reps.find(z => z.t === t) || {}).n : t], textposition: 'top center', textfont: {size: 10, color: '#999'}, marker: {size: 7, color: 'rgba(0,0,0,.25)'}, hovertemplate: t + '<br>강도 %{x:.1f} · 가속 %{y:.1f}<extra></extra>'}));
     if (me) rt.push({x: me.x, y: me.y, mode: 'lines+markers', line: {color: UP, width: 3}, marker: {size: me.x.map((_, i) => i == me.x.length - 1 ? 14 : 5), color: UP}, text: me.w, hovertemplate: nm(r) + ' %{text}<br>강도 %{x:.1f} · 가속 %{y:.1f}<extra></extra>'});
     const all = Object.values(RG).flatMap(p => p.x), ally = Object.values(RG).flatMap(p => p.y);
     const xr = [Math.min(80, ...all) - 3, Math.max(120, ...all) + 3], yr = [Math.min(85, ...ally) - 3, Math.max(115, ...ally) + 3];
     const Q = (x0, x1, y0, y1, c) => ({type: 'rect', x0, x1, y0, y1, fillcolor: c, line: {width: 0}, layer: 'below'});
-    PL(q('.rrg'), rt, {shapes: [Q(100, xr[1], 100, yr[1], 'rgba(22,163,74,.10)'), Q(xr[0], 100, 100, yr[1], 'rgba(37,99,235,.08)'), Q(xr[0], 100, yr[0], 100, 'rgba(236,72,153,.10)'), Q(100, xr[1], yr[0], 100, 'rgba(245,158,11,.10)')],
+    PL(el, rt, {shapes: [Q(100, xr[1], 100, yr[1], 'rgba(11,90,53,.10)'), Q(xr[0], 100, 100, yr[1], 'rgba(37,99,235,.08)'), Q(xr[0], 100, yr[0], 100, 'rgba(236,72,153,.10)'), Q(100, xr[1], yr[0], 100, 'rgba(245,158,11,.10)')],
       xaxis: {range: xr, title: {text: '상대 강도 (RS-Ratio)'}, fixedrange: true, gridcolor: GRID}, yaxis: {range: yr, title: {text: '가속 (RS-Momentum)'}, fixedrange: true, gridcolor: GRID},
-      annotations: [['선도', xr[1] - 3, yr[1] - 2], ['개선', xr[0] + 3, yr[1] - 2], ['부진', xr[0] + 3, yr[0] + 2], ['약화', xr[1] - 3, yr[0] + 2]].map(([t, x, y]) => ({x, y, text: t, showarrow: false, font: {size: 15, color: '#888'}}))});
-    if (me) { const qd = (x, y) => x >= 100 && y >= 100 ? '선도' : x >= 100 ? '약화' : y >= 100 ? '개선' : '부진';
-      const same = Object.entries(RG).filter(([t, p]) => qd(p.x[p.x.length - 1], p.y[p.y.length - 1]) === qd(me.x[me.x.length - 1], me.y[me.y.length - 1])).length;
-      q('.rrgt').textContent = `${nm(r)}는 '${qd(me.x[me.x.length - 1], me.y[me.y.length - 1])}' 구간에 있습니다(상대 강도 ${me.x[me.x.length - 1]}, 가속 ${me.y[me.y.length - 1]}). 8주 전에는 '${qd(me.x[0], me.y[0])}' 구간(${me.x[0]}, ${me.y[0]})이었습니다. 같은 구간에 있는 ${r.m} 종목은 ${same}개입니다(${Object.keys(RG).length}개 중).`; }
+      annotations: [['선도', xr[1] - 3, yr[1] - 2], ['개선', xr[0] + 3, yr[1] - 2], ['부진', xr[0] + 3, yr[0] + 2], ['약화', xr[1] - 3, yr[0] + 2]].map(([t, x, y]) => ({x, y, text: t, showarrow: false, font: {size: 13, color: '#888'}}))});
+    if (me && out) { const qd = (x, y) => x >= 100 && y >= 100 ? '선도' : x >= 100 ? '약화' : y >= 100 ? '개선' : '부진';
+      out.push(`${out.length ? 'S&P500' : r.ixn} 대비로는 <b>'${qd(me.x[me.x.length - 1], me.y[me.y.length - 1])}'</b> 구간에 있고, 8주 전에는 '${qd(me.x[0], me.y[0])}' 구간이었습니다.`); } };
+    const rtx = []; rrgDraw(q('.rrg'), (J.rrg || {})[r.m] || {}, rtx); rrgDraw(q('.rrg2'), (J.rrg || {})[r.m + '|^GSPC'] || {}, rtx);
+    q('.rrgt').innerHTML = rtx.join('<br>');
     // 닮은 장면
     if (cone) {
       const wk = [...Array(27).keys()], pw = [...Array(27).keys()].map(i => i - 26);

@@ -117,3 +117,36 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #ran th:first-child,#ran td:first-child,#ran td.l{text-align:left}
 #ran .pos{color:var(--up)}#ran .neg{color:var(--dn)}
 #ran .rmsg{padding:20px 26px;color:#475569}
+/* 堂島 蘭 화면 다듬기 (대표님 12/15 04:12~04:17: 글자 작게, 숫자 나열 빼고, 강조 구절·지표 색 꼬리표, 목록은 이름만) */
+#ran{font-family:Pretendard,'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif;font-size:13.5px;letter-spacing:-.01em}
+#ran .rlist{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+#ran .rg{box-shadow:none;border:1px solid #e6e8ec;border-radius:10px;padding:8px 10px}
+#ran .rgt{font-size:.7rem;font-weight:600;color:#8a8f98;letter-spacing:.04em;margin-bottom:4px}
+#ran .rgb{gap:2px}
+#ran .rgb button{border:0;background:none;border-radius:6px;padding:3px 7px;font-size:.8rem;color:#1a1d23}
+#ran .rgb button:hover{background:#f0f2f5}#ran .rgb button.on{background:#1a1d23;color:#fff}#ran .rgb button.x{color:#c3c7cf}
+#ran .rbody{box-shadow:none;border:1px solid #e6e8ec;border-radius:12px}
+#ran .rhd2{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:18px 24px 12px;border-bottom:1px solid #eef0f3}
+#ran .rhd2 .rn{font-size:1.15rem;font-weight:700;margin-right:8px}#ran .rhd2 .rt{font-size:.75rem;color:#8a8f98}
+#ran .rhd2 .rp b{font-size:1.15rem;font-weight:700}#ran .rhd2 .rp span{font-size:.82rem;margin-left:4px}#ran .rhd2 .rd{display:block;text-align:right;color:#8a8f98!important;font-size:.72rem!important}
+#ran .rnav{font-size:.75rem;padding:8px 24px;gap:14px}
+#ran section{padding:0 24px}
+#ran section h3{font-size:1rem;font-weight:700;margin:20px 0 4px;padding-top:10px;border-top:2px solid #1a1d23;font-family:inherit}
+#ran section .sub{font-size:.72rem;color:#8a8f98}
+#ran section p{font-size:.86rem;line-height:1.85;color:#2b2f36}
+#ran .sp{margin:14px 0 18px}#ran .sp h5{font-size:.82rem;font-weight:700;margin:0 0 4px;color:#1a1d23}
+#ran .sp p{margin:0 0 8px}#ran .sp b{color:#0b5a35;font-weight:700;background:linear-gradient(transparent 62%,rgba(11,90,53,.12) 0)}
+#ran .tg{display:inline-block;font-size:.72rem;font-weight:700;border-radius:4px;padding:1px 7px;margin:2px 0;color:#fff}
+#ran .tg.ma{background:#1a1d23}#ran .tg.ic{background:#0e7490}#ran .tg.mc{background:#0b5a35}#ran .tg.bb{background:#7c3aed}#ran .tg.st{background:#c2410c}#ran .tg.dm{background:#1f5fd6}#ran .tg.ob{background:#a16207}
+#ran .mi{border:1px solid #eef0f3;border-radius:8px;padding:8px 10px}#ran .mi p{font-size:.8rem;margin:0 0 4px}
+#ran .sig{text-align:right;color:#8a8f98;font-size:.8rem;margin:6px 0 4px}
+#ran .rc{border-radius:8px;border-color:#eef0f3;background:#fff}#ran .ct{font-size:.75rem}#ran .cn{font-size:.7rem;color:#8a8f98}
+#ran table{font-size:.74rem}
+@media(max-width:900px){#ran .rlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 04:19 대표님: 강조는 머리 한 줄만, 색·글자체 차분하게 */
+#ran{font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif}
+#ran .rhd2 .rh1{font-size:1.12rem;font-weight:700;color:#111;margin-bottom:2px}#ran .rhd2 .rh1 span{color:#9aa0a8;font-weight:400;margin:0 2px}
+#ran .sp b{color:inherit;font-weight:500;background:none}
+#ran .tg{background:none!important;color:#111!important;border:0;border-left:3px solid #9aa0a8;border-radius:0;padding:0 0 0 6px;font-size:.78rem;font-weight:700}
+#ran .tg.ic,#ran .tg.mc,#ran .tg.ma{border-left-color:#111}
+#ran .sp h5{font-size:.78rem;color:#6b7280;font-weight:600;letter-spacing:.02em}
