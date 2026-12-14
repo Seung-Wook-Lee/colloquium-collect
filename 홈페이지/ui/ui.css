@@ -223,3 +223,26 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #ran .rnav a small{color:#8a9099;font-size:.7rem}
 #ran .rnav a:hover{color:#0b5a35;text-decoration:underline}
 #ran .utab button{grid-template-columns:minmax(0,1fr) 54px;height:24px;font-size:.8rem}
+/* 12/15 04:48 목록 다시: 넓게, 묶음 카드, 작은 선 그래프 */
+#ran .uni{background:#fff;border-radius:16px;padding:22px 26px 18px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 28px rgba(15,23,42,.06)}
+#ran .unih{display:flex;align-items:baseline;gap:14px;margin-bottom:16px}
+#ran .unih b{font:700 1.05rem 'Libre Baskerville',Georgia,serif;color:#0f172a;letter-spacing:.01em}#ran .unih span{font-size:.74rem;color:#94a3b8}
+#ran .unig{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:18px}
+#ran .ugc{background:#f8fafb;border-radius:12px;padding:12px 12px 8px}
+#ran .ugh{display:flex;align-items:center;gap:8px;font-size:.72rem;font-weight:700;color:#0b5a35;letter-spacing:.08em;padding:0 6px 8px}
+#ran .ugh i{font-style:normal;font-weight:600;color:#fff;background:#0b5a35;border-radius:9px;padding:0 7px;font-size:.66rem;line-height:16px}
+#ran .ugc.wide .ugl{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+#ran .uni button{display:grid;grid-template-columns:minmax(0,1fr) 64px 50px;gap:8px;align-items:center;width:100%;height:34px;border:0;border-radius:8px;background:none;padding:0 8px;
+  font:inherit;font-size:.82rem;color:#1e293b;cursor:pointer;text-align:left;transition:background .12s}
+#ran .uni .un{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ran .uni .sp{width:64px;height:20px}
+#ran .uni .uk{font-size:.74rem;text-align:right;font-variant-numeric:tabular-nums}#ran .uni .uk.pos{color:#e0313b}#ran .uni .uk.neg{color:#1f5fd6}
+#ran .uni button:hover{background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.08)}
+#ran .uni button.on{background:#0b5a35;color:#fff;box-shadow:0 2px 8px rgba(11,90,53,.25)}#ran .uni button.on .uk{color:#fff}#ran .uni button.on polyline{stroke:#fff}
+#ran .uni button.x{color:#c0c6ce;cursor:default}
+@media(max-width:1100px){#ran .unig{grid-template-columns:1fr 1fr}}
+#ran .unig{grid-template-columns:1.75fr .75fr 1fr 1.35fr;gap:14px}
+#ran .uni button{grid-template-columns:minmax(0,1fr) 46px 48px;gap:6px;padding:0 6px}
+#ran .uni .sp{width:46px}
+#ran .ugc{padding:12px 8px 8px}
+#ran .unig{grid-template-columns:1.65fr .95fr 1fr 1.3fr}

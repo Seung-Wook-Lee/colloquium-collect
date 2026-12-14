@@ -12,10 +12,15 @@ window.ranDraw = function (root, J) {
   const list = root.querySelector('.rlist'), box = root.querySelector('.rbody');
   const STG = {1: '1단계', 2: '2단계', 3: '3단계', 4: '4단계'};
   const groups = [['미국 기업', r => r.m === '미국' && !r.e], ['미국 ETF', r => r.m === '미국' && r.e], ['한국 기업', r => r.m === '한국' && !r.e], ['한국 ETF', r => r.m === '한국' && r.e]];
-  // 목록 (대표님 12/15 04:43): 별자리·공책 뺌 → 50종목이 스크롤 없이 한눈에 보이는 표 (묶음별, 이름·종가·3개월 등락)
-  const ch3 = r => { const c = ((r.daily || {}).c || []).filter(v => v != null); return c.length > 63 ? (c[c.length - 1] / c[c.length - 64] - 1) * 100 : null; };
-  list.innerHTML = `<div class="utab"><div class="uth"><b>Universe 50</b><span>종목 · 최근 3개월 등락 — 누르면 보고서가 열립니다</span></div><div class="ucols">${groups.map(([g, f]) => `<div class="ug">${g}</div>` + J.reps.filter(f).map(r => { const k = ch3(r);
-      return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}"><span class="un">${esc(nm(r))}</span><span class="uk ${k == null ? '' : k >= 0 ? 'pos' : 'neg'}">${k == null ? '' : pc(k)}</span></button>`; }).join('')).join('')}</div></div>`;
+  // 목록 (대표님 12/15 04:48 "조금 더 넓게, 엑셀 같지 않게"): 묶음 4칸, 종목마다 이름 + 3개월 작은 선 그래프 + 등락
+  const ser3 = r => ((r.daily || {}).c || []).filter(v => v != null).slice(-64);
+  const ch3 = r => { const c = ser3(r); return c.length > 63 ? (c[c.length - 1] / c[0] - 1) * 100 : null; };
+  const spark = r => { const c = ser3(r); if (c.length < 10) return '<svg class="sp"></svg>'; const lo = Math.min(...c), hi = Math.max(...c), k = c[c.length - 1] >= c[0];
+    const pts = c.map((v, i) => `${(i / (c.length - 1) * 72).toFixed(1)},${(20 - (v - lo) / (hi - lo || 1) * 18).toFixed(1)}`).join(' ');
+    return `<svg class="sp" viewBox="0 0 72 22"><polyline points="${pts}" fill="none" stroke="${k ? '#e0313b' : '#1f5fd6'}" stroke-width="1.4" stroke-linejoin="round"/></svg>`; };
+  const item = r => { const k = ch3(r); return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}"><span class="un">${esc(nm(r))}</span>${r.none ? '<svg class="sp"></svg>' : spark(r)}<span class="uk ${k == null ? '' : k >= 0 ? 'pos' : 'neg'}">${k == null ? '' : pc(k)}</span></button>`; };
+  list.innerHTML = `<div class="uni"><div class="unih"><b>Universe</b><span>최근 3개월 흐름 · 이름을 누르면 보고서가 열립니다</span></div><div class="unig">${groups.map(([g, f]) => { const rs = J.reps.filter(f);
+      return `<div class="ugc ${rs.length > 14 ? 'wide' : ''}"><div class="ugh">${g}<i>${rs.length}</i></div><div class="ugl">${rs.map(item).join('')}</div></div>`; }).join('')}</div></div>`;
   list.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b && !b.classList.contains('x')) show(b.dataset.t); });
 
   const LW = window.LightweightCharts;
@@ -86,7 +91,7 @@ window.ranDraw = function (root, J) {
   }
   function show(t, quiet) {
     box.dataset.t = t;
-    list.querySelectorAll('.utab button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    list.querySelectorAll('.uni button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
     const r = J.reps.find(x => x.t === t);
     charts = []; if (ro) ro.disconnect();
     if (!r || r.none) { box.innerHTML = `<p class="rmsg">${esc(r ? nm(r) : t)}: 드라이브에 가격 자료가 없거나 30거래일이 안 되어 보고서를 만들지 않았습니다(결측).</p>`; return; }
