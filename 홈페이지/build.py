@@ -395,7 +395,7 @@ def section_flow(Fd):
     return P.section(4, "Flow Analysis Center", body), card, []
 
 
-def section_quant(tabs, w):
+def section_quant(tabs, w, U):
     cols = ["이름"] + [str(i) for i in QT.NAMES] + ["매수 수", "매도 수"]
     word = {1.0: "매수", -1.0: "매도", 0.0: "—"}
     hi = lambda c, x: ""  # noqa: E731
@@ -415,7 +415,10 @@ def section_quant(tabs, w):
         body += f"<h4>{mkt} — 기준일 {day:%Y-%m-%d}</h4>" + html
         top += [f"{r['이름']} {int(r['매수 수'])}" for _, r in p.head(3).iterrows()]
     if w is not None and len(w):
-        wt = pd.DataFrame({"이름": w.index, "비중(%)": (w.values * 100)})
+        nm = dict(zip(U["티커"].astype(str), U["기업이름"]))
+        kr = set(U.loc[U["시장"] == "한국", "티커"].astype(str))
+        label = [nm.get(str(t), str(t)) if str(t) in kr else str(t) for t in w.index]   # 한국은 기업 이름, 미국은 티커 (대표님 12/15 00:07)
+        wt = pd.DataFrame({"이름": label, "비중(%)": (w.values * 100)})
         body += ("<h4>참고 — Hierarchical Risk Parity (계층적 위험 균형)</h4>"
                  f"<div class='ts-note'>공식 {len(QT.NAMES)}개 중 매수 의견 5개 이상인 종목들 사이의 비중입니다 (1년 일별 수익률 상관, López de Prado 2016).</div>"
                  + P.table(wt, ["이름", "비중(%)"], {"비중(%)": "{:.1f}"}))
@@ -430,9 +433,9 @@ def section_ran(js, summ):
     """6. Dojima Ran: 50종목 목록 + 종목을 누르면 차트 보고서 (대표님 12/14 19:17 '홈페이지에 따로 새 메뉴')"""
     body = ("<div id='ran'><div class='rlist'></div><div class='rbody'></div></div>"
             f"<script type='application/json' id='randata'>{js}</script>")
-    card = P.card(6, "堂島 蘭", f"{len(summ['s2'])}", f"/{summ['n']}", "주봉 2단계(상승) 종목 수 (Weinstein)",
+    card = P.card(6, "堂島 蘭 Dojima Ran", f"{len(summ['s2'])}", f"/{summ['n']}", "주봉 2단계(상승) 종목 수 (Weinstein)",
                   [("이번 주 주봉 MACD 상승 전환", " · ".join(summ["turn"]) or "없음"), ("堂島 蘭의 의견", f"{summ['op']}종목")])
-    return P.section(6, "堂島 蘭", body), card
+    return P.section(6, "堂島 蘭 Dojima Ran", body), card
 
 
 def quant_store(U, Cl, Vo, F):
@@ -538,24 +541,27 @@ def main():
         except Exception as e:   # noqa: BLE001
             raise Stop(f"퀀트 계산 실패: {type(e).__name__}: {str(e)[:200]}")
         # 계산이 실패하면 safe로 넘기지 않고 바로 멈추고 보고 (대표님 12/14 04:45)
-        s5 = safe("퀀트 화면", section_quant, tabs, w) if tabs else None
+        s5 = safe("퀀트 화면", section_quant, tabs, w, U) if tabs else None
         if s5:
             sec["5"], c5 = s5
             cards.append(c5)
         # ---- 6 도지마 란 (차트 분석 페르소나)
         rr = safe("도지마 란", RAN.report, U, L)
+        staff = []   # 첫 화면 페르소나 칸 (대표님 12/15 00:05~00:09, A안 인물 카드)
         if rr:
             js, summ, miss = rr
             MISS.extend(miss)
             s6 = safe("도지마 란 화면", section_ran, js, summ)
             if s6:
-                sec["6"], c6 = s6
-                cards.append(c6)
+                sec["6"], c6 = s6   # 센터 칸에는 넣지 않고 아래 인물 칸에서만 엶 (대표님 12/15 04:01)
+                staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장",
+                                      f"주봉 2단계 {len(summ['s2'])}/{summ['n']} · 의견 {summ['op']}종목", "#111111,#4b5563", 6))
+        staff.append(P.person("孫", "손기자님", "Reporter Son", "뉴스 · 준비 중", "—", "#7c2d12,#c2410c"))
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
         made = f"{NOW:%Y-%m-%d %H:%M}"
         payload = {"made": made,
-                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(cards), "sections": sec, "figs": [],
+                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(cards, staff), "sections": sec, "figs": [],
                                "bong": [], "script": {}, "error": ""},
                    "reports": {"when": f"{NOW:%Y-%m-%d} {'아침' if NOW.hour < 15 else '저녁'}", "made": made, "centers": pages},
                    "ui": ui}

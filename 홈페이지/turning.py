@@ -189,7 +189,7 @@ def fig4(D, out):
     ax.set_title(f'NVDA - NVIDIA Corp.   {C.index[-1]:%d-%b-%Y}', loc='left', fontsize=8); _save(fig, out, 4)
 
 
-CL6 = [(50, '#1f3a93'), (55, '#a93226'), (60, '#1e8449'), (65, '#d63384'), (70, '#9b59b6'), (75, '#e67e22')]
+CL6 = [(50, '#1f3a93'), (55, '#a93226'), (60, '#0b5a35'), (65, '#d63384'), (70, '#9b59b6'), (75, '#e67e22')]
 
 
 def _cluster(D, out, n, a, b, title, notes=(), fib=None):
@@ -231,7 +231,7 @@ def _cloud(ax, C, H, L, a, b, freq):
     ax.fill_between(A2.index, A2, B2, where=A2 < B2, color='#f4a6a6', alpha=.55, lw=0, interpolate=True)
     lag = C.shift(-26).loc[a:b]
     ax.plot(ten.loc[a:b].index, ten.loc[a:b], color='#1f3a93', lw=.8); ax.plot(kij.loc[a:b].index, kij.loc[a:b], color='#8b0000', lw=.8)
-    ax.plot(lag.index, lag, color='#2e8b57', lw=.7)
+    ax.plot(lag.index, lag, color='#0b5a35', lw=.7)
     return ten, kij, A2, B2
 
 
@@ -243,7 +243,7 @@ def fig7(D, out):
     for nm_, L_ in (('전환선', ten), ('기준선', kij), ('구름 위끝', pd.concat([A2, B2], axis=1).max(axis=1)), ('구름 아래끝', pd.concat([A2, B2], axis=1).min(axis=1))):
         _rec(7, 'SPYG:BIL 주봉', z, f'일목 {nm_}', L_.reindex(z.index), '{:.3f}')
     ax.plot(z.index, z, color='k', lw=1.1, label=f'SPYG:BIL (Weekly) {C.iloc[-1]:.3f}')
-    ax.plot([], [], color='#2e8b57', label=f'ICHIMOKU(9,26,52) {ten.iloc[-1]:.3f}, {kij.iloc[-1]:.3f}, {A2.dropna().iloc[-1]:.3f}, {B2.dropna().iloc[-1]:.3f}')
+    ax.plot([], [], color='#0b5a35', label=f'ICHIMOKU(9,26,52) {ten.iloc[-1]:.3f}, {kij.iloc[-1]:.3f}, {A2.dropna().iloc[-1]:.3f}, {B2.dropna().iloc[-1]:.3f}')
     ax.yaxis.tick_right(); ax.legend(loc='upper left', fontsize=6); ax.text(.45, .9, 'LC GROWTH vs. 1-3 MONTH T-BILLS', transform=ax.transAxes, fontsize=13, weight='bold')
     ax.set_title(f'SPYG:BIL SPDR S&P 500 Growth ETF/SPDR Bloomberg 1-3 Month T-Bill ETF   {C.index[-1]:%d-%b-%Y}  (inverted BIL:SPYG = {1 / C.iloc[-1]:.3f})', loc='left', fontsize=8)
     s = _wk(D['SPX']).loc[a:]; bx.plot(s.index, s, color='k', lw=.9); bx.yaxis.tick_right(); bx.text(.005, .85, f'$SPX {s.iloc[-1]:.2f}', transform=bx.transAxes, fontsize=6.5)
@@ -273,7 +273,7 @@ def fig8(D, out):
     _save(fig, out, 8)
 
 
-MGK_MA = [(80, '#a93226', '-'), (90, '#a93226', ':'), (100, '#1e8449', '-'), (110, '#1e8449', ':'), (120, '#1c1f5c', '-'), (130, '#1c1f5c', ':')]
+MGK_MA = [(80, '#a93226', '-'), (90, '#a93226', ':'), (100, '#0b5a35', '-'), (110, '#0b5a35', ':'), (120, '#1c1f5c', '-'), (130, '#1c1f5c', ':')]
 
 
 def fig9(D, out):
