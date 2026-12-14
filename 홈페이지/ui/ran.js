@@ -12,11 +12,14 @@ window.ranDraw = function (root, J) {
   const list = root.querySelector('.rlist'), box = root.querySelector('.rbody');
   const STG = {1: '1단계', 2: '2단계', 3: '3단계', 4: '4단계'};
   const groups = [['미국 기업', r => r.m === '미국' && !r.e], ['미국 ETF', r => r.m === '미국' && r.e], ['한국 기업', r => r.m === '한국' && !r.e], ['한국 ETF', r => r.m === '한국' && r.e]];
-  list.innerHTML = groups.map(([g, f]) => `<div class="rg"><div class="rgt">${g}</div><div class="rgb">` + J.reps.filter(f).map(r => {
-    const s = r.F && r.F.stage;
-    return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}">${esc(nm(r))}</button>`;
-  }).join('') + '</div></div>').join('');
-  list.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) show(b.dataset.t); });
+  // 목록: 시장 탭 한 줄 + 그 시장 기업 이름 한 줄 (대표님 12/15 04:23 "네 칸 목록이 안 예쁨")
+  list.innerHTML = `<div class="rtabs">${groups.map(([g], i) => `<a data-g="${i}">${g}</a>`).join('')}</div><div class="rchips"></div>`;
+  const chips = list.querySelector('.rchips');
+  const tab = gi => { list.querySelectorAll('.rtabs a').forEach(a => a.classList.toggle('on', +a.dataset.g === gi));
+    chips.innerHTML = J.reps.filter(groups[gi][1]).map(r => `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}">${esc(nm(r))}</button>`).join('');
+    const cur = box.dataset.t; chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === cur)); };
+  list.addEventListener('click', e => { const a = e.target.closest('.rtabs a'); if (a) return tab(+a.dataset.g);
+    const b = e.target.closest('button[data-t]'); if (b && !b.classList.contains('x')) show(b.dataset.t); });
 
   const LW = window.LightweightCharts;
   const base = (el, h, extra) => LW.createChart(el, Object.assign({height: h, width: el.clientWidth, layout: {background: {color: 'transparent'}, textColor: '#333', fontFamily: 'Noto Sans KR, sans-serif', attributionLogo: false},
@@ -95,7 +98,9 @@ window.ranDraw = function (root, J) {
     mini(3, [L(I.t, I.obv, '#0b5a4a', 'OBV', 1.4), L(I.t, I.obm, '#e0313b', '20일 평균', 1, 'x', 'y', 'dot')]);
   }
   function show(t, quiet) {
-    list.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    box.dataset.t = t; const r0 = J.reps.find(x => x.t === t);
+    if (r0) { const gi = groups.findIndex(([, f]) => f(r0)); if (!list.querySelector(`.rtabs a.on[data-g="${gi}"]`)) tab(gi); }
+    list.querySelectorAll('.rchips button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
     const r = J.reps.find(x => x.t === t);
     charts = []; if (ro) ro.disconnect();
     if (!r || r.none) { box.innerHTML = `<p class="rmsg">${esc(r ? nm(r) : t)}: 드라이브에 가격 자료가 없거나 30거래일이 안 되어 보고서를 만들지 않았습니다(결측).</p>`; return; }

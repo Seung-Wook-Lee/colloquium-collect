@@ -150,3 +150,11 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #ran .tg{background:none!important;color:#111!important;border:0;border-left:3px solid #9aa0a8;border-radius:0;padding:0 0 0 6px;font-size:.78rem;font-weight:700}
 #ran .tg.ic,#ran .tg.mc,#ran .tg.ma{border-left-color:#111}
 #ran .sp h5{font-size:.78rem;color:#6b7280;font-weight:600;letter-spacing:.02em}
+/* 04:23 목록: 탭 한 줄 + 이름 한 줄 */
+#ran .rlist{display:block;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:0 18px;margin:0 0 12px}
+#ran .rtabs{display:flex;gap:22px;border-bottom:1px solid #eef0f3;font-size:.8rem}
+#ran .rtabs a{cursor:pointer;color:#8a8f98;padding:11px 0 9px;border-bottom:2px solid transparent;margin-bottom:-1px}
+#ran .rtabs a.on{color:#111;font-weight:700;border-bottom-color:#111}
+#ran .rchips{display:flex;flex-wrap:wrap;gap:2px 4px;padding:10px 0 12px}
+#ran .rchips button{border:0;background:none;border-radius:999px;padding:4px 11px;font:inherit;font-size:.8rem;color:#374151;cursor:pointer}
+#ran .rchips button:hover{background:#f1f3f5}#ran .rchips button.on{background:#111;color:#fff}#ran .rchips button.x{color:#c9cdd3;cursor:default}
