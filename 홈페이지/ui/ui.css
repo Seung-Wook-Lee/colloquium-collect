@@ -13,3 +13,65 @@ html { font-size:120%; }
 #home .c .head { flex-wrap:nowrap !important; }
 #home .c .head .t { white-space:nowrap !important; overflow:hidden; min-width:0; font-size:clamp(.7rem, 1vw, 1rem) !important; }
 #home .c .head .mini { flex:none; }
+
+/* Chart Center 종목 그래프 50개 (chart.js) */
+#cc .tabs{display:flex;gap:8px;margin:0 16px 12px;position:sticky;top:0;background:#f4f6f9;padding:8px 0;z-index:5}
+#cc .tabs button{border:1px solid #d6dbe3;background:#fff;border-radius:999px;padding:7px 14px;font-size:.95rem;cursor:pointer}
+#cc .tabs button.on{background:#0f172a;color:#fff;border-color:#0f172a}
+#cc .sig{margin:0 16px 10px;background:#0f172a;color:#e2e8f0;border-radius:12px;padding:12px 14px;font-size:.92rem}
+#cc .sig i{color:#94a3b8;font-style:normal}
+#cc .grid{display:grid;grid-template-columns:1fr;gap:14px;padding:0 16px 30px}
+#cc .card{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:12px 14px}
+#cc .hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#cc .hd b{font-size:1.15rem}
+#cc .hd .px{font-size:1.05rem;font-weight:700}
+#cc .up{color:#e0313b}
+#cc .dn{color:#1f5fd6}
+#cc .hd .rng{margin-left:auto;display:flex;gap:4px}
+#cc .rng button{border:1px solid #e2e6ec;background:#fff;border-radius:8px;font-size:.8rem;padding:3px 8px;cursor:pointer}
+#cc .rng button.on{background:#eef2f7;font-weight:700}
+#cc .legend{font-size:.8rem;color:#475569;min-height:36px;margin:4px 0;line-height:1.5}
+#cc .ch{height:300px}
+#cc .ch2{height:100px}
+#cc .ch2.mac{height:130px}
+#cc .sub{font-size:.72rem;color:#94a3b8;margin:4px 0 0}
+#cc .card{position:relative}
+#cc .tip{position:absolute;display:none;pointer-events:none;background:rgba(15,23,42,.92);color:#e2e8f0;font-size:.75rem;line-height:1.5;border-radius:8px;padding:6px 8px;z-index:3;white-space:nowrap}
+#cc .body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+#cc .brief{font-size:.9rem;line-height:1.65}
+#cc .brief h5{margin:2px 0 8px;font-size:.95rem;color:#0f172a}
+#cc .brief .row{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #f1f5f9}
+#cc .brief .row:last-child{border:0}
+#cc .no{display:inline-block;min-width:28px;height:28px;line-height:28px;margin-right:10px;border-radius:8px;background:#0f172a;color:#fff;font-size:.85rem;text-align:center;vertical-align:2px}
+#cc .brief .row.hl{background:#fef9c3;border-radius:8px;padding:7px 8px;font-weight:700}
+#cc .dot{flex:0 0 10px;height:10px;border-radius:50%;margin-top:7px}
+#cc .g{background:#16a34a}
+#cc .r{background:#dc2626}
+#cc .n{background:#cbd5e1}
+#cc .brief .k{color:#64748b;font-size:.8rem}
+#cc .brief .own{margin-top:10px;background:#f8fafc;border-radius:10px;padding:8px 10px;color:#94a3b8;font-size:.82rem}
+#cc .cm{margin-top:8px;font-size:.88rem;line-height:1.6;background:#f8fafc;border-radius:10px;padding:8px 10px;color:#334155}
+#cc .cm i{color:#94a3b8;font-style:normal}
+@media(max-width:900px){#cc .body{grid-template-columns:1fr}#cc .brief{order:-1}}
+#cc .tabs{background:transparent;margin:0 0 12px}#cc .sig{margin:0 0 10px}#cc .grid{padding:0 0 20px}#cc .own.memo{color:#0f172a;background:#ecfdf5;font-size:.88rem}
+/* Flow Center 그래프 (chart.js lwDraw) */
+.lw{position:relative;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:12px 14px}
+.lw .lwh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;color:#0f172a;margin-bottom:6px}
+.lw .lwh span{font-weight:500;color:#64748b;font-size:.85rem}.lw .lwc{height:260px}
+.lw .tip{position:absolute;display:none;pointer-events:none;background:rgba(15,23,42,.92);color:#e2e8f0;font-size:.78rem;line-height:1.5;border-radius:8px;padding:6px 8px;z-index:3;white-space:nowrap}
+.lwrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin:10px 0}
+.ts-big .k small{display:block;color:#64748b;font-size:.85rem;margin-top:2px}
+h4.en{font-size:1.3rem;font-weight:800;letter-spacing:-.01em;color:#0f172a;border-left:4px solid #0f172a;padding-left:10px;margin:22px 0 10px}
+h4.en.sm{font-size:1.1rem;border-left-width:3px}
+/* 순매수 막대 (page.bars): 플러스 초록 · 마이너스 분홍 */
+.bx{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:12px 14px}
+.bx .lwh{display:flex;justify-content:space-between;font-weight:700;color:#0f172a;margin-bottom:6px}.bx .lwh span{font-weight:500;color:#64748b;font-size:.8rem}
+.bg{display:flex;gap:10px;align-items:stretch}.bc{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
+.bt,.bb{height:70px;width:100%;display:flex;justify-content:center}.bt{align-items:flex-end}.bb{align-items:flex-start}
+.bt i,.bb i{display:block;width:60%;max-width:46px;border-radius:4px}.bt i.p{background:#16a34a}.bb i.m{background:#ec4899}
+.bz{width:100%;border-top:1px solid #111827}.bv{font-size:.78rem;font-weight:700;white-space:nowrap}.bv.p{color:#16a34a}.bv.m{color:#db2777}.bv.na{color:#cbd5e1}
+.bl{font-size:.82rem;color:#334155;margin-top:4px}.bn{font-size:.75rem;color:#94a3b8;margin-top:6px}
+.bxrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:10px 0}
+.lw .lwb{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}.lw .lwb b{display:block;font-size:1.8rem;font-weight:800;color:#0f172a;line-height:1.15}
+.lw .lwb span{font-size:.8rem;color:#64748b}.lw .lwb small{display:block;font-size:.8rem;color:#64748b}
+.lwrow{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}

@@ -5,7 +5,7 @@
 기준 원본
   밸류: 깃허브 1795d93 analysis/value/value.py (V05·V07·V09 뺌, 대표님 00:50)
   차트: 깃허브 1795d93 analysis/chart/chart.py (C01~C13 그대로) + 바닥 찾기 그래프(app/block33/turning.py, 11/22~11/23)
-  수급: 미국장 먼저(CTA·자산운용사·SPDR 업종 ETF), 한국장 다음(외국인·기관·개인 그날 순매수) (대표님 01:01·01:34)
+  수급: 미국장 먼저(CTA·자산운용사·SPDR 업종 ETF), 한국장 다음(외국인·기관·개인 일별 순매수) (대표님 01:01·01:34)
   퀀트: 깃랩 #quant_test(12/9) 2번 시계열 모멘텀, 4번 150일선(4-A 돌파·4-B 되돌림). 1번·3번은 학습 모델이라 아직 없음.
 """
 import numpy as np
@@ -119,7 +119,7 @@ CHART = [("RSI(14일)", "30 이하 과매도 · 70 이상 과매수", "Wilder, 1
          ("볼린저 밴드 위치", "0 아래 = 아래 띠 아래 · 1 위 = 위 띠 위 (20일, 2표준편차)", "Bollinger, 2001"),
          ("스토캐스틱(14·3일)", "20 이하 과매도 · 80 이상 과매수", "Lane, 1950년대"),
          ("50일선 − 200일선", "50일선 ÷ 200일선 − 1, % (0 위 = 골든크로스 상태)", "Murphy, 1999"),
-         ("5개월선 대비", "종가 ÷ 월봉 5개월 평균 − 1, %", "대표님 기준(11/9)"),
+         ("5개월선 대비", "종가 ÷ 월봉 5개월 평균 − 1, %", ""),
          ("52주 최고가 대비", "종가 ÷ 52주 최고가 − 1, %", "George·Hwang, 2004"),
          ("12개월 모멘텀", "최근 1개월 뺀 12개월 수익률, %", "Jegadeesh·Titman, 1993"),
          ("OBV 20일 변화", "OBV 20일 변화 ÷ 20일 거래량, %", "Granville, 1963"),
@@ -186,10 +186,12 @@ FLOW_US = [("CTA", "추세 추종 펀드 포지션 추정(σ), −3σ 이하 = �
            ("미국 ETF 좌수", "상장 좌수 20일 변화, %", "드라이브에 자료 없음"),
            ("지수 국면 (강세·약세)", "S&P500·나스닥100·코스피 날마다 수익률로 하방 편차(로그)·소르티노 비율(반감기 5·10·21일) 6개를 만들어 "
             "점프 모델로 두 국면으로 나눔, 국면이 바뀔 때 벌점 λ=50. 수익이 높은 쪽 = 강세", "Shu·Yu·Mulvey 2024, jumpmodels 패키지(Apache-2.0)")]
-FLOW_KR = [("한국 외국인 순매수", "그날 순매수 금액(백만원)"), ("한국 기관 순매수", "그날 순매수 금액(백만원)"),
-           ("한국 개인 순매수", "그날 순매수 금액(백만원)"), ("한국 외국인·기관 동시 순매수", "외국인·기관이 함께 산 종목"),
+FLOW_KR = [("한국 외국인 순매수", "일별 순매수 금액(백만원)"), ("한국 기관 순매수", "일별 순매수 금액(백만원)"),
+           ("한국 개인 순매수", "일별 순매수 금액(백만원)"), ("한국 외국인·기관 동시 순매수", "외국인·기관이 함께 산 종목"),
            ("한국 ETF 좌수", "드라이브에 자료 없음"), ("한국 공매도", "드라이브에 자료 없음")]
 DEF, GRO = ["XLP", "XLU", "XLV"], ["XLK", "XLY", "XLC"]
+# 한투 가격은 분할 전후가 그대로 이어짐 → 분할 전 가격을 나눠 맞춤 (State Street 2025-11-20 발표, 2025-12-05부터 2대1)
+SPLIT = {"XLK": ("2025-12-05", 2), "XLY": ("2025-12-05", 2), "XLU": ("2025-12-05", 2)}
 
 
 REGIME_IX = [("^GSPC", "S&P500"), ("^NDX", "나스닥100"), ("^KS11", "코스피")]
@@ -223,7 +225,11 @@ def regime(Cl):
 def flow(uni, L, Cl, cta_df, ratio):
     out = {"cta": cta_df["CTA σ"] if cta_df is not None and len(cta_df) else pd.Series(dtype=float), "ratio": ratio}
     out["regime"] = regime(Cl)
-    d, g = Cl.reindex(columns=DEF), Cl.reindex(columns=GRO)
+    out["ix"] = {nm: Cl[t].dropna() for t, nm in REGIME_IX if t in Cl}
+    E = Cl.reindex(columns=DEF + GRO).copy()
+    for t, (day, k) in SPLIT.items():
+        E.loc[E.index < day, t] /= k
+    d, g = E[DEF], E[GRO]
     if d.notna().any().all() and g.notna().any().all():
         dg = (d / d.bfill().iloc[0]).mean(axis=1, skipna=False) / (g / g.bfill().iloc[0]).mean(axis=1, skipna=False)
         out["dg"] = dg.dropna()
@@ -231,15 +237,27 @@ def flow(uni, L, Cl, cta_df, ratio):
         out["dg"] = pd.Series(dtype=float)
     K = L[L["항목"].isin(["외국인 순매수(백만원)", "기관 순매수(백만원)", "개인 순매수(백만원)"])]
     out["kr_day"] = None
-    out["kr_mkt"] = pd.DataFrame()
     out["kr_stock"] = pd.DataFrame()
+    out["kr_per"] = {}
     if len(K):
         day = K["날짜"].max()
         out["kr_day"] = day
         x = K[K["날짜"] == day].pivot_table(index="티커", columns="항목", values="값", aggfunc="last")
         x.columns = [c.split(" ")[0] for c in x.columns]
         mk = x.reindex(["KOSPI", "KOSDAQ"]).dropna(how="all")
-        out["kr_mkt"] = mk
+        # 시장별 외국인·기관·개인 순매수 합: 1일·1주일·1개월·1년 (대표님 12/14 16:04). 자료가 그 기간보다 짧으면 있는 날만 더하고 날 수를 적음
+        H = K[K["티커"].isin(["KOSPI", "KOSDAQ"])].pivot_table(index=["티커", "날짜"], columns="항목", values="값", aggfunc="last")
+        H.columns = [c.split(" ")[0] for c in H.columns]
+        per = {}
+        for m in ("KOSPI", "KOSDAQ"):
+            if m not in H.index.get_level_values(0):
+                continue
+            h = H.loc[m].sort_index()
+            for nm, since in (("1일", day), ("1주일", day - pd.Timedelta(days=7)), ("1개월", day - pd.DateOffset(months=1)), ("1년", day - pd.DateOffset(years=1))):
+                w = h[h.index >= since] if nm == "1일" else h[h.index > since]
+                full = nm == "1일" or h.index.min() <= since
+                per[(m, nm)] = (w.sum(min_count=1), len(w), full)
+        out["kr_per"] = per
         st = x.drop(index=mk.index, errors="ignore")
         names = dict(zip(uni["티커"].astype(str), uni["기업이름"]))
         st.insert(0, "이름", [names.get(t, t) for t in st.index])
@@ -251,7 +269,7 @@ def flow(uni, L, Cl, cta_df, ratio):
 QUANT = [("1 Momentum Transformer", "학습 모델 — 아직 학습 전"),
          ("2 시계열 모멘텀", "지난 12개월(252거래일) 수익률 > 0 이면 매수 (Moskowitz·Ooi·Pedersen, 2012)"),
          ("3 차트 그림 CNN", "학습 모델 — 아직 학습 전"),
-         ("4-A 150일선 돌파", "어제 종가 ≤ 150일선, 오늘 종가 > 150일선 → 그날 매수"),
+         ("4-A 150일선 돌파", "어제 종가 ≤ 150일선, 오늘 종가 > 150일선 → 당일 매수"),
          ("4-B 150일선 되돌림(2%)", "돌파 뒤 150일선 아래 마감 없이 저가가 선 +2% 안에 닿은 뒤, 종가가 전날보다 오른 날 매수")]
 
 
