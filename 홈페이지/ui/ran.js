@@ -54,10 +54,17 @@ window.ranDraw = function (root, J) {
   }
 
   // ---- 요약 (대표님 12/15 04:12~04:17: 그래프와 해석, 숫자 나열 금지, 주제마다 줄바꿈, 지표 이름 색 꼬리표)
+  // 읽기 쉽게 (대표님 12/15 05:00): 문장마다 줄바꿈, 고유명사(종목·지수·선·지표 이름·가격)는 굵게
+  const NMS = [...new Set(J.reps.flatMap(z => [z.t, z.n]).filter(z => z && z.length > 1))].sort((a, b) => b.length - a.length);
+  const reEsc = z => z.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const TERMS = ['나스닥100', '코스피200', 'S&P500', '\\d+주선', '\\d+일선', '\\d+개월선', '구름대', '전환선', '기준선', '일목균형표', 'MACD', '정배열', '역배열',
+    '지지선', '저항선', '볼린저 밴드', '스토캐스틱', 'OBV', 'ADX', '%K', '%D', '1년 최고가', '예전 최고점', '[\\d,.]+(?:달러|원)'];
+  const BOLD = new RegExp('(' + NMS.map(reEsc).concat(TERMS).join('|') + ')', 'g');
+  const fmt = t => String(t || '').replace(BOLD, '<b>$1</b>').replace(/(다\.)\s+/g, '$1<br>');
   function summ(r) {
     const S = r.S; if (!S) return '<p class="rmsg">자료가 짧아 요약을 만들지 않았습니다.</p>';
-    return '<div class="sg">' + S.p.map((x, i) => `<div class="sk"><div class="skt">${x[0]}</div><div class="skg sg${i}" style="height:190px"></div><p>${x[2]}</p></div>`).join('') + '</div>'
-      + `<div class="sw"><div class="skt">지켜볼 것</div><p>${S.watch}</p><div class="sig">— 堂島 蘭 Dojima Ran</div></div>`;
+    return '<div class="sg">' + S.p.map((x, i) => `<div class="sk"><div class="skt">${x[0]}</div><div class="skg sg${i}" style="height:190px"></div><p>${fmt(x[2])}</p></div>`).join('') + '</div>'
+      + `<div class="sw"><div class="skt">지켜볼 것</div><p>${fmt(S.watch)}</p><div class="sig">— 堂島 蘭 Dojima Ran</div></div>`;
   }
   function summDraw(r, q) {
     const S = r.S; if (!S || !window.Plotly) return; const g = S.g, w = g.w, I = g.i, m = g.m, CF = {displayModeBar: false, responsive: true};
