@@ -189,6 +189,7 @@ def record(d, B, Sl):
             r["dd"] = R(100 * np.mean(dd), 1) if dd else None
             r["fail"] = [] if not r["on"] else [[f"{idx[p]:%Y-%m-%d}", R(100 * (c[p + 126] / c[p] - 1), 1)] for p in keep
                          if p + 126 < len(c) and (c[p + 126] / c[p] - 1) * sgn < 0][-10:]   # 반대로 간 최근 10번
+            r["all"] = [] if not r["on"] else [[f"{idx[p]:%Y-%m-%d}", R(100 * (c[p + 126] / c[p] - 1), 1)] for p in keep if p + 126 < len(c)]   # 켜진 신호의 지난 모든 사례 (한계 그래프)
             out.append(r)
     return out
 
@@ -391,7 +392,8 @@ def one(t, name, mkt, d, ix, FALL, Z, rrg_q):
 def rrg(fr, U):
     """시장마다 상대 회전 그래프 (지수 대비, 공개 근사식): RS=종목/지수, RS-Ratio=100+10·z52(RS/SMA10(RS)), RS-Mom=100+10·z52(4주 변화)"""
     out, q = {}, {}
-    for mkt, ixt in IXT.items():
+    # 미국은 나스닥100과 S&P500 두 장 (대표님 12/15 04:17 "S&P500도 만들어서 함께")
+    for key, mkt, ixt in (("미국", "미국", "^NDX"), ("미국|^GSPC", "미국", "^GSPC"), ("한국", "한국", "^KS200")):
         if ixt not in fr:
             continue
         b0 = fr[ixt]["c"].resample("W-FRI").last()
@@ -412,9 +414,14 @@ def rrg(fr, U):
                 continue
             pts[t] = {"x": ser(k["x"], 1), "y": ser(k["y"], 1), "w": [f"{x:%m/%d}" for x in k.index]}
             x_, y_ = k["x"].iloc[-1], k["y"].iloc[-1]
+            if key != mkt:
+                continue
             q[t] = ("선도" if x_ >= 100 and y_ >= 100 else "약화" if x_ >= 100 else "개선" if y_ >= 100 else "부진", R(x_, 1), R(y_, 1))
-        out[mkt] = pts
+        out[key] = pts
     return out, q
+
+
+NAMES = {}
 
 
 def report(U, L):
@@ -423,6 +430,7 @@ def report(U, L):
     U = U.copy()
     U["티커"] = U["티커"].astype(str)
     nm = dict(zip(U["티커"], U["기업이름"]))
+    NAMES.update(nm)
     IX = {m: fr[t]["c"] for m, t in IXT.items() if t in fr}
     parts = []
     for _, r in U.iterrows():
@@ -467,6 +475,14 @@ def report(U, L):
         else:
             rep.pop("analog_rows", None)
             rep.pop("analog_cur", None)
+        try:   # 요약 (그래프+해석 문장). 실패해도 나머지 보고서는 그대로 (대원칙)
+            ET = dict(zip(U["티커"], U["구분"] == "ETF"))
+            cand = [z for z in U["티커"] if z != t and z in fr and U.set_index("티커").loc[z, "시장"] == mkt and ET[z] == ET[t] and len(fr[z]) > 260]
+            cr = pd.DataFrame({z: fr[z]["c"].iloc[-260:] for z in [t] + cand}).pct_change().corr()[t].drop(t).dropna()
+            peers = list(cr.sort_values(ascending=False).index[:2])
+            rep["S"] = summary(t, nm[t] if mkt == "한국" else t, mkt, fr[t], fr, peers, IXT[mkt])
+        except Exception as e:   # noqa: BLE001
+            miss.append(f"도지마 란: {t} 요약 못 만듦 ({type(e).__name__}: {str(e)[:120]})")
         rep.update(base)
         reps.append(rep)
     ok = [x for x in reps if "verdict" in x]
@@ -476,3 +492,275 @@ def report(U, L):
             "op": sum(1 for x in ok if x.get("op"))}
     js = json.dumps({"reps": reps, "rrg": RRG}, ensure_ascii=False, separators=(",", ":"), default=lambda o: o.item() if hasattr(o, "item") else str(o)).replace("</", "<\\/")
     return js, summ, miss
+
+
+# ---------------------------------------------------------------- 요약 (대표님 12/15 04:12~04:16)
+# 앞부분 요약 = 그래프와 해석 문장. 숫자 나열 금지, 주제마다 줄바꿈, 지표 이름은 색 꼬리표, 핵심 구절은 강조.
+def _nice(x):
+    """읽기 쉬운 어림값 (338.07 → 340, 175,200 → 175,000)"""
+    if x is None or not np.isfinite(x) or x <= 0:
+        return x
+    step = 10 ** (np.floor(np.log10(x)) - 1) / 2
+    return round(x / step) * step
+
+
+def _ichi(x, freq):
+    hi, lo = x["h"], x["l"]
+    cv = (hi.rolling(9).max() + lo.rolling(9).min()) / 2
+    bs = (hi.rolling(26).max() + lo.rolling(26).min()) / 2
+    a = ((cv + bs) / 2).values
+    b = ((hi.rolling(52).max() + lo.rolling(52).min()) / 2).values
+    fut = pd.date_range(x.index[-1], periods=27, freq=freq)[1:]
+    idx = x.index.append(fut)
+    A = pd.Series(np.r_[np.full(26, np.nan), a][:len(idx)], index=idx)
+    B = pd.Series(np.r_[np.full(26, np.nan), b][:len(idx)], index=idx)
+    return cv, bs, A, B, x["c"].shift(-26)
+
+
+def _macd(c):
+    m = ema(c, 12) - ema(c, 26)
+    s = ema(m, 9)
+    return m, s, m - s
+
+
+def _rsi(c, n=14):
+    r = pd.Series(ta.RSI(c.values.astype(float), n), index=c.index)
+    return r, r.rolling(6).mean()
+
+
+def _levels(W):
+    w = W.iloc[-104:]
+    pts = []
+    for i in range(2, len(w) - 2):
+        if w["h"].iloc[i] == w["h"].iloc[i - 2:i + 3].max():
+            pts.append(w["h"].iloc[i])
+        if w["l"].iloc[i] == w["l"].iloc[i - 2:i + 3].min():
+            pts.append(w["l"].iloc[i])
+    cl = []
+    for p in sorted(pts):
+        if cl and p <= cl[-1][0] * 1.03:
+            cl[-1].append(p)
+        else:
+            cl.append([p])
+    return [(float(np.median(g)), len(g)) for g in cl]
+
+
+def _j(w, a, b):
+    """받침에 따라 조사 고르기: _j('삼성전자', '은', '는') → '삼성전자는'"""
+    ch = w.strip()[-1] if w.strip() else "가"
+    if "가" <= ch <= "힣":
+        bat = (ord(ch) - 0xAC00) % 28 != 0
+    elif ch.isdigit():
+        bat = ch in "0136789"
+    else:
+        bat = ch.upper() in "LMNR"
+    return w + (a if bat else b)
+
+
+def _dt(ix):
+    return [x.strftime("%Y-%m-%d") for x in ix]
+
+
+def summary(t, name, mkt, d, fr, peers, ixt):
+    """요약 절의 글(문단 목록)과 그래프 자료. 자료가 짧으면 None."""
+    if len(d) < 400:
+        return None
+    K = lambda s: s                                             # noqa: E731 (04:19 강조는 머리 한 줄만)
+    I = lambda s, k: ""                                         # noqa: E731
+    cur = "달러" if mkt == "미국" else "원"
+    fp = lambda x: (f"{_nice(x):,.0f}" if mkt == "한국" or _nice(x) >= 100 else f"{_nice(x):,.1f}") + cur   # noqa: E731
+    W, M = agg(d, "W-FRI"), agg(d, "ME")
+    c = float(d["c"].iloc[-1])
+    cv, bs, A, B, lag = _ichi(W, "W-FRI")
+    wm, wsg, wh = _macd(W["c"])
+    wr, wrs = _rsi(W["c"])
+    w30 = W["c"].rolling(30).mean()
+    P = []
+    # 0. 미국 기업·ETF: 130주선 (대표님 12/15 04:44 "강한 것들은 반드시 그 위에서 노는 경향" → 이 이야기로 풀어 감)
+    w130 = W["c"].rolling(130).mean()
+    t130, near130 = None, None
+    if mkt == "미국" and w130.notna().sum() >= 26:
+        ok_ = w130.notna()
+        ab = (W["c"] > w130)[ok_]
+        share = float(ab.mean())
+        yrs, st_ = [], []
+        for dt_, v in list(ab.items()) + [(None, True)]:
+            if not v:
+                st_.append(dt_)
+            else:
+                if len(st_) >= 8:   # 두 달(8주) 넘게 아래에 머문 구간의 모든 해
+                    yrs += list(range(st_[0].year, st_[-1].year + 1))
+                st_ = []
+        yrs = sorted(set(yrs))
+        a130 = c > w130.iloc[-1]
+        gap = c / w130.iloc[-1] - 1
+        r130 = 0
+        for v in (W["c"] > w130).iloc[::-1]:
+            if v == a130:
+                r130 += 1
+            else:
+                break
+        t130 = ("상향 돌파" if a130 else "하향 이탈") if r130 <= 2 else None
+        near130 = a130 and gap < 0.03
+        how = "거의 언제나" if share > 0.85 else "대부분" if share > 0.65 else "절반쯤" if share > 0.4 else "대부분 아래에 있었고, 위에 있었던 때는 일부"
+        y0 = w130.first_valid_index().year
+        grp = []
+        for y in yrs:
+            if grp and y == grp[-1][1] + 1:
+                grp[-1][1] = y
+            else:
+                grp.append([y, y])
+        yl = "·".join(f"{a}" if a == b else f"{a}~{b}" for a, b in grp)
+        below = (f"두 달 넘게 아래로 내려가 머문 것은 {yl}년{'뿐' if len(grp) <= 2 and share > 0.65 else ''}이었습니다." if 0 < len(grp) <= 4 else
+                 "두 달 넘게 아래로 내려가 머문 적이 없습니다." if not grp else "여러 해에 걸쳐 아래로 자주 내려갔습니다.")
+        s = f"강한 종목은 130주선 위에서 놀고, 130주선 아래로 내려가면 큰 흐름이 꺾입니다. {_j(name, '은', '는')} 130주선이 생긴 {y0}년 이후 {how} 그 위에 있었고, {below} "
+        if a130:
+            s += ("지금은 130주선 위에 있지만 선에 바짝 붙어 있어, 그 선을 지지로 시험하는 자리입니다." if gap < 0.03 else
+                  "지금은 130주선 조금 위에 있습니다." if gap < 0.12 else "지금은 130주선보다 한참 위에 있어 강한 자리에 있습니다.")
+            if r130 <= 2:
+                s += " 막 다시 올라섰습니다."
+        else:
+            s += "지금은 130주선 아래에 있어, 강한 종목의 자리에서 벗어나 있습니다." + (" 막 내려왔습니다." if r130 <= 2 else "")
+        P.append(["130주 이동평균선", "w130", s])
+    # 1. 주봉: 30주선의 과거와 지금
+    x = pd.DataFrame({"r": W["c"].pct_change().shift(-1), "a": W["c"] > w30}).iloc[-156:-1].dropna()
+    ra, rb = x.loc[x["a"], "r"].mean(), x.loc[~x["a"], "r"].mean()
+    above = c > w30.iloc[-1]
+    run = 0
+    for v in (W["c"] > w30).iloc[::-1]:
+        if v == above:
+            run += 1
+        else:
+            break
+    if ra > 0 > rb:
+        hist = f"최근 3년 동안 {_j(name, '은', '는')} {K('30주선을 타고 갈 때는 올랐고, 30주선 아래로 내려오면 하락세')}였습니다."
+    elif ra > rb:
+        hist = f"최근 3년 동안 30주선 위에 있을 때가 아래에 있을 때보다 흐름이 좋았습니다."
+    else:
+        hist = f"최근 3년 동안은 30주선 위아래와 흐름이 잘 맞지 않았습니다."
+    now = (f"지금은 {K('30주선 위')}에 있습니다" + (" — 막 올라섰습니다." if run <= 3 else ".")) if above else \
+          (f"지금은 {K('30주선 아래')}에 있습니다" + (" — 막 내려왔습니다." if run <= 3 else "."))
+    P.append(["30주 이동평균선", "w30", f"{hist} {now}"])
+    # 2. 주봉: 지지·저항과 구름대
+    LV = [z for z in _levels(W) if z[1] >= 2]
+    lv = min(LV, key=lambda z: abs(z[0] - c) / c - z[1] * 0.01)[0] if LV else None
+    top, bot = max(A.loc[W.index[-1]], B.loc[W.index[-1]]), min(A.loc[W.index[-1]], B.loc[W.index[-1]])
+    if lv:
+        gap = abs(c / lv - 1)
+        how = "바로 근처" if gap < 0.015 else "조금" if gap < 0.06 else "꽤" if gap < 0.15 else "한참"
+        P.append(["지지선 · 저항선", "lv", f"주봉을 보면 {K(fp(lv) + ' 부근')}이 지지선이자 저항선 역할을 해 왔습니다. 지금은 그보다 {how}{'' if how == '바로 근처' else (' 위' if c > lv else ' 아래')}에 있습니다."])
+    s = ""
+    ok_line = cv.iloc[-1] > bs.iloc[-1]
+    if c > top:
+        s += f"{I('일목균형표', 'ic')}<br>{K('구름대를 뚫고 올라서 있고')}, " + ("전환선도 기준선 위에 있어 흐름이 좋습니다." if ok_line else "다만 전환선이 기준선 아래로 내려와 힘이 빠지는 중입니다.")
+    else:
+        s += f"{I('일목균형표', 'ic')}<br>{K('구름대는 ' + ('안에 들어와 있지만 아직 뚫고 나가지 못했습니다' if c > bot else '아직 뚫지 못했습니다'))}. " + \
+             (f"그래도 {K('전환선이 기준선보다 위')}에 있어 아주 나쁜 흐름은 아닙니다." if ok_line else "전환선도 기준선 아래에 있어 아직 약합니다.")
+    up_w = wm.iloc[-1] > wm.iloc[-2]
+    P.append(["일목균형표", "ic", s.replace("<br>", "")])
+    s = f"0선 {'위' if wm.iloc[-1] > 0 else '아래'}에서 {K('올라가는 중' if up_w else '내려가는 중')}입니다."
+    P.append(["주봉 MACD", "wm", s])
+    # 3. 비교
+    r3 = lambda z: float(fr[z]["c"].iloc[-1] / fr[z]["c"].iloc[-64] - 1)   # noqa: E731
+    me = r3(t)
+    pn = [p for p in peers if p in fr]
+    if pn:
+        pr = np.mean([r3(p) for p in pn])
+        lab = "·".join(p if mkt == "미국" else NAMES.get(p, p) for p in pn)
+        fall = all(fr[p]["c"].iloc[-1] < fr[p]["c"].rolling(150).mean().iloc[-1] for p in pn)
+        s = f"함께 움직이는 {K(lab)}(최근 1년 하루 등락이 가장 비슷한 종목)와 비교하면, 최근 3개월 동안 {_j(name, '이', '가')} " + \
+            (K("덜 빠졌습니다") if me > pr and me < 0 else K("더 올랐습니다") if me > pr else K("더 빠졌습니다") if me < 0 else K("덜 올랐습니다")) + ". " + \
+            (f"{_j(lab, '은', '는')} 150일선 아래로 흘러내리는 중입니다. " if fall else "")
+        s += f"{IXN[mkt]}보다는 {K('강했습니다' if me > r3(ixt) else '약했습니다')}."
+        P.append(["함께 움직이는 종목과 비교", "cmp", s])
+    # 4. 월봉
+    m5, m20, m60 = (M["c"].rolling(n).mean() for n in (5, 20, 60))
+    a, b, e = m5.iloc[-1], m20.iloc[-1], m60.iloc[-1]
+    if a > b > e:
+        s = f"월봉은 {K('정배열')}(5개월선 > 20개월선 > 60개월선)입니다."
+    elif a < b < e:
+        s = f"월봉은 {K('역배열')}입니다. 큰 흐름이 아직 아래를 향합니다."
+    else:
+        near = abs(a / b - 1) < 0.04 and m5.iloc[-1] > m5.iloc[-2]
+        s = f"월봉은 {K('아직 정배열이 아닙니다')}." + (f" 다만 5개월선이 20개월선에 바짝 붙어 올라오고 있어 {K('곧 정배열')}이 될 수 있습니다." if near and b > e else "")
+    hi, lo = d["h"].iloc[-252:].max(), d["l"].iloc[-252:].min()
+    if c / hi - 1 < -0.15 and c / lo - 1 > 0.08:
+        s += f"<br>최근 1년 동안 {K('크게 올랐다가 크게 떨어진 뒤')}, 바닥에서 다시 올라오는 중입니다."
+    elif c / hi - 1 > -0.05:
+        s += f"<br>1년 최고가 바로 아래에 있습니다."
+    P.append(["월봉 이동평균", "mon", s.replace("<br>", " ")])
+    # 5. 일봉
+    dm, dsg, dh = _macd(d["c"])
+    rising = dh.iloc[-1] > dh.iloc[-2] > dh.iloc[-3]
+    falling = dh.iloc[-1] < dh.iloc[-2] < dh.iloc[-3]
+    s = f"{I('일봉 MACD', 'mc')}<br>" + (K("단기적으로 슬슬 올라가고 있습니다") if rising else K("아직 꺾여 내려오고 있습니다") if falling else "방향을 정하지 못하고 있습니다") + \
+        f" (0선 {'위' if dm.iloc[-1] > 0 else '아래'})."
+    P.append(["일봉 MACD", "dmc", s.replace("<br>", "")])
+    # 6. 보조지표
+    cc = d["c"].values.astype(float)
+    hh, ll, vv = d["h"].values.astype(float), d["l"].values.astype(float), d["v"].values.astype(float)
+    bu, bm, bl = ta.BBANDS(cc, 20, 2, 2)
+    k_, d_ = ta.STOCH(hh, ll, cc, 14, 3, 0, 3, 0)
+    adx, pdi, mdi = ta.ADX(hh, ll, cc, 14), ta.PLUS_DI(hh, ll, cc, 14), ta.MINUS_DI(hh, ll, cc, 14)
+    obv = ta.OBV(cc, vv)
+    obm = pd.Series(obv).rolling(20).mean().values
+    pb = (cc[-1] - bl[-1]) / (bu[-1] - bl[-1])
+    IND = [
+        ["볼린저 밴드", "bb", ("밴드 " + K("하단 가까이") + " 내려와 있고" if pb < 0.2 else "밴드 " + K("상단 가까이") + " 붙어 있고" if pb > 0.8 else "밴드 가운데 부근이고")
+         + (", 밴드가 넓어져 흔들림이 큰 상태입니다." if (bu - bl)[-1] > np.nanmean((bu - bl)[-63:]) * 1.3 else ", 밴드 폭은 보통입니다.")],
+        ["스토캐스틱", "st", (K("침체 구간") if k_[-1] < 20 else K("과열 구간") if k_[-1] > 80 else "중간 구간") + "이고, " + ("%K가 %D 위로 올라와 있습니다." if k_[-1] > d_[-1] else "%K가 %D 아래에 있습니다.")],
+        ["DMI · ADX", "dm", (K("뚜렷한 추세가 없습니다") + "(ADX 20 아래)." if adx[-1] < 20 else K(("상승" if pdi[-1] > mdi[-1] else "하락") + " 추세가 뚜렷합니다") + ".")],
+        ["OBV", "ob", ("거래량 흐름이 " + K("가격을 받쳐 주고 있습니다") if obv[-1] > obm[-1] else "거래량 흐름은 " + K("아직 약합니다")) + "."],
+    ]
+    # 7. 지켜볼 것
+    yh = d["h"].iloc[-504:].max()
+    s = f"{K('일목 구름대(약 ' + fp(top) + ')를 뚫고 올라갈지')}" if c < top else f"{K('구름대 위(약 ' + fp(top) + ')에서 버틸지')}"
+    s += f", {K(_j('지지선 ' + fp(lv), '을', '를') + ' 지킬지')}" if lv and c > lv else (f", {K(_j('저항선 ' + fp(lv), '을', '를') + ' 넘을지')}" if lv else "")
+    s += " 지켜봐야 합니다."
+    if c < yh * 0.9:
+        s += f"<br>그 위로는 {K('예전 최고점 약 ' + fp(yh))}{'이' if _j(fp(yh), 'x', 'y')[-1] == 'x' else '가'} 다음 고비입니다."
+    WATCH = s.replace("<br>", " ")
+    # 그래프 자료 (주봉 2년 + 앞 26주 구름, 월봉 3년, 비교 6개월, 일봉 보조지표 6개월)
+    n0 = W.index[-110]
+    cut = lambda z: z[z.index >= n0]   # noqa: E731
+    Wv = cut(W)
+    g = {"w": {"t": _dt(Wv.index), "o": ser(Wv["o"]), "h": ser(Wv["h"]), "l": ser(Wv["l"]), "c": ser(Wv["c"]),
+               "cv": ser(cut(cv)), "bs": ser(cut(bs)), "lag": ser(cut(lag)), "w30": ser(cut(w30)),
+               "ta": _dt(cut(A).index), "A": ser(cut(A)), "B": ser(cut(B)),
+               "m": ser(cut(wm)), "s": ser(cut(wsg)), "hs": ser(cut(wh)), "r": ser(cut(wr), 1), "rs": ser(cut(wrs), 1),
+               "lv": R(lv) if lv else None}}
+    Mv = M.iloc[-36:]
+    g["m"] = {"t": _dt(Mv.index), "o": ser(Mv["o"]), "h": ser(Mv["h"]), "l": ser(Mv["l"]), "c": ser(Mv["c"]),
+              "m5": ser(m5.iloc[-36:]), "m20": ser(m20.iloc[-36:]), "m60": ser(m60.iloc[-36:])}
+    cmp = [t] + pn + [ixt]
+    base = d.index[-126]
+    g["c"] = {"n": [(z if mkt == "미국" else NAMES.get(z, z)) if not z.startswith("^") else IXN[mkt] for z in cmp],
+              "s": [[_dt(fr[z]["c"][fr[z].index >= base].index), ser(fr[z]["c"][fr[z].index >= base] / fr[z]["c"][fr[z].index >= base].iloc[0] * 100, 1)] for z in cmp]}
+    q = slice(-126, None)
+    g["i"] = {"t": _dt(d.index[q]), "c": ser(cc[q]), "bu": ser(bu[q]), "bm": ser(bm[q]), "bl": ser(bl[q]), "k": ser(k_[q], 1), "d": ser(d_[q], 1),
+              "adx": ser(adx[q], 1), "pdi": ser(pdi[q], 1), "mdi": ser(mdi[q], 1), "obv": ser(obv[q], 0), "obm": ser(obm[q], 0)}
+    # 머리 한 줄: 가장 중요한 변화 하나만 (대표님 12/15 04:19 "META 차트 분석 : 주봉 기준 MACD 상승 전환" 처럼)
+    sl_up = wm.iloc[-1] > wm.iloc[-2]            # MACD 선 기울기 (Appel)
+    wturn = sl_up != (wm.iloc[-2] > wm.iloc[-3])
+    if t130:
+        hd = "주봉 기준 130주선 " + t130
+    elif wturn:
+        hd = "주봉 기준 MACD " + ("상승 전환" if sl_up else "하락 전환")
+    elif near130:
+        hd = "주봉 기준 130주선 지지 시험"
+    elif run <= 1:
+        hd = "주봉 기준 30주선 " + ("상향 돌파" if above else "하향 이탈")
+    elif c > top and (W["c"].iloc[-2] <= max(A.loc[W.index[-2]], B.loc[W.index[-2]])):
+        hd = "주봉 기준 일목 구름대 상향 돌파"
+    elif lv and abs(c / lv - 1) < 0.03:
+        hd = f"주봉 기준 지지·저항선 {fp(lv)} 부근"
+    else:
+        hd = "주봉 기준 " + ("30주선 위 " if above else "30주선 아래 ") + ("MACD 상승 중" if sl_up else "MACD 하락 중")
+    if mkt == "미국" and w130.notna().sum() >= 26:
+        Wl = W.iloc[-260:]
+        g["w130"] = {"t": _dt(Wl.index), "o": ser(Wl["o"]), "h": ser(Wl["h"]), "l": ser(Wl["l"]), "c": ser(Wl["c"]),
+                     "m": ser(w130.iloc[-260:]), "m30": ser(w30.iloc[-260:])}
+    for nm_, k_i, tx in IND:
+        P.append([nm_, k_i, tx])
+    g["i"].update({"dm": ser(dm.iloc[-126:]), "ds": ser(dsg.iloc[-126:]), "dh": ser(dh.iloc[-126:])})
+    return {"head": hd, "p": P, "watch": WATCH, "g": g}

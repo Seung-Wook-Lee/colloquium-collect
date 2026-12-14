@@ -555,7 +555,7 @@ def main():
             if s6:
                 sec["6"], c6 = s6   # 센터 칸에는 넣지 않고 아래 인물 칸에서만 엶 (대표님 12/15 04:01)
                 staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장",
-                                      f"주봉 2단계 {len(summ['s2'])}/{summ['n']} · 의견 {summ['op']}종목", "#111111,#4b5563", 6))
+                                      f"이번 주 주봉 MACD 상승 전환 {len(summ['turn'])}종목", "#111111,#4b5563", 6))
         staff.append(P.person("孫", "손기자님", "Reporter Son", "뉴스 · 준비 중", "—", "#7c2d12,#c2410c"))
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
