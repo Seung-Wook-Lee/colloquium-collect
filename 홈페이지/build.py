@@ -331,13 +331,10 @@ def section_chart(T, figs, lines, cc=None):
     return P.section(3, "Chart Center", body), card
 
 
-def section_flow(Fd, now):
+def section_flow(Fd):
     cta = Fd["cta"]
-    b_cta = P.line(cta, "CTA (σ, 점선 −3σ·+3σ)", "σ", [-3.0, 3.0], 3, now)
-    b_ratio = P.line(Fd["ratio"], "자산운용사 순매수 비율 (%)", "%", None, 3, now)
     dg = Fd["dg"]
     dg20 = (dg / dg.shift(20) - 1) * 100 if len(dg) else dg
-    b_dg = P.line(dg, "SPDR 업종 ETF 방어(XLP·XLU·XLV) ÷ 성장(XLK·XLY·XLC)", "", None, 3, now)
     c_last = cta.dropna().iloc[-1] if len(cta.dropna()) else np.nan
     RG, IX = Fd.get("regime", {}), Fd.get("ix", {})
     rg_g = ""
@@ -392,7 +389,7 @@ def section_flow(Fd, now):
             + "<h4>기준</h4>" + P.rules(X.FLOW_US + [(a, b) for a, b in X.FLOW_KR]))
     card = P.card(4, "Flow Analysis Center", f"{P.num(c_last, '{:.1f}')}σ", "", "CTA (미국장 먼저)",
                   [("한국장", f"{kr_n} · {kr_sub}")])
-    return P.section(4, "Flow Analysis Center", body), card, [b for b in (b_cta, b_ratio, b_dg) if b]
+    return P.section(4, "Flow Analysis Center", body), card, []
 
 
 def section_quant(tabs, w):
@@ -517,7 +514,7 @@ def main():
             cta_df = None
         Lg = val.get("M10")
         Fd = safe("수급", X.flow, U, L, Cl, cta_df, Lg if Lg is not None else pd.Series(dtype=float))
-        s4 = safe("수급 화면", section_flow, Fd, NOW) if Fd else None
+        s4 = safe("수급 화면", section_flow, Fd) if Fd else None
         if s4:
             sec["4"], c4, pg4 = s4
             cards.append(c4)

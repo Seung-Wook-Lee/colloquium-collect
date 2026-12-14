@@ -70,25 +70,6 @@ def bars(k, name, rule, s, lit, now):
     return png(fig)
 
 
-def line(s, title, unit="", ref=None, years=3, now=None):
-    s = s.dropna()
-    if s.empty:
-        return ""
-    if now is not None:
-        s = s[s.index >= now - pd.DateOffset(years=years)]
-    if s.empty:
-        return ""
-    fig, ax = plt.subplots(figsize=(7.2, 2.6))
-    ax.plot(s.index, s.values, color=INK, lw=1.3)
-    for y in (ref or []):
-        ax.axhline(y, color=RED, lw=1, ls=(0, (4, 3)))
-    ax.set_title(title, loc="left", fontsize=11, fontweight="bold")
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.grid(axis="y", color="#eee")
-    ax.text(1, 1.02, f"{s.index[-1]:%Y-%m-%d}  {s.iloc[-1]:.2f}{unit}", transform=ax.transAxes, ha="right", fontsize=9)
-    return png(fig)
-
-
 def lw(s, name, unit="", dec=2, kind="band", ref=None, band=None, reg=None, years=3, big=None):
     """커서를 대면 값이 뜨는 그래프 자리 (ui/chart.js lwDraw). 자료는 5년만 실음, 처음 보이는 기간 = years"""
     s = s.dropna()
