@@ -200,3 +200,26 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #ran .neth{font-size:.82rem;font-weight:700;color:#e5e7eb}#ran .neth small{display:block;font-weight:400;color:#9aa3b5;font-size:.7rem;margin-top:2px}
 #ran .netg{flex:1;min-height:0}
 @media(max-width:900px){#ran .rlist{grid-template-columns:minmax(0,1fr)}}
+/* 12/15 04:43 목록 = 한눈에 보이는 표, 목차 = 인덱스 */
+#ran .rlist{display:block;background:none;border:0;padding:0;margin:0 0 16px}
+#ran .utab{background:#fff;border:1px solid #e3e6ea;border-radius:10px;padding:12px 16px 10px}
+#ran .uth{display:flex;align-items:baseline;gap:12px;border-bottom:2px solid #1f2937;padding-bottom:6px;margin-bottom:4px}
+#ran .uth b{font:700 .95rem 'Libre Baskerville',Georgia,serif;color:#111}#ran .uth span{font-size:.72rem;color:#8a9099}
+#ran .ucols{columns:5 200px;column-gap:22px;column-rule:1px solid #eef0f3}
+#ran .ug{break-after:avoid;font-size:.68rem;font-weight:700;color:#0b5a35;letter-spacing:.05em;padding:8px 0 3px;border-bottom:1px solid #cfd5dc}
+#ran .utab button{break-inside:avoid;display:grid;grid-template-columns:minmax(0,1fr) auto 52px;gap:6px;align-items:center;width:100%;height:23px;border:0;border-bottom:1px solid #f1f3f5;
+  background:none;padding:0 4px;font:inherit;font-size:.78rem;color:#1f2937;cursor:pointer;text-align:left}
+#ran .utab .un{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ran .utab .uc{font-size:.72rem;color:#6b7280;font-variant-numeric:tabular-nums}
+#ran .utab .uk{font-size:.72rem;text-align:right;font-variant-numeric:tabular-nums}#ran .utab .uk.pos{color:#e0313b}#ran .utab .uk.neg{color:#1f5fd6}
+#ran .utab button:hover{background:#f4f6f8}#ran .utab button.on{background:#0b5a35;color:#fff}#ran .utab button.on .uc,#ran .utab button.on .uk{color:#fff}
+#ran .utab button.x{color:#b8bcc4}
+#ran .rnav{display:block;background:#fafbfc;border:1px solid #e6e8ec;border-left:3px solid #0b5a35;border-radius:6px;padding:10px 16px 8px;margin:10px 0 18px}
+#ran .rnav .rnh{font:700 .8rem 'Libre Baskerville',Georgia,serif;color:#111;margin-bottom:4px}
+#ran .rnav ol{list-style:none;margin:0;padding:0;columns:3 220px;column-gap:24px}
+#ran .rnav li{break-inside:avoid}
+#ran .rnav a{display:flex;align-items:baseline;gap:8px;padding:3px 0;font-size:.8rem;color:#1f2937;cursor:pointer;text-decoration:none;border:0;background:none;border-radius:0}
+#ran .rnav a em{font-style:normal;width:14px;color:#0b5a35;font-weight:700;font-size:.75rem}
+#ran .rnav a small{color:#8a9099;font-size:.7rem}
+#ran .rnav a:hover{color:#0b5a35;text-decoration:underline}
+#ran .utab button{grid-template-columns:minmax(0,1fr) 54px;height:24px;font-size:.8rem}

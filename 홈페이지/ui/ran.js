@@ -12,23 +12,11 @@ window.ranDraw = function (root, J) {
   const list = root.querySelector('.rlist'), box = root.querySelector('.rbody');
   const STG = {1: '1단계', 2: '2단계', 3: '3단계', 4: '4단계'};
   const groups = [['미국 기업', r => r.m === '미국' && !r.e], ['미국 ETF', r => r.m === '미국' && r.e], ['한국 기업', r => r.m === '한국' && !r.e], ['한국 ETF', r => r.m === '한국' && r.e]];
-  // 목록 (대표님 12/15 04:31~04:32): 왼쪽 노란 줄 공책 목록(묶음별 이름·종가·3개월 등락) + 오른쪽 별자리 지도(상관관계 선, 별을 누르면 보고서)
+  // 목록 (대표님 12/15 04:43): 별자리·공책 뺌 → 50종목이 스크롤 없이 한눈에 보이는 표 (묶음별, 이름·종가·3개월 등락)
   const ch3 = r => { const c = ((r.daily || {}).c || []).filter(v => v != null); return c.length > 63 ? (c[c.length - 1] / c[c.length - 64] - 1) * 100 : null; };
-  list.innerHTML = `<div class="pad"><div class="padh">Universe 50</div>${groups.map(([g, f]) => `<div class="padg">${g}</div>` + J.reps.filter(f).map(r => { const k = ch3(r);
-      return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}"><span>${esc(nm(r))}</span><i class="${k == null ? '' : k >= 0 ? 'pos' : 'neg'}">${r.none ? '—' : fx(r, r.close) + (k == null ? '' : ' · ' + pc(k))}</i></button>`; }).join('')).join('')}</div>
-    <div class="net"><div class="neth">Correlation Map <small>최근 1년 하루 등락이 닮은 종목끼리 선으로 이었습니다 (Mantegna 1999 최소 신장 트리 + 상관 0.7 넘는 짝). 별을 누르면 보고서가 열립니다.</small></div><div class="netg"></div></div>`;
+  list.innerHTML = `<div class="utab"><div class="uth"><b>Universe 50</b><span>종목 · 최근 3개월 등락 — 누르면 보고서가 열립니다</span></div><div class="ucols">${groups.map(([g, f]) => `<div class="ug">${g}</div>` + J.reps.filter(f).map(r => { const k = ch3(r);
+      return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}"><span class="un">${esc(nm(r))}</span><span class="uk ${k == null ? '' : k >= 0 ? 'pos' : 'neg'}">${k == null ? '' : pc(k)}</span></button>`; }).join('')).join('')}</div></div>`;
   list.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b && !b.classList.contains('x')) show(b.dataset.t); });
-  const netDraw = () => { const N = J.net, el = list.querySelector('.netg'); if (!N || !el || !window.Plotly) return;
-    const ex = [], ey = [], ex2 = [], ey2 = [];
-    N.e.forEach(([a, b, rho]) => { const X = rho >= .7 ? ex2 : ex, Y = rho >= .7 ? ey2 : ey; X.push(N.x[a], N.x[b], null); Y.push(N.y[a], N.y[b], null); });
-    const rep = t => J.reps.find(z => z.t === t) || {}, col = t => { const r = rep(t); return r.m === '한국' ? (r.e ? '#ffb4a8' : '#ff6b5e') : (r.e ? '#bcd4ff' : '#ffe37a'); };
-    Plotly.newPlot(el, [{type: 'scatter', mode: 'lines', x: ex, y: ey, line: {color: 'rgba(170,190,230,.28)', width: 1}, hoverinfo: 'skip'},
-      {type: 'scatter', mode: 'lines', x: ex2, y: ey2, line: {color: 'rgba(200,215,255,.7)', width: 1.6}, hoverinfo: 'skip'},
-      {type: 'scatter', mode: 'markers+text', x: N.x, y: N.y, customdata: N.t, text: N.t.map(t => nm(rep(t))), textposition: 'top center', textfont: {size: 10, color: '#d8dee9'},
-       marker: {size: 10, color: N.t.map(col), line: {color: 'rgba(255,255,255,.9)', width: 1.2}}, hovertemplate: '%{text}<extra></extra>'}],
-      {margin: {l: 6, r: 6, t: 6, b: 6}, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', showlegend: false, hovermode: 'closest', dragmode: false,
-       xaxis: {visible: false, fixedrange: true, range: [-.06, 1.06]}, yaxis: {visible: false, fixedrange: true, range: [-.06, 1.08]}, font: {family: 'Noto Sans KR, sans-serif'}}, {displayModeBar: false, responsive: true});
-    el.on('plotly_click', d => { const t = d.points[0].customdata; if (t && !rep(t).none) show(t); }); };
 
   const LW = window.LightweightCharts;
   const base = (el, h, extra) => LW.createChart(el, Object.assign({height: h, width: el.clientWidth, layout: {background: {color: 'transparent'}, textColor: '#333', fontFamily: 'Noto Sans KR, sans-serif', attributionLogo: false},
@@ -81,7 +69,8 @@ window.ranDraw = function (root, J) {
       return out.flatMap(z => [L(z.t, z.a, 'rgba(0,0,0,0)', 0), Object.assign(L(z.t, z.b, 'rgba(0,0,0,0)', 0), {fill: 'tonexty', fillcolor: z.k ? 'rgba(80,200,220,.30)' : 'rgba(240,150,150,.30)'})]); };
     const wx = [w.t[0], w.ta[w.ta.length - 1]];
     S.p.forEach((x, i) => { const k = x[1];
-      if (k === 'w30') draw(i, [cand(w), L(w.t, w.w30, '#111', 2)]);
+      if (k === 'w130' && S.g.w130) { const z = S.g.w130; draw(i, [cand(z), L(z.t, z.m30, '#9aa0a8', 1), L(z.t, z.m, '#111', 2.2)]); }
+      else if (k === 'w30') draw(i, [cand(w), L(w.t, w.w30, '#111', 2)]);
       else if (k === 'lv') draw(i, [L(w.t, w.c, '#374151', 1.4)], {shapes: w.lv ? [H(w.lv, '#111', 'dash')] : []});
       else if (k === 'ic') draw(i, [...cloud(), cand(w), L(w.t, w.cv, '#0b5a4a', 1.2), L(w.t, w.bs, '#e0313b', 1.2)], {xaxis: Object.assign({}, ax, {range: wx, rangeslider: {visible: false}, showgrid: false})});
       else if (k === 'wm') draw(i, [bars(w.t, w.hs), L(w.t, w.m, '#0b5a4a', 1.3), L(w.t, w.s, '#e0313b', 1.3)], {shapes: [H(0, '#c4c8ce', 'solid')]});
@@ -97,8 +86,7 @@ window.ranDraw = function (root, J) {
   }
   function show(t, quiet) {
     box.dataset.t = t;
-    list.querySelectorAll('.pad button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-    const ng = list.querySelector('.netg'); if (ng && ng.data && J.net) Plotly.restyle(ng, {'marker.size': [J.net.t.map(z => z === t ? 18 : 10)], 'marker.line.color': [J.net.t.map(z => z === t ? '#ffd400' : 'rgba(255,255,255,.9)')], 'marker.line.width': [J.net.t.map(z => z === t ? 3 : 1.2)]}, [2]);
+    list.querySelectorAll('.utab button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
     const r = J.reps.find(x => x.t === t);
     charts = []; if (ro) ro.disconnect();
     if (!r || r.none) { box.innerHTML = `<p class="rmsg">${esc(r ? nm(r) : t)}: 드라이브에 가격 자료가 없거나 30거래일이 안 되어 보고서를 만들지 않았습니다(결측).</p>`; return; }
@@ -113,7 +101,7 @@ window.ranDraw = function (root, J) {
     const on = r.rec.filter(x => x.on);
     box.innerHTML = `<div class="rhd2"><div><div class="rh1">${esc(nm(r))} 차트 분석 <span>:</span> ${esc(r.S ? r.S.head : '')}</div><span class="rt">${esc(r.n)} · ${esc(r.t)} · ${esc(r.m)}</span></div>
       <div class="rp"><b>${fx(r, c0)}</b> <span class="${r.chg >= 0 ? 'pos' : 'neg'}">${pc(r.chg, 2)}</span><span class="rd">자료 기준 ${esc(r.date)} 종가</span></div></div>
-      <div class="rnav"><span class="go">바로 가기</span>${['Summary', '1 Signal Record', '2 Price Structure', '3 Trend Stage', '4 Relative Rotation', '5 Momentum', '6 Historical Analogs', '7 Risk / Reward', '8 Limits'].map((s, i) => `<a data-i="${i}">${s}</a>`).join('')}</div>>
+      <div class="rnav"><div class="rnh">Contents</div><ol>${[['Summary','요약'],['Signal Record','신호 기록부'],['Price Structure','가격 구조'],['Trend Stage','추세 단계'],['Relative Rotation','상대 회전'],['Momentum','모멘텀'],['Historical Analogs','닮은 과거 장면'],['Risk / Reward','위험과 보상'],['Limits','한계']].map(([e, k], i) => `<li><a data-i="${i}"><em>${i || '·'}</em>${e}<small>${k}</small></a></li>`).join('')}</ol></div>
       <section class="sum"><h3>Summary</h3>${summ(r)}</section>
       <section><h3><span class="no">1</span>Signal Record<small>신호 기록부</small></h3><p class="intro">이 종목의 지난 10년 동안 보조지표와 캔들 모양이 보낸 신호마다, 신호가 나온 날 샀다면 1·3·6개월 뒤에 실제로 올랐는지를 센 기록입니다. 왼쪽 그림에서 점 하나가 신호 하나이고, <b>오른쪽 위로 갈수록 이 종목에서 잘 맞았던 신호</b>입니다(오른쪽 = 6개월 뒤 오른 비율이 높음, 위 = 평균 수익이 큼). 빨간 점은 최근 5거래일 안에 다시 켜진 신호입니다. 오른쪽 표는 잘 맞았던 신호 순서, 아래 표는 지금 켜져 있는 신호입니다.</p><p class="sub">${esc(nm(r))} 2016~ · 신호 뒤 1·3·6개월 절대 수익 · 같은 신호 20거래일 안 반복은 한 번으로 셈</p>
         <div class="g2e"><div class="rc"><div class="ct">매수 쪽 신호별 6개월 뒤 상승 비율과 평균 수익</div><div class="dots" style="height:400px"></div><div class="cn">점 크기 = 발생 횟수. 빨간 점 = 최근 5거래일 안에 켜진 신호. 8번 이상 난 신호만.</div></div>
@@ -253,6 +241,5 @@ window.ranDraw = function (root, J) {
     if (!quiet) box.scrollIntoView({behavior: 'smooth', block: 'start'});
   }
   const first = J.reps.find(x => x.op && !x.none) || J.reps.find(x => !x.none && !x.short);
-  netDraw();
   if (first) show(first.t, true);
 };

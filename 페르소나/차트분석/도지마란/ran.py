@@ -424,34 +424,6 @@ def rrg(fr, U):
 NAMES = {}
 
 
-def network(fr, U):
-    """별자리 지도: 1년 하루 수익률 상관 → 거리 sqrt(2(1-ρ)) → 최소 신장 트리 (Mantegna 1999) + 자리 잡기(힘 배치)"""
-    from scipy.sparse.csgraph import minimum_spanning_tree
-    ts = [t for t in U["티커"] if t in fr and len(fr[t]) > 260]
-    R_ = pd.DataFrame({t: fr[t]["c"] for t in ts}).iloc[-260:].pct_change().corr(min_periods=120).fillna(0).values
-    D = np.sqrt(np.clip(2 * (1 - R_), 0, None))
-    T = minimum_spanning_tree(D).toarray()
-    ed = [(i, j) for i in range(len(ts)) for j in range(len(ts)) if T[i, j] > 0]
-    mst = list(ed)
-    ed += [(i, j) for i in range(len(ts)) for j in range(i + 1, len(ts)) if R_[i, j] > 0.7 and (i, j) not in ed and (j, i) not in ed]
-    rng = np.random.default_rng(7)
-    n = len(ts)
-    P = rng.normal(size=(n, 2))
-    A = np.zeros((n, n))
-    for i, j in mst:   # 자리 잡기는 나무 선만 당김 (겹침 줄이기)
-        A[i, j] = A[j, i] = 1
-    for it in range(600):   # Fruchterman–Reingold
-        dlt = P[:, None, :] - P[None, :, :]
-        dist = np.linalg.norm(dlt, axis=2) + 1e-6
-        rep = (dlt / dist[..., None] ** 2 * 0.2).sum(1)
-        att = -(A[..., None] * dlt * dist[..., None]).sum(1) * 0.6
-        mv = rep + att
-        step = 0.12 * (1 - it / 600) + 0.004
-        P += mv / (np.linalg.norm(mv, axis=1, keepdims=True) + 1e-9) * np.minimum(np.linalg.norm(mv, axis=1, keepdims=True), step)
-    P = (P - P.min(0)) / (P.max(0) - P.min(0) + 1e-9)
-    return {"t": ts, "x": ser(P[:, 0], 3), "y": ser(P[:, 1], 3), "e": [[int(i), int(j), R(R_[i, j], 2)] for i, j in ed]}
-
-
 def report(U, L):
     """유니버스 50종목 보고서 자료 (JSON 문자열) + 첫 화면 칸에 쓸 요약"""
     fr = frames(L)
@@ -518,12 +490,7 @@ def report(U, L):
             "s2": [x["t"] if x["m"] == "미국" else x["n"] for x in ok if x["F"].get("stage") == 2],
             "turn": [x["t"] if x["m"] == "미국" else x["n"] for x in ok if x["F"].get("wturn") and x["F"].get("wslope") == "양"],
             "op": sum(1 for x in ok if x.get("op"))}
-    try:
-        NET = network(fr, U)
-    except Exception as e:   # noqa: BLE001
-        NET = None
-        miss.append(f"도지마 란: 별자리 지도 못 만듦 ({type(e).__name__})")
-    js = json.dumps({"reps": reps, "rrg": RRG, "net": NET}, ensure_ascii=False, separators=(",", ":"), default=lambda o: o.item() if hasattr(o, "item") else str(o)).replace("</", "<\\/")
+    js = json.dumps({"reps": reps, "rrg": RRG}, ensure_ascii=False, separators=(",", ":"), default=lambda o: o.item() if hasattr(o, "item") else str(o)).replace("</", "<\\/")
     return js, summ, miss
 
 
@@ -609,6 +576,52 @@ def summary(t, name, mkt, d, fr, peers, ixt):
     wr, wrs = _rsi(W["c"])
     w30 = W["c"].rolling(30).mean()
     P = []
+    # 0. 미국 기업·ETF: 130주선 (대표님 12/15 04:44 "강한 것들은 반드시 그 위에서 노는 경향" → 이 이야기로 풀어 감)
+    w130 = W["c"].rolling(130).mean()
+    t130, near130 = None, None
+    if mkt == "미국" and w130.notna().sum() >= 26:
+        ok_ = w130.notna()
+        ab = (W["c"] > w130)[ok_]
+        share = float(ab.mean())
+        yrs, st_ = [], []
+        for dt_, v in list(ab.items()) + [(None, True)]:
+            if not v:
+                st_.append(dt_)
+            else:
+                if len(st_) >= 8:   # 두 달(8주) 넘게 아래에 머문 구간의 모든 해
+                    yrs += list(range(st_[0].year, st_[-1].year + 1))
+                st_ = []
+        yrs = sorted(set(yrs))
+        a130 = c > w130.iloc[-1]
+        gap = c / w130.iloc[-1] - 1
+        r130 = 0
+        for v in (W["c"] > w130).iloc[::-1]:
+            if v == a130:
+                r130 += 1
+            else:
+                break
+        t130 = ("상향 돌파" if a130 else "하향 이탈") if r130 <= 2 else None
+        near130 = a130 and gap < 0.03
+        how = "거의 언제나" if share > 0.85 else "대부분" if share > 0.65 else "절반쯤" if share > 0.4 else "대부분 아래에 있었고, 위에 있었던 때는 일부"
+        y0 = w130.first_valid_index().year
+        grp = []
+        for y in yrs:
+            if grp and y == grp[-1][1] + 1:
+                grp[-1][1] = y
+            else:
+                grp.append([y, y])
+        yl = "·".join(f"{a}" if a == b else f"{a}~{b}" for a, b in grp)
+        below = (f"두 달 넘게 아래로 내려가 머문 것은 {yl}년{'뿐' if len(grp) <= 2 and share > 0.65 else ''}이었습니다." if 0 < len(grp) <= 4 else
+                 "두 달 넘게 아래로 내려가 머문 적이 없습니다." if not grp else "여러 해에 걸쳐 아래로 자주 내려갔습니다.")
+        s = f"강한 종목은 130주선 위에서 놀고, 130주선 아래로 내려가면 큰 흐름이 꺾입니다. {_j(name, '은', '는')} 130주선이 생긴 {y0}년 이후 {how} 그 위에 있었고, {below} "
+        if a130:
+            s += ("지금은 130주선 위에 있지만 선에 바짝 붙어 있어, 그 선을 지지로 시험하는 자리입니다." if gap < 0.03 else
+                  "지금은 130주선 조금 위에 있습니다." if gap < 0.12 else "지금은 130주선보다 한참 위에 있어 강한 자리에 있습니다.")
+            if r130 <= 2:
+                s += " 막 다시 올라섰습니다."
+        else:
+            s += "지금은 130주선 아래에 있어, 강한 종목의 자리에서 벗어나 있습니다." + (" 막 내려왔습니다." if r130 <= 2 else "")
+        P.append(["130주 이동평균선", "w130", s])
     # 1. 주봉: 30주선의 과거와 지금
     x = pd.DataFrame({"r": W["c"].pct_change().shift(-1), "a": W["c"] > w30}).iloc[-156:-1].dropna()
     ra, rb = x.loc[x["a"], "r"].mean(), x.loc[~x["a"], "r"].mean()
@@ -729,8 +742,12 @@ def summary(t, name, mkt, d, fr, peers, ixt):
     # 머리 한 줄: 가장 중요한 변화 하나만 (대표님 12/15 04:19 "META 차트 분석 : 주봉 기준 MACD 상승 전환" 처럼)
     sl_up = wm.iloc[-1] > wm.iloc[-2]            # MACD 선 기울기 (Appel)
     wturn = sl_up != (wm.iloc[-2] > wm.iloc[-3])
-    if wturn:
+    if t130:
+        hd = "주봉 기준 130주선 " + t130
+    elif wturn:
         hd = "주봉 기준 MACD " + ("상승 전환" if sl_up else "하락 전환")
+    elif near130:
+        hd = "주봉 기준 130주선 지지 시험"
     elif run <= 1:
         hd = "주봉 기준 30주선 " + ("상향 돌파" if above else "하향 이탈")
     elif c > top and (W["c"].iloc[-2] <= max(A.loc[W.index[-2]], B.loc[W.index[-2]])):
@@ -739,6 +756,10 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         hd = f"주봉 기준 지지·저항선 {fp(lv)} 부근"
     else:
         hd = "주봉 기준 " + ("30주선 위 " if above else "30주선 아래 ") + ("MACD 상승 중" if sl_up else "MACD 하락 중")
+    if mkt == "미국" and w130.notna().sum() >= 26:
+        Wl = W.iloc[-260:]
+        g["w130"] = {"t": _dt(Wl.index), "o": ser(Wl["o"]), "h": ser(Wl["h"]), "l": ser(Wl["l"]), "c": ser(Wl["c"]),
+                     "m": ser(w130.iloc[-260:]), "m30": ser(w30.iloc[-260:])}
     for nm_, k_i, tx in IND:
         P.append([nm_, k_i, tx])
     g["i"].update({"dm": ser(dm.iloc[-126:]), "ds": ser(dsg.iloc[-126:]), "dh": ser(dh.iloc[-126:])})
