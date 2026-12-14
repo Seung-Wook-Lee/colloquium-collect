@@ -1,4 +1,4 @@
-"""홈페이지: 다섯 센터(마켓·밸류·차트·수급·퀀트) 계산 → 예전 잠금 홈페이지(깃허브 페이지)로 올림 + 마켓센터 결과 드라이브 everydaydata 저장
+"""홈페이지: 다섯 센터(마켓·밸류·차트·수급·퀀트)와 도지마 란(차트 분석 페르소나) 계산 → 예전 잠금 홈페이지(깃허브 페이지)로 올림 + 마켓센터 결과 드라이브 everydaydata 저장
 
 모든 코드의 기본 (대표님 12/13·12/14)
   1. 드라이브 창구 접속이 안 되면(접속 실패·HTTP 오류) 딱 1번만 더 해 보고, 그래도 안 되면 멈춘다.
@@ -39,6 +39,9 @@ import cta as C  # noqa: E402
 import page as P  # noqa: E402
 import quant as QT  # noqa: E402
 import turning as TB  # noqa: E402
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "페르소나", "차트분석", "도지마란"))
+import ran as RAN  # noqa: E402  도지마 란 (차트 분석 페르소나)
 
 ROOT = "콜로키움 수집데이터"
 SRC = f"{ROOT}/1_data"
@@ -423,6 +426,15 @@ def section_quant(tabs, w):
     return P.section(5, "Quant Center", body), card
 
 
+def section_ran(js, summ):
+    """6. Dojima Ran: 50종목 목록 + 종목을 누르면 차트 보고서 (대표님 12/14 19:17 '홈페이지에 따로 새 메뉴')"""
+    body = ("<div id='ran'><div class='rlist'></div><div class='rbody'></div></div>"
+            f"<script type='application/json' id='randata'>{js}</script>")
+    card = P.card(6, "Dojima Ran", f"{len(summ['s2'])}", f"/{summ['n']}", "주봉 2단계(상승) 종목 수 (Weinstein)",
+                  [("이번 주 주봉 MACD 상승 전환", " · ".join(summ["turn"]) or "없음"), ("도지마 란의 의견", f"{summ['op']}종목")])
+    return P.section(6, "Dojima Ran", body), card
+
+
 def quant_store(U, Cl, Vo, F):
     """당일 의견만 계산해 하루 파일 everydaydata/QuantCenter_daily_YYYYMMDD.parquet(약 600줄)로 올림.
     큰 저장본은 읽지도 올리지도 않음. 이미 당일 파일이 있으면 계산·올리기 모두 안 함 (대표님 12/14 05:00~05:06)"""
@@ -530,6 +542,15 @@ def main():
         if s5:
             sec["5"], c5 = s5
             cards.append(c5)
+        # ---- 6 도지마 란 (차트 분석 페르소나)
+        rr = safe("도지마 란", RAN.report, U, L)
+        if rr:
+            js, summ, miss = rr
+            MISS.extend(miss)
+            s6 = safe("도지마 란 화면", section_ran, js, summ)
+            if s6:
+                sec["6"], c6 = s6
+                cards.append(c6)
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
         made = f"{NOW:%Y-%m-%d %H:%M}"
