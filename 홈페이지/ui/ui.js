@@ -25,7 +25,7 @@
   const ran = n => {
     // 센터 머리 번호를 새 순서로 (시장 → 수급 → 기업 가치 → 차트 → 퀀트, 대표님 12/15 21:51). 첫 화면 틀은 옛 이름을 갖고 있어 여기서 덮어씀
     const h = document.querySelector("#center h3"); if (h && EN[n]) h.textContent = `${n}. ${EN[n]}`;
-    if (n != 6) return;
+    if (n != 4) return;   // 도지마 란 화면은 차트 센터 안 (대표님 12/15 22:03)
     const el = document.getElementById("ran"), dd = document.getElementById("randata");
     if (!el || !dd || el.dataset.on || !D.ui.lwc || !D.ui.ran) return;
     if (!window.LightweightCharts) { const s = document.createElement("script"); s.textContent = D.ui.lwc; document.head.appendChild(s); }

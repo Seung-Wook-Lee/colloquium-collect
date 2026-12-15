@@ -72,6 +72,43 @@ window.ranDraw = function (root, J) {
     return t + '</p>';
   };
   const fmt = t => String(t || '').replace(BOLD, '<b>$1</b>').replace(/(다\.)\s+/g, '$1<br>');
+  // 큰 그래프: 일봉 1년 / 주봉 3년, 이동평균·거래량·MACD, 마우스를 올리면 그날 값
+  function bigChart(r, q) {
+    const el = q('.cBig'); if (!el) return;
+    const us = r.m === '미국', nd = us ? 2 : 0, pf = {priceFormat: {type: 'price', precision: nd, minMove: nd ? 0.01 : 1}};
+    const KEY = {
+      d: [['ma20', '#0b5a35', '20일선', 1.5], ['ma60', '#dc2626', '60일선', 1.5], ['ma150', '#f59e0b', '150일선', 2.2], ['ma200', '#6b7280', '200일선', 2.2]],
+      w: [['w10', '#0b5a35', '10주선', 1.5], ['w30', '#111', '30주선', 2.4]]};
+    const draw = mode => {
+      ['.cBig', '.cBv', '.cBm'].forEach(s => { const e = q(s); e.innerHTML = ''; });
+      const o = mode === 'd' ? r.daily : r.weekly, t = o.t;
+      const eB = q('.cBig'), eV = q('.cBv'), eM = q('.cBm');
+      eV.style.display = o.v ? '' : 'none';   // 주봉은 거래량 칸 없이
+      const cB = base(eB, 430, {timeScale: {visible: false}}), cV = base(eV, 80, {timeScale: {visible: false}}), cM = base(eM, 110);
+      charts.push([cB, eB], [cV, eV], [cM, eM]);
+      const k = cB.addCandlestickSeries(Object.assign({}, cs, pf)); k.setData(ohlc(o));
+      KEY[mode].forEach(([n, c, , w]) => o[n] && cB.addLineSeries({color: c, lineWidth: w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}).setData(pts(t, o[n])));
+      if (o.v) cV.addHistogramSeries({priceFormat: {type: 'volume'}, priceLineVisible: false, lastValueVisible: false}).setData(t.map((x, i) => ({time: x, value: o.v[i] || 0, color: o.c[i] >= o.o[i] ? 'rgba(224,49,59,.55)' : 'rgba(31,95,214,.55)'})));
+
+      const m = o.m, sg = mode === 'd' ? o.ms : o.s, hs = mode === 'd' ? o.mh : (m || []).map((x, i) => x == null || sg[i] == null ? null : x - sg[i]);
+      cM.addHistogramSeries({priceLineVisible: false, lastValueVisible: false}).setData(t.map((x, i) => hs[i] == null ? null : {time: x, value: hs[i], color: hs[i] >= 0 ? 'rgba(11,90,53,.55)' : 'rgba(190,24,93,.55)'}).filter(Boolean));
+      cM.addLineSeries({color: '#0b5a35', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false}).setData(pts(t, m));
+      cM.addLineSeries({color: '#be185d', lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false}).setData(pts(t, sg));
+      sync(cB, cV); sync(cB, cM);
+      const n = t.length, pad = Math.round(n * 0.06) + 2;
+      [cB, cV, cM].forEach(c => c.timeScale().setVisibleLogicalRange({from: 0, to: n - 1 + pad}));
+      const lg = q('.vlg'), last = n - 1;
+      const show = i => { if (i == null || i < 0 || i >= n) i = last;
+        lg.innerHTML = `<em>${t[i]}</em> 시 ${fx(r, o.o[i])} · 고 ${fx(r, o.h[i])} · 저 ${fx(r, o.l[i])} · 종 <b class="${o.c[i] >= o.o[i] ? 'pos' : 'neg'}">${fx(r, o.c[i])}</b>`; };
+      show(last);
+      cB.subscribeCrosshairMove(p => show(p && p.time ? t.indexOf(p.time) : null));
+      q('.vkey').innerHTML = (mode === 'd' ? '일봉 1년' : '주봉 3년') + ' · ' + KEY[mode].map(([, c, l]) => `<i style="background:${c}"></i>${l}`).join(' ')
+        + (o.v ? ' · 가운데 거래량' : '') + ' · 아래 MACD(초록)·시그널(분홍)·오실레이터 막대';
+    };
+    const vb = q('.vb'); vb.innerHTML = '<button data-m="d" class="on">일봉</button><button data-m="w">주봉</button>';
+    vb.onclick = e => { const m = e.target.dataset.m; if (!m) return; vb.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); draw(m); };
+    draw('d');
+  }
   function summ(r) {
     const S = r.S; if (!S) return '<p class="rmsg">자료가 짧아 요약을 만들지 않았습니다.</p>';
     return '<div class="sg">' + S.p.map((x, i) => `<div class="sk"><div class="skt">${x[0]}</div><div class="skg sg${i}" style="height:190px"></div><p>${fmt(x[2])}</p></div>`).join('') + '</div>'
@@ -129,8 +166,7 @@ window.ranDraw = function (root, J) {
     const on = r.rec.filter(x => x.on);
     box.innerHTML = `<div class="rhd2"><div><div class="rh1">${esc(nm(r))} 차트 분석 <span>:</span> ${esc(r.S ? r.S.head : '')}</div><span class="rt">${esc(r.n)} · ${esc(r.t)} · ${esc(r.m)}</span></div>
       <div class="rp"><b>${fx(r, c0)}</b> <span class="${r.chg >= 0 ? 'pos' : 'neg'}">${pc(r.chg, 2)}</span><span class="rd">자료 기준 ${esc(r.date)} 종가</span></div></div>
-      <div class="rnav"><div class="rnh">Contents</div><ol>${[['Summary','요약'],['Signal Record','신호 기록부'],['Relative Rotation','상대 회전'],['Price Structure','가격 구조'],['Trend Stage','추세 단계'],['Momentum','모멘텀'],['Historical Analogs','닮은 과거 장면'],['Risk / Reward','위험과 보상'],['Limits','한계']].map(([e, k], i) => `<li><a data-i="${i}"><em>${i || '·'}</em>${e}<small>${k}</small></a></li>`).join('')}</ol></div>
-      <section class="sum"><h3>Summary</h3>${summ(r)}</section>
+      <div class="rnav"><div class="rnh">Contents</div><ol>${[['Signal Record','신호 기록부'],['Relative Rotation','상대 회전'],['Price Structure','가격 구조'],['Trend Stage','추세 단계'],['Momentum','모멘텀'],['Historical Analogs','닮은 과거 장면'],['Risk / Reward','위험과 보상'],['Limits','한계'],["Dojima Ran's View",'도지마 란의 해석']].map(([e, k], i) => `<li><a data-i="${i}"><em>${i < 8 ? i + 1 : '·'}</em>${e}<small>${k}</small></a></li>`).join('')}</ol></div>
       <section><h3><span class="no">1</span>Signal Record<small>신호 기록부</small></h3><p class="intro">이 종목의 지난 10년 동안 보조지표와 캔들 모양이 보낸 신호마다, 신호가 나온 날 샀다면 1·3·6개월 뒤에 실제로 올랐는지를 센 기록입니다. 왼쪽 그림에서 점 하나가 신호 하나이고, <b>오른쪽 위로 갈수록 이 종목에서 잘 맞았던 신호</b>입니다(오른쪽 = 6개월 뒤 오른 비율이 높음, 위 = 평균 수익이 큼). 빨간 점은 최근 5거래일 안에 다시 켜진 신호입니다. 오른쪽 표는 잘 맞았던 신호 순서, 아래 표는 지금 켜져 있는 신호입니다.</p><p class="sub">${esc(nm(r))} 2016~ · 신호 뒤 1·3·6개월 절대 수익 · 같은 신호 20거래일 안 반복은 한 번으로 셈</p>
         <div class="g2e"><div class="rc"><div class="ct">매수 쪽 신호별 6개월 뒤 상승 비율과 평균 수익</div><div class="dots" style="height:400px"></div><div class="cn">점 크기 = 발생 횟수. 빨간 점 = 최근 5거래일 안에 켜진 신호. 8번 이상 난 신호만.</div></div>
           <div><div class="ct">이 종목에서 6개월 뒤 상승 비율이 가장 높았던 매수 신호 (8번 이상)</div><div class="scroll"><table class="btab"></table></div></div></div>
@@ -156,11 +192,15 @@ window.ranDraw = function (root, J) {
       <section><h3><span class="no">7</span>Risk / Reward<small>위험과 보상</small></h3><p class="sub">종가 ${fx(r, c0)} 기준 · 위아래 가까운 가격대까지 거리</p>
         <div class="rc"><div class="rr" style="height:340px"></div><div class="cn">빨강 = 위쪽 가격대(저항), 파랑 = 아래쪽 가격대(지지). 스윙 고점·저점(앞뒤 10거래일), 이동평균, 피보나치(2년 저점→고점), POC, 메우지 않은 갭.</div></div>
         <p class="rrp"></p></section>
-      <section><h3><span class="no">8</span>Limits<small>한계</small></h3><div class="lims"></div></section>`;
+      <section><h3><span class="no">8</span>Limits<small>한계</small></h3><div class="lims"></div></section>
+      <section class="sum view"><h3><span class="no">·</span>Dojima Ran's View<small>도지마 란의 해석</small></h3>
+        <div class="vw"><div class="vtx">${summ(r)}</div>
+        <div class="vch"><div class="vhd"><b>${esc(nm(r))}</b><span class="vlg"></span><span class="btns vb"></span></div><div class="cBig" style="height:430px"></div><div class="cBv" style="height:80px"></div><div class="cBm" style="height:110px"></div><div class="cn vkey"></div></div></div></section>`;
 
     // ---- 그리기
     const q = s => box.querySelector(s);
     summDraw(r, q);
+    bigChart(r, q);   // 해석을 읽으며 확인하는 큰 그래프 (대표님 12/15 22:03 "도지마 란의 설명 때 확인해볼 수 있도록, 더 좋은 그래프로")
     box.querySelectorAll('.rnav a').forEach(a => a.onclick = () => box.querySelectorAll('section')[+a.dataset.i].scrollIntoView({behavior: 'smooth', block: 'start'}));
     const d = r.daily, nd = r.m === '한국' ? 0 : 2, pf = {priceFormat: {type: 'price', precision: nd, minMove: nd ? 0.01 : 1}};
     const eD = q('.cD'), eV = q('.cV'), cD = base(eD, 420, {timeScale: {visible: false}}), cV = base(eV, 100);

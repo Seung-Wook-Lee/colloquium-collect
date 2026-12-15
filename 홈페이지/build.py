@@ -298,7 +298,7 @@ def section_value(V):
     return P.section(3, "Value Center", body), card
 
 
-def section_chart(T, figs, lines, cc=None):
+def section_chart(T, figs, lines, cc=None, rr=None):
     cols = ["이름", "티커"] + [n for n, *_ in X.CHART]
     up5 = int((T.get("5개월선 대비", pd.Series(dtype=float)) > 0).sum())
     have5 = int(T.get("5개월선 대비", pd.Series(dtype=float)).notna().sum())
@@ -340,17 +340,19 @@ def section_chart(T, figs, lines, cc=None):
             g += "<h4>2-1. 비교: S&P500 1994~2002 + CTM (닷컴 붕괴)</h4>" + P.img(figs.get("2-1"), "2-1")
         if i == 6:
             g += "<h4>4-1. 비교: S&P500 1999~2000 이동평균 묶음</h4>" + P.img(figs.get("4-1"), "4-1")
-    top = ("<div id='cc'><div class='sig'><b>오늘 신호</b> — 종목별로 맞는 지표를 찾아 넣으면, 그 신호가 난 종목이 여기에 맨 먼저 뜹니다. "
-           "<i>(아직 정한 지표 없음)</i></div><div class='tabs'><button data-f='us' class='on'>미국 기업</button><button data-f='kr'>한국 기업</button>"
-           "<button data-f='etf'>ETF</button></div><div class='grid'></div>"
-           "<div style='font-size:.75rem;color:#94a3b8'>Charts by TradingView Lightweight Charts</div></div>"
-           f"<script type='application/json' id='ccdata'>{cc}</script>") if cc else "<div class='ts-note'>결측: 종목 그래프 자료를 만들지 못했습니다.</div>"
-    body = top + (f"<div class='ts-big'><div class='k'><b>{up5} / {have5}</b><span>5개월선 위 종목 수 (미국·한국)</span></div></div>"
-            "<h4>기준 12개 — 미국</h4>" + P.table(T[T["시장"] == "미국"], cols, fmt, hi)
-            + "<h4>기준 12개 — 한국</h4>" + P.table(T[T["시장"] == "한국"], cols, fmt, hi)
+    # 차트 센터 = 도지마 란 명함 → 도지마 란 화면 전부 → 맨 아래 회의용 바닥 찾기 그래프 (대표님 12/15 22:03)
+    if rr:
+        js, summ = rr
+        top = ("<div class='ranhead'><div class='mono'>蘭</div><div><div class='nm'>堂島 蘭</div><div class='en'>Dojima Ran</div>"
+               "<div class='role'>Chart Center 센터장</div>"
+               f"<div class='st'>이번 주 주봉 MACD 상승 전환 {len(summ['turn'])}종목 · 주봉 2단계 {len(summ['s2'])}/{summ['n']}종목</div></div></div>"
+               "<div id='ran'><div class='rlist'></div><div class='rbody'></div></div>"
+               f"<script type='application/json' id='randata'>{js}</script>")
+    else:
+        top = "<div class='ts-note'>결측: 오늘 도지마 란 분석이 멈춰 종목 보고서를 싣지 못했습니다. 클로드에게 알림이 갔습니다.</div>"
+    body = (top + "<h4 style='font-size:1.25rem;margin-top:40px'>회의용 · 바닥 찾기 그래프 7장</h4>"
             + "<div class='ts-note'>2-1·4-1은 혼자 보는 기준이 아니라 바로 위 그래프와 비교하는 그림입니다. "
-              "우리 DB가 2016년부터라 1994~2002년은 다시 그릴 수 없어 그때 받은 그림을 그대로 둡니다.</div>"
-            + "<h4 style='font-size:1.25rem'>바닥 찾기 그래프 7장</h4>" + g + "<h4>기준</h4>" + P.rules(X.CHART))
+              "우리 DB가 2016년부터라 1994~2002년은 다시 그릴 수 없어 그때 받은 그림을 그대로 둡니다.</div>" + g)
     card = P.card(4, "Chart Center", f"{up5}", f"/{have5}", "5개월선 위 종목 수 (미국·한국)",
                   [("바닥 찾기 그래프", f"{sum(1 for i in (1, 2, 4, 6, 7, 8, 9) if figs.get(i))} / 7장 그림")])
     return P.section(4, "Chart Center", body), card
@@ -450,15 +452,6 @@ def section_quant(tabs, w, U):
     card = P.card(5, "Quant Center", f"{n_buy}", "종목", f"공식 {len(QT.NAMES)}개 중 매수 의견 5개 이상",
                   [("가장 많은 매수", " · ".join(top[:3]) or "—")])
     return P.section(5, "Quant Center", body), card
-
-
-def section_ran(js, summ):
-    """6. Dojima Ran: 50종목 목록 + 종목을 누르면 차트 보고서 (대표님 12/14 19:17 '홈페이지에 따로 새 메뉴')"""
-    body = ("<div id='ran'><div class='rlist'></div><div class='rbody'></div></div>"
-            f"<script type='application/json' id='randata'>{js}</script>")
-    card = P.card(6, "堂島 蘭 Dojima Ran", f"{len(summ['s2'])}", f"/{summ['n']}", "주봉 2단계(상승) 종목 수 (Weinstein)",
-                  [("이번 주 주봉 MACD 상승 전환", " · ".join(summ["turn"]) or "없음"), ("堂島 蘭의 의견", f"{summ['op']}종목")])
-    return P.section(6, "堂島 蘭 Dojima Ran", body), card
 
 
 def quant_store(U, Cl, Vo, F):
@@ -567,8 +560,15 @@ def main():
                     MISS.append(f"바닥 찾기 그래프 {i}: {r}")
         for k, f in (("2-1", "비교_2-1_닷컴붕괴_1994-2002.png"), ("4-1", "비교_4-1_2000년_이평묶음.png")):
             figs[k] = base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "그림", f), "rb").read()).decode()
-        cc = safe("차트 종목 그래프", CB.data, U, L)
-        s3 = safe("차트 화면", section_chart, T, figs, lines, cc) if T is not None else None
+        cc = None   # 종목 그래프 칸은 도지마 란 보고서 끝 큰 그래프로 옮김 (12/15 22:03)
+        # 도지마 란: 페르소나는 따로 돌고(페르소나/차트분석/도지마란/run.py), 홈페이지는 결과 파일만 읽음 (대표님 12/15 04:56)
+        rr = ran_result()
+        ranv = None
+        if rr:
+            js, summ, miss = rr
+            MISS.extend(miss)
+            ranv = (js, summ)
+        s3 = safe("차트 화면", section_chart, T, figs, lines, cc, ranv) if T is not None else None
         if s3:
             sec["4"], c3 = s3
             cards_c = [c3]
@@ -599,21 +599,11 @@ def main():
         if s5:
             sec["5"], c5 = s5
             cards.append(c5)
-        # ---- 6 도지마 란: 페르소나는 따로 돌고(페르소나/차트분석/도지마란/run.py), 홈페이지는 결과 파일만 읽음 (대표님 12/15 04:56)
-        rr = ran_result()
-        staff = []   # 첫 화면 페르소나 칸 (대표님 12/15 00:05~00:09, A안 인물 카드)
+        staff = []   # 첫 화면 페르소나 칸 (대표님 12/15 00:05~00:09, A안 인물 카드) — 누르면 차트 센터 (12/15 22:03)
         if rr:
-            js, summ, miss = rr
-            MISS.extend(miss)
-            try:
-                s6 = section_ran(js, summ)
-            except Exception as e:   # noqa: BLE001
-                raise Stop(f"도지마 란 화면 오류: {type(e).__name__}: {str(e)[:200]}")
-            if s6:
-                sec["6"], c6 = s6   # 센터 칸에는 넣지 않고 아래 인물 칸에서만 엶 (대표님 12/15 04:01)
-                staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장",
-                                      f"이번 주 주봉 MACD 상승 전환 {len(summ['turn'])}종목", "#111111,#4b5563", 6))
-        if not rr:
+            staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장",
+                                  f"이번 주 주봉 MACD 상승 전환 {len(summ['turn'])}종목", "#111111,#4b5563", 4))
+        else:
             staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장", "오늘 분석 멈춤 — 클로드에게 알림", "#111111,#4b5563"))
         staff.append(P.person("孫", "손기자님", "Reporter Son", "뉴스 · 준비 중", "—", "#7c2d12,#c2410c"))
         # ---- 묶음 → 잠금 → _site

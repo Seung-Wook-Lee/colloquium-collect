@@ -262,3 +262,20 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #center .ts-sec h4 { font-family:'Inter','Noto Sans KR',sans-serif; font-weight:600; font-size:.95rem; color:#0f172a; border-left:0; padding-left:0; margin:30px 0 10px;
   padding-bottom:6px; border-bottom:1px solid #0f172a; display:inline-block; min-width:240px }
 #center .lw .lwb b { font-family:'Inter','Noto Sans KR',sans-serif; font-weight:600; letter-spacing:-.02em }
+
+/* 12/15 22:03 도지마 란의 해석은 맨 끝, 오른쪽에 큰 그래프를 붙여 읽으며 확인 */
+#ran section.view{border-top:2px solid #111;padding-top:18px}
+#ran .vw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}
+#ran .vw .sg{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ran .vch{position:sticky;top:12px;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:12px 14px 10px}
+#ran .vhd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px;font-size:.8rem}
+#ran .vhd b{font-family:Inter,'Noto Sans KR',sans-serif;font-size:1rem}
+#ran .vlg{color:#475569;font-family:Inter,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}#ran .vlg em{font-style:normal;color:#94a3b8;margin-right:6px}
+#ran .vhd .btns{margin-left:auto}
+#ran .vkey i{display:inline-block;width:14px;height:3px;border-radius:2px;margin:0 4px 2px 6px;vertical-align:middle}
+@media(max-width:1100px){#ran .vw{grid-template-columns:minmax(0,1fr)}#ran .vch{position:static}}
+/* 차트 센터 머리의 도지마 란 명함 */
+.ranhead{display:flex;gap:16px;align-items:center;background:#fff;border-radius:16px;box-shadow:0 2px 10px rgba(15,23,42,.07);padding:16px 20px;margin:0 0 16px;max-width:560px}
+.ranhead .mono{flex:none;width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 38px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#fff;background:linear-gradient(135deg,#111111,#4b5563)}
+.ranhead .nm{font:700 22px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#0f172a}.ranhead .en{font:400 13px Georgia,serif;color:#475569}
+.ranhead .role{font-size:12px;color:#64748b;margin-top:4px}.ranhead .st{font-size:12px;margin-top:6px;background:#f8fafc;border-radius:8px;padding:5px 8px;color:#334155}
