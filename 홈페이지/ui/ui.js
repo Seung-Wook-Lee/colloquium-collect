@@ -3,7 +3,7 @@
 (function () {
   if (window.__tsui) return;
   window.__tsui = 1;
-  const EN = {1: "Market Center", 2: "Value Center", 3: "Chart Center", 4: "Flow Analysis Center", 5: "Quant Center", 6: "堂島 蘭 Dojima Ran"};
+  const EN = {1: "Market Center", 2: "Flow Analysis Center", 3: "Value Center", 4: "Chart Center", 5: "Quant Center", 6: "堂島 蘭 Dojima Ran"};
   const onHome = () => document.getElementById("home").classList.contains("on");
   const win = (h, name) => { const w = window.open(location.pathname + h, name); if (w) w.focus(); };
   const oCenter = openCenter, oMeet = openMeet, oHome = home;
@@ -23,8 +23,9 @@
   };
   // Dojima Ran (6번): 첫 화면 안의 옛 이름표(RedBricks)를 바꾸고, 그래프 라이브러리를 실은 뒤 ran.js로 그림 (12/14)
   const ran = n => {
-    if (n != 6) return;
-    const h = document.querySelector("#center h3"); if (h) h.textContent = "6. 堂島 蘭 Dojima Ran";
+    // 센터 머리 번호를 새 순서로 (시장 → 수급 → 기업 가치 → 차트 → 퀀트, 대표님 12/15 21:51). 첫 화면 틀은 옛 이름을 갖고 있어 여기서 덮어씀
+    const h = document.querySelector("#center h3"); if (h && EN[n]) h.textContent = `${n}. ${EN[n]}`;
+    if (n != 4) return;   // 도지마 란 화면은 차트 센터 안 (대표님 12/15 22:03)
     const el = document.getElementById("ran"), dd = document.getElementById("randata");
     if (!el || !dd || el.dataset.on || !D.ui.lwc || !D.ui.ran) return;
     if (!window.LightweightCharts) { const s = document.createElement("script"); s.textContent = D.ui.lwc; document.head.appendChild(s); }
@@ -39,10 +40,16 @@
       const asc = th.classList.contains("s") && !th.classList.contains("a");
       ths.forEach(h => h.classList.remove("s", "a")); th.classList.add("s"); if (asc) th.classList.add("a");
       const key = r => { const c = r.cells[i]; return c && c.dataset.v !== undefined ? +c.dataset.v : (c && !c.querySelector(".na") ? c.textContent.trim() : null); };
-      [...tb.rows].sort((x, y) => { const a = key(x), b = key(y);
+      const rows = [...tb.rows].filter(r => !r.classList.contains("dt"));   // 펼친 표 줄은 제 기업 줄을 따라감
+      const sub = new Map(rows.map(r => [r, r.nextElementSibling && r.nextElementSibling.classList.contains("dt") ? r.nextElementSibling : null]));
+      rows.sort((x, y) => { const a = key(x), b = key(y);
         if (a === null) return 1; if (b === null) return -1;
         const d = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "ko");
-        return asc ? d : -d; }).forEach(r => tb.appendChild(r));
+        return asc ? d : -d; }).forEach(r => { tb.appendChild(r); if (sub.get(r)) tb.appendChild(sub.get(r)); });
+    });
+    tb.querySelectorAll(":scope > tr.rw").forEach(r => r.onclick = () => {   // 기업을 누르면 모든 값 표 (대표님 12/15 21:44)
+      const d = r.nextElementSibling; if (!d || !d.classList.contains("dt")) return;
+      d.hidden = !d.hidden; r.classList.toggle("op", !d.hidden);
     });
   });
   openCenter = function (n) {             // 첫 화면에서 누르면 새 창, 그 창 안에서는 그대로
