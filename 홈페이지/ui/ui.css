@@ -246,3 +246,7 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #ran .uni .sp{width:46px}
 #ran .ugc{padding:12px 8px 8px}
 #ran .unig{grid-template-columns:1.65fr .95fr 1fr 1.3fr}
+#ran .sk p,#ran .sw p{line-height:1.75}#ran .sk p b,#ran .sw p b{font-weight:700;color:#0f172a}
+/* 12/15 05:03 각진 상자, 그래프 없음 */
+#ran .uni button{grid-template-columns:minmax(0,1fr) 62px;border-radius:0}
+#ran .uni button:hover{border-radius:0}#ran .uni button.on{border-radius:0}

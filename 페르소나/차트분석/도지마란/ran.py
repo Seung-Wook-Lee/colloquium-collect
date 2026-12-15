@@ -20,6 +20,11 @@ import pandas as pd
 import talib as ta
 
 warnings.filterwarnings("ignore")
+
+
+class RanStop(Exception):
+    """★안전장치 1번 (대표님 12/15 04:52): 자료가 없거나 오류가 나면 다시 시도하지 않고 멈추고, 까닭을 클로드에게 보낸다.
+    (상장한 지 얼마 안 돼 자료가 짧은 종목만 비워 두고 넘어감 — 대표님 12/14 01:15)"""
 HERE = os.path.dirname(os.path.abspath(__file__))
 IXT = {"미국": "^NDX", "한국": "^KS200"}
 IXN = {"미국": "나스닥100", "한국": "코스피200"}
@@ -431,7 +436,13 @@ def report(U, L):
     U["티커"] = U["티커"].astype(str)
     nm = dict(zip(U["티커"], U["기업이름"]))
     NAMES.update(nm)
-    IX = {m: fr[t]["c"] for m, t in IXT.items() if t in fr}
+    for m, t in IXT.items():
+        if t not in fr or fr[t].empty:
+            raise RanStop(f"지수 {t} 가격 자료 없음")
+    lost = [t for t in U["티커"] if t not in fr]
+    if lost:
+        raise RanStop(f"유니버스 종목 가격 자료가 아예 없음: {', '.join(lost)}")
+    IX = {m: fr[t]["c"] for m, t in IXT.items()}
     parts = []
     for _, r in U.iterrows():
         t = r["티커"]
@@ -446,16 +457,16 @@ def report(U, L):
     for no, (_, r) in enumerate(U.iterrows(), 1):
         t, mkt = r["티커"], r["시장"]
         base = {"no": no, "t": t, "n": r["기업이름"], "m": mkt, "e": r["구분"] == "ETF"}
-        if t not in fr or mkt not in IX or len(fr[t]) < 30:
+        if mkt not in IX:
+            raise RanStop(f"{t}: 모르는 시장 '{mkt}'")
+        if len(fr[t]) < 30:   # 상장한 지 얼마 안 됨 → 비워 두고 넘어감 (대표님 12/14 01:15)
             reps.append({**base, "none": 1})
-            miss.append(f"도지마 란: {t} 가격 자료 없음 또는 30거래일 미만 (결측)")
+            miss.append(f"도지마 란: {t} 상장 뒤 {len(fr[t])}거래일뿐 (비워 둠)")
             continue
         try:
             rep = one(t, r["기업이름"], mkt, fr[t], IX[mkt], FALL, Z, rq)
-        except Exception as e:   # noqa: BLE001  한 종목이 실패해도 나머지는 만든다 (대원칙)
-            reps.append({**base, "none": 1})
-            miss.append(f"도지마 란: {t} 계산 못 함 ({type(e).__name__}: {str(e)[:120]})")
-            continue
+        except Exception as e:   # noqa: BLE001
+            raise RanStop(f"{t} 계산 오류 {type(e).__name__}: {str(e)[:200]}")
         # 닮은 장면 26주 경로 → 분포 띠
         pick = rep.pop("analog_pick", [])
         paths = []
@@ -482,7 +493,7 @@ def report(U, L):
             peers = list(cr.sort_values(ascending=False).index[:2])
             rep["S"] = summary(t, nm[t] if mkt == "한국" else t, mkt, fr[t], fr, peers, IXT[mkt])
         except Exception as e:   # noqa: BLE001
-            miss.append(f"도지마 란: {t} 요약 못 만듦 ({type(e).__name__}: {str(e)[:120]})")
+            raise RanStop(f"{t} 요약 오류 {type(e).__name__}: {str(e)[:200]}")
         rep.update(base)
         reps.append(rep)
     ok = [x for x in reps if "verdict" in x]
@@ -578,7 +589,7 @@ def summary(t, name, mkt, d, fr, peers, ixt):
     P = []
     # 0. 미국 기업·ETF: 130주선 (대표님 12/15 04:44 "강한 것들은 반드시 그 위에서 노는 경향" → 이 이야기로 풀어 감)
     w130 = W["c"].rolling(130).mean()
-    t130, near130 = None, None
+    t130 = None
     if mkt == "미국" and w130.notna().sum() >= 26:
         ok_ = w130.notna()
         ab = (W["c"] > w130)[ok_]
@@ -601,7 +612,6 @@ def summary(t, name, mkt, d, fr, peers, ixt):
             else:
                 break
         t130 = ("상향 돌파" if a130 else "하향 이탈") if r130 <= 2 else None
-        near130 = a130 and gap < 0.03
         how = "거의 언제나" if share > 0.85 else "대부분" if share > 0.65 else "절반쯤" if share > 0.4 else "대부분 아래에 있었고, 위에 있었던 때는 일부"
         y0 = w130.first_valid_index().year
         grp = []
@@ -640,7 +650,31 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         hist = f"최근 3년 동안은 30주선 위아래와 흐름이 잘 맞지 않았습니다."
     now = (f"지금은 {K('30주선 위')}에 있습니다" + (" — 막 올라섰습니다." if run <= 3 else ".")) if above else \
           (f"지금은 {K('30주선 아래')}에 있습니다" + (" — 막 내려왔습니다." if run <= 3 else "."))
-    P.append(["30주 이동평균선", "w30", f"{hist} {now}"])
+    P.append(["150일선 · 30주선" if mkt == "미국" else "30주 이동평균선", "w30", f"{hist} {now}"])
+    # 미국: 200일선 (대표님 12/15 05:02 "150일선·30주선을 제일 앞, 그다음 200일선") — 미국 기관이 가장 많이 보는 장기선
+    d200 = d["c"].rolling(200).mean()
+    t200, a200 = None, None
+    if mkt == "미국" and d200.notna().sum() >= 60:
+        a200 = c > d200.iloc[-1]
+        y = pd.DataFrame({"r": d["c"].pct_change(21).shift(-21), "a": d["c"] > d200}).iloc[-756:-21].dropna()
+        r_a, r_b = y.loc[y["a"], "r"].mean(), y.loc[~y["a"], "r"].mean()
+        r200 = 0
+        for v in (d["c"] > d200).iloc[::-1]:
+            if v == a200:
+                r200 += 1
+            else:
+                break
+        t200 = ("상향 돌파" if a200 else "하향 이탈") if r200 <= 5 else None
+        g200 = c / d200.iloc[-1] - 1
+        h = ("최근 3년 동안 200일선 위에 있을 때는 올랐고, 아래로 내려가면 빠졌습니다." if r_a > 0 > r_b else
+             "최근 3년 동안 200일선 위에 있을 때가 아래에 있을 때보다 흐름이 좋았습니다." if r_a > r_b else
+             "최근 3년 동안은 200일선 위아래와 흐름이 잘 맞지 않았습니다.")
+        nw = ("지금은 200일선 위에 있습니다" + (" — 막 올라섰습니다." if r200 <= 5 else ("." if g200 > 0.03 else ", 다만 선에 바짝 붙어 있습니다.")))\
+            if a200 else ("지금은 200일선 아래에 있습니다" + (" — 막 내려왔습니다." if r200 <= 5 else "."))
+        P.append(["200일선", "d200", f"200일선은 미국 기관이 가장 많이 보는 장기선입니다. {h} {nw}"])
+    if mkt == "미국":   # 순서: 150일선·30주선 → 200일선 → 130주선
+        order = {"w30": 0, "d200": 1, "w130": 2}
+        P.sort(key=lambda z: order.get(z[1], 9))
     # 2. 주봉: 지지·저항과 구름대
     LV = [z for z in _levels(W) if z[1] >= 2]
     lv = min(LV, key=lambda z: abs(z[0] - c) / c - z[1] * 0.01)[0] if LV else None
@@ -742,12 +776,14 @@ def summary(t, name, mkt, d, fr, peers, ixt):
     # 머리 한 줄: 가장 중요한 변화 하나만 (대표님 12/15 04:19 "META 차트 분석 : 주봉 기준 MACD 상승 전환" 처럼)
     sl_up = wm.iloc[-1] > wm.iloc[-2]            # MACD 선 기울기 (Appel)
     wturn = sl_up != (wm.iloc[-2] > wm.iloc[-3])
-    if t130:
-        hd = "주봉 기준 130주선 " + t130
+    if mkt == "미국" and run <= 1:
+        hd = "주봉 기준 30주선 " + ("상향 돌파" if above else "하향 이탈")
+    elif mkt == "미국" and t200:
+        hd = "일봉 기준 200일선 " + t200
     elif wturn:
         hd = "주봉 기준 MACD " + ("상승 전환" if sl_up else "하락 전환")
-    elif near130:
-        hd = "주봉 기준 130주선 지지 시험"
+    elif t130:
+        hd = "주봉 기준 130주선 " + t130
     elif run <= 1:
         hd = "주봉 기준 30주선 " + ("상향 돌파" if above else "하향 이탈")
     elif c > top and (W["c"].iloc[-2] <= max(A.loc[W.index[-2]], B.loc[W.index[-2]])):
@@ -756,6 +792,9 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         hd = f"주봉 기준 지지·저항선 {fp(lv)} 부근"
     else:
         hd = "주봉 기준 " + ("30주선 위 " if above else "30주선 아래 ") + ("MACD 상승 중" if sl_up else "MACD 하락 중")
+    if mkt == "미국" and d200.notna().sum() >= 60:
+        q2 = slice(-504, None)
+        g["d200"] = {"t": _dt(d.index[q2]), "c": ser(d["c"].iloc[q2]), "m": ser(d200.iloc[q2]), "m150": ser(d["c"].rolling(150).mean().iloc[q2])}
     if mkt == "미국" and w130.notna().sum() >= 26:
         Wl = W.iloc[-260:]
         g["w130"] = {"t": _dt(Wl.index), "o": ser(Wl["o"]), "h": ser(Wl["h"]), "l": ser(Wl["l"]), "c": ser(Wl["c"]),

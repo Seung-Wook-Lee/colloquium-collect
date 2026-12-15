@@ -61,6 +61,7 @@ CUR = ["창구"]
 
 
 MISS = []   # 결측 목록 (대표님 12/14 01:37: 비면 비워 두고 나중에 검토)
+WARN = []   # 출처 하나가 2번 접속 모두 안 됨: 나머지는 계속 받되 경고.txt로 클로드에게 바로 알림 (대표님 12/15 04:55)
 
 
 class Stop(Exception):
@@ -69,7 +70,7 @@ class Stop(Exception):
 
 def ask(method, url, **kw):
     """접속 1번, 안 되면(접속 실패·HTTP 오류) 딱 1번만 더, 그래도 안 되면 멈춤 (대표님 12/14 01:13)."""
-    kw.setdefault("timeout", 120)
+    kw.setdefault("timeout", (20, 120))   # 접속 20초, 답 120초
     err = ""
     for t in (1, 2):
         N[CUR[0]] = N.get(CUR[0], 0) + 1
@@ -95,7 +96,8 @@ def part(name, fn, *a):
         if CUR[0] == "창구":
             raise
         MISS.append(f"{name}: {e}")
-        print(f"[결측] {name}: {e} → 비워 두고 넘어감", flush=True)
+        WARN.append(f"{name}: {e}")
+        print(f"[결측] {name}: {e} → 비워 두고 넘어감 (경고.txt로 클로드에게 알림)", flush=True)
         return None
 
 
@@ -398,6 +400,71 @@ def move_rut():
     return pd.DataFrame(out, columns=COLS)
 
 
+
+# ---------------- 편입 (한 번만 쓰고 지움, 대표님 12/15 15:24 "유니버스에 오라클도 넣자") ----------------
+ADD = ("K4-13", "메리츠금융지주", "138040", "한국", "개별주", "KRX")   # 대표님 12/15 15:30 (오라클 U8-2는 15:3x 끝남)
+START = "20160104"
+TODAY = NOW.strftime("%Y%m%d")
+
+
+def add_name():
+    """유니버스 파일에만 넣음 (드라이브만, 한투 안 씀). 이미 있으면 아무것도 바꾸지 않고 멈춤."""
+    no, name, tick, mkt, kind, _ = ADD
+    u = get_parquet("유니버스50.parquet")
+    if tick in set(u["티커"].astype(str)):
+        raise Stop(f"{tick}는 이미 유니버스에 있음 — 아무것도 바꾸지 않음")
+    u2 = pd.concat([u, pd.DataFrame([{"번호": no, "기업이름": name, "티커": tick, "시장": mkt, "구분": kind}])], ignore_index=True)
+    put_parquet("유니버스50.parquet", u2)
+    back = get_parquet("유니버스50.parquet")
+    if tick not in set(back["티커"].astype(str)) or len(back) != len(u2):
+        raise Stop(f"유니버스 파일을 다시 읽어 보니 {tick}가 없음 — 올리기 확인 실패")
+    print(f"[유니버스] {tick} 넣음 → {len(u2)}개 (다시 읽어 확인)", flush=True)
+
+
+def add_history():
+    """안전장치: ① 1주일치 먼저 → 없으면 멈춤 ② 한투 요청 60번·올릴 파일 40개 넘으면 멈춤 ③ 실패하면 다시 시도하지 않고 멈춤."""
+    no, name, tick, mkt, kind, ex = ADD
+    k = Kis()
+    calls = [0]
+
+    def daily(end):
+        calls[0] += 1
+        if calls[0] > 60:
+            raise Stop(f"{tick} 한투 요청 60번 넘음 — 멈춤")
+        if mkt != "한국":
+            return us_daily(k, ex, tick, end)
+        j = k.get("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", "FHKST03010100", {   # 한 번에 최대 100일
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": START,
+            "FID_INPUT_DATE_2": end, "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"}, f"{name}({tick})")
+        ks = ("stck_oprc", "stck_hgpr", "stck_lwpr", "stck_clpr", "acml_vol")
+        return {x["stck_bsop_date"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
+                if x.get("stck_bsop_date") and str(x.get(ks[3])).strip() not in ("", "0")}
+    wk = (NOW - pd.Timedelta(days=7)).strftime("%Y%m%d")
+    got = {d: v for d, v in daily(NOW.strftime("%Y%m%d")).items() if d >= wk}
+    if not got:
+        raise Stop(f"{tick} 최근 1주일 가격이 빈 답 — 10년치를 받지 않고 멈춤")
+    print(f"[1주일치] {tick} {min(got)}~{max(got)} {len(got)}일 — 10년치로 넘어감", flush=True)
+    data, end = {}, NOW.strftime("%Y%m%d")
+    while end >= START:
+        g = daily(end)
+        if not g:
+            if data:
+                print(f"[10년치] {tick}: {min(data)} 앞은 빈 답 (상장 전으로 보고 끝)", flush=True)
+                break
+            raise Stop(f"{tick} {end} 이전 가격 빈 답 — 멈춤")
+        data.update({d: v for d, v in g.items() if START <= d < TODAY})   # 오늘(서울)은 미국 주간거래 장중 값이라 뺌
+        if min(g) <= START:
+            break
+        end = (pd.Timestamp(min(g)) - pd.Timedelta(days=1)).strftime("%Y%m%d")
+    rows = pd.DataFrame(rows_of(no, name, tick, data), columns=COLS)
+    print(f"[10년치] {tick} {rows['날짜'].min()}~{rows['날짜'].max()} {rows['날짜'].nunique()}일, 한투 요청 {calls[0]}번", flush=True)
+    names = {f["name"] for f in drive("list", path=FOLDER)["files"]}
+    nfiles = rows["날짜"].map(lambda d: file_for("", d, names)).nunique()
+    if nfiles > 40:
+        raise Stop(f"올릴 파일 {nfiles}개가 40개를 넘음 — 멈춤")
+    save(f"{tick} 10년치", "", rows, names)
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "아침"
     t0 = time.time()
@@ -421,6 +488,10 @@ def main():
             if k is not None:
                 part("한투 한국 가격", lambda: save("가격", "", day_only(recent_prices(k, uni)), names))
                 part("한투 순매수", lambda: save("순매수", "수급_", day_only(flows(k, kr)), names))
+        elif mode == "편입명단":
+            add_name()
+        elif mode == "편입10년":
+            add_history()
         else:
             raise Stop(f"모르는 실행 이름: {mode}")
     except Stop as e:
@@ -433,6 +504,9 @@ def main():
     print(f"[결측 {len(MISS)}개] 비워 두고 넘어간 것 (나중에 검토):", flush=True)
     for m in MISS:
         print(f"  - {m}", flush=True)
+    if WARN:
+        with open("경고.txt", "w") as f:
+            f.write(f"자료수집_ '{mode}' 출처 {len(WARN)}개 접속 실패로 비움 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + f"\n요청 수: {N}\n")
     print(f"[끝] 요청 수 {N}, 걸린 시간 {time.time() - t0:.0f}초")
 
 

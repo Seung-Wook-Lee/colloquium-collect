@@ -12,14 +12,12 @@ window.ranDraw = function (root, J) {
   const list = root.querySelector('.rlist'), box = root.querySelector('.rbody');
   const STG = {1: '1단계', 2: '2단계', 3: '3단계', 4: '4단계'};
   const groups = [['미국 기업', r => r.m === '미국' && !r.e], ['미국 ETF', r => r.m === '미국' && r.e], ['한국 기업', r => r.m === '한국' && !r.e], ['한국 ETF', r => r.m === '한국' && r.e]];
-  // 목록 (대표님 12/15 04:48 "조금 더 넓게, 엑셀 같지 않게"): 묶음 4칸, 종목마다 이름 + 3개월 작은 선 그래프 + 등락
-  const ser3 = r => ((r.daily || {}).c || []).filter(v => v != null).slice(-64);
-  const ch3 = r => { const c = ser3(r); return c.length > 63 ? (c[c.length - 1] / c[0] - 1) * 100 : null; };
-  const spark = r => { const c = ser3(r); if (c.length < 10) return '<svg class="sp"></svg>'; const lo = Math.min(...c), hi = Math.max(...c), k = c[c.length - 1] >= c[0];
-    const pts = c.map((v, i) => `${(i / (c.length - 1) * 72).toFixed(1)},${(20 - (v - lo) / (hi - lo || 1) * 18).toFixed(1)}`).join(' ');
-    return `<svg class="sp" viewBox="0 0 72 22"><polyline points="${pts}" fill="none" stroke="${k ? '#e0313b' : '#1f5fd6'}" stroke-width="1.4" stroke-linejoin="round"/></svg>`; };
-  const item = r => { const k = ch3(r); return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}"><span class="un">${esc(nm(r))}</span>${r.none ? '<svg class="sp"></svg>' : spark(r)}<span class="uk ${k == null ? '' : k >= 0 ? 'pos' : 'neg'}">${k == null ? '' : pc(k)}</span></button>`; };
-  list.innerHTML = `<div class="uni"><div class="unih"><b>Universe</b><span>최근 3개월 흐름 · 이름을 누르면 보고서가 열립니다</span></div><div class="unig">${groups.map(([g, f]) => { const rs = J.reps.filter(f);
+  // 목록 (대표님 12/15 05:03): 안내 글·작은 그래프 없음, 각진 상자, 등락은 올해 들어(YTD)
+  const ytd = r => { const D = r.daily || {}, t = D.t || [], c = D.c || []; if (!t.length) return null;
+    const y = String(t[t.length - 1]).slice(0, 4); let i = t.findIndex(x => String(x).slice(0, 4) === y);
+    if (i < 1 || c[i - 1] == null || c[c.length - 1] == null) return null; return (c[c.length - 1] / c[i - 1] - 1) * 100; };
+  const item = r => { const k = ytd(r); return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}"><span class="un">${esc(nm(r))}</span><span class="uk ${k == null ? '' : k >= 0 ? 'pos' : 'neg'}">${k == null ? '' : pc(k)}</span></button>`; };
+  list.innerHTML = `<div class="uni"><div class="unih"><b>Universe</b><span>YTD</span></div><div class="unig">${groups.map(([g, f]) => { const rs = J.reps.filter(f);
       return `<div class="ugc ${rs.length > 14 ? 'wide' : ''}"><div class="ugh">${g}<i>${rs.length}</i></div><div class="ugl">${rs.map(item).join('')}</div></div>`; }).join('')}</div></div>`;
   list.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b && !b.classList.contains('x')) show(b.dataset.t); });
 
@@ -54,10 +52,17 @@ window.ranDraw = function (root, J) {
   }
 
   // ---- 요약 (대표님 12/15 04:12~04:17: 그래프와 해석, 숫자 나열 금지, 주제마다 줄바꿈, 지표 이름 색 꼬리표)
+  // 읽기 쉽게 (대표님 12/15 05:00): 문장마다 줄바꿈, 고유명사(종목·지수·선·지표 이름·가격)는 굵게
+  const NMS = [...new Set(J.reps.flatMap(z => [z.t, z.n]).filter(z => z && z.length > 1))].sort((a, b) => b.length - a.length);
+  const reEsc = z => z.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const TERMS = ['나스닥100', '코스피200', 'S&P500', '\\d+주선', '\\d+일선', '\\d+개월선', '구름대', '전환선', '기준선', '일목균형표', 'MACD', '정배열', '역배열',
+    '지지선', '저항선', '볼린저 밴드', '스토캐스틱', 'OBV', 'ADX', '%K', '%D', '1년 최고가', '예전 최고점', '[\\d,.]+(?:달러|원)'];
+  const BOLD = new RegExp('(' + NMS.map(reEsc).concat(TERMS).join('|') + ')', 'g');
+  const fmt = t => String(t || '').replace(BOLD, '<b>$1</b>').replace(/(다\.)\s+/g, '$1<br>');
   function summ(r) {
     const S = r.S; if (!S) return '<p class="rmsg">자료가 짧아 요약을 만들지 않았습니다.</p>';
-    return '<div class="sg">' + S.p.map((x, i) => `<div class="sk"><div class="skt">${x[0]}</div><div class="skg sg${i}" style="height:190px"></div><p>${x[2]}</p></div>`).join('') + '</div>'
-      + `<div class="sw"><div class="skt">지켜볼 것</div><p>${S.watch}</p><div class="sig">— 堂島 蘭 Dojima Ran</div></div>`;
+    return '<div class="sg">' + S.p.map((x, i) => `<div class="sk"><div class="skt">${x[0]}</div><div class="skg sg${i}" style="height:190px"></div><p>${fmt(x[2])}</p></div>`).join('') + '</div>'
+      + `<div class="sw"><div class="skt">지켜볼 것</div><p>${fmt(S.watch)}</p><div class="sig">— 堂島 蘭 Dojima Ran</div></div>`;
   }
   function summDraw(r, q) {
     const S = r.S; if (!S || !window.Plotly) return; const g = S.g, w = g.w, I = g.i, m = g.m, CF = {displayModeBar: false, responsive: true};
@@ -74,7 +79,8 @@ window.ranDraw = function (root, J) {
       return out.flatMap(z => [L(z.t, z.a, 'rgba(0,0,0,0)', 0), Object.assign(L(z.t, z.b, 'rgba(0,0,0,0)', 0), {fill: 'tonexty', fillcolor: z.k ? 'rgba(80,200,220,.30)' : 'rgba(240,150,150,.30)'})]); };
     const wx = [w.t[0], w.ta[w.ta.length - 1]];
     S.p.forEach((x, i) => { const k = x[1];
-      if (k === 'w130' && S.g.w130) { const z = S.g.w130; draw(i, [cand(z), L(z.t, z.m30, '#9aa0a8', 1), L(z.t, z.m, '#111', 2.2)]); }
+      if (k === 'd200' && S.g.d200) { const z = S.g.d200; draw(i, [L(z.t, z.c, '#374151', 1.2), L(z.t, z.m150, '#9aa0a8', 1, 'dot'), L(z.t, z.m, '#111', 2.2)], {xaxis: Object.assign({}, ax, {showgrid: false, rangebreaks: [{bounds: ['sat', 'mon']}]})}); }
+      else if (k === 'w130' && S.g.w130) { const z = S.g.w130; draw(i, [cand(z), L(z.t, z.m30, '#9aa0a8', 1), L(z.t, z.m, '#111', 2.2)]); }
       else if (k === 'w30') draw(i, [cand(w), L(w.t, w.w30, '#111', 2)]);
       else if (k === 'lv') draw(i, [L(w.t, w.c, '#374151', 1.4)], {shapes: w.lv ? [H(w.lv, '#111', 'dash')] : []});
       else if (k === 'ic') draw(i, [...cloud(), cand(w), L(w.t, w.cv, '#0b5a4a', 1.2), L(w.t, w.bs, '#e0313b', 1.2)], {xaxis: Object.assign({}, ax, {range: wx, rangeslider: {visible: false}, showgrid: false})});
