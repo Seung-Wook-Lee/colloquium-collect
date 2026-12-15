@@ -44,7 +44,7 @@ function draw(el){
   v.setData(s.d.map(r=>({time:r[0],value:r[5],color:r[4]>=r[1]?'rgba(224,49,59,.35)':'rgba(31,95,214,.35)'})));
   const r2=LightweightCharts.createChart(el.querySelector('.rsi'),OPT(false));
   const rd=s.d.map((r,i)=>K.rsi[i]==null?{time:r[0]}:{time:r[0],value:+K.rsi[i].toFixed(1)}),T='rgba(0,0,0,0)';
-  [[70,'rgba(22,163,74,.45)',T],[30,T,'rgba(236,72,153,.40)']].forEach(([b,tf,bf])=>{const z=r2.addBaselineSeries({baseValue:{type:'price',price:b},topLineColor:T,bottomLineColor:T,topFillColor1:tf,topFillColor2:tf,bottomFillColor1:bf,bottomFillColor2:bf,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});z.setData(rd);z.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})})});
+  [[70,'rgba(11,90,53,.55)',T],[30,T,'rgba(219,39,119,.50)']].forEach(([b,tf,bf])=>{const z=r2.addBaselineSeries({baseValue:{type:'price',price:b},topLineColor:T,bottomLineColor:T,topFillColor1:tf,topFillColor2:tf,bottomFillColor1:bf,bottomFillColor2:bf,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});z.setData(rd);z.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})})});
   const rl=r2.addLineSeries({color:'#0b5a4a',lineWidth:1.5,priceLineVisible:false,lastValueVisible:true});
   rl.setData(rd);
   rl.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
@@ -87,7 +87,7 @@ window.lwDraw=function(el){
   if(S.kind==='regime'){
     const bg=c.addHistogramSeries({priceScaleId:'bg',priceLineVisible:false,lastValueVisible:false});
     c.priceScale('bg').applyOptions({visible:false,scaleMargins:{top:0,bottom:0}});
-    bg.setData(S.d.map(r=>({time:r[0],value:1,color:r[2]===1?'rgba(22,163,74,.18)':r[2]===0?'rgba(236,72,153,.22)':T})));
+    bg.setData(S.d.map(r=>({time:r[0],value:1,color:r[2]===1?'rgba(11,90,53,.22)':r[2]===0?'rgba(190,24,93,.22)':T})));
   }
   (S.band||[]).forEach(([b,col,above])=>{const z=c.addBaselineSeries({baseValue:{type:'price',price:b},topLineColor:T,bottomLineColor:T,lineWidth:1,
     topFillColor1:above?col:T,topFillColor2:above?col:T,bottomFillColor1:above?T:col,bottomFillColor2:above?T:col,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});z.setData(d)});
@@ -96,7 +96,7 @@ window.lwDraw=function(el){
   const idx={};S.d.forEach((r,i)=>idx[r[0]]=i);
   const key=t=>typeof t==='string'?t:`${t.year}-${String(t.month).padStart(2,'0')}-${String(t.day).padStart(2,'0')}`;
   c.subscribeCrosshairMove(p=>{if(!p.time||!p.point){tip.style.display='none';return}const r=S.d[idx[key(p.time)]];if(!r)return;
-    tip.innerHTML=`<b>${r[0]}</b><br>${S.name} ${r[1].toFixed(S.dec)}${S.unit}`+(S.kind==='regime'?`<br>국면 ${r[2]===1?'강세':r[2]===0?'약세':'—'}`:'');
+    tip.innerHTML=`<b>${r[0]}</b><br>${S.name} ${r[1].toFixed(S.dec)}${S.unit}`+(S.kind==='regime'?`<br>${r[2]===1?'수익이 높았던 국면':r[2]===0?'수익이 낮았던 국면':'—'}`:'');
     let x=p.point.x+14;tip.style.display='block';if(x+tip.offsetWidth>box.clientWidth-8)x-=tip.offsetWidth+28;tip.style.left=x+'px';tip.style.top=(box.offsetTop+8)+'px'});
   const end=new Date(S.d[S.d.length-1][0]);end.setFullYear(end.getFullYear()-S.years);c.timeScale().setVisibleRange({from:end.toISOString().slice(0,10),to:S.d[S.d.length-1][0]});
 };

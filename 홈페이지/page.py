@@ -73,7 +73,7 @@ def bars(k, name, rule, s, lit, now):
 def lw(s, name, unit="", dec=2, kind="band", ref=None, band=None, reg=None, years=3, big=None):
     """커서를 대면 값이 뜨는 그래프 자리 (ui/chart.js lwDraw). 자료는 5년만 실음, 처음 보이는 기간 = years"""
     s = s.dropna()
-    top = (f"<div class='lwb'><b>{esc(big[0])}</b><span>{esc(big[1])}</span>" + (f"<small>{esc(big[2])}</small>" if len(big) > 2 and big[2] else "")
+    top = (f"<div class='lwb'>" + (f"<b>{esc(big[0])}</b>" if big[0] else "") + f"<span>{esc(big[1])}</span>" + (f"<small>{esc(big[2])}</small>" if len(big) > 2 and big[2] else "")
            + "</div>") if big else ""
     if s.empty:
         return f"<div class='lw'>{top}<div class='lwh'>{esc(name)}</div><div class='ts-note'>결측: 자료가 비어 그리지 못했습니다.</div></div>"
@@ -121,9 +121,10 @@ def hbar(v, title, unit="백만원"):
 
 
 # ---------------------------------------------------------------- 표
-def table(df, cols, fmt=None, hi=None):
-    """df 줄 = 종목. hi(칸, 값) → 'up'(빨강)/'dn'(파랑)/''"""
+def table(df, cols, fmt=None, hi=None, bars=()):
+    """df 줄 = 종목. hi(칸, 값) → 'up'(빨강)/'dn'(파랑)/''. bars = 값 뒤에 가는 막대(0 기준, 플러스 짙은 녹색·마이너스 짙은 분홍)를 그릴 칸"""
     fmt = fmt or {}
+    span = {c: float(np.nanmax(np.abs(pd.to_numeric(df[c], errors="coerce")))) if c in df and pd.to_numeric(df[c], errors="coerce").notna().any() else 0 for c in bars}
     th = "".join(f"<th>{esc(c)}</th>" for c in cols)
     trs = []
     for _, r in df.iterrows():
@@ -133,9 +134,14 @@ def table(df, cols, fmt=None, hi=None):
             isnum = not isinstance(x, str) and pd.notna(x)
             cls = hi(c, x) if (hi and isnum) else ""
             s = x if isinstance(x, str) else (num(x, fmt.get(c, "{:.1f}")) if isnum else "")
-            tds.append(f"<td class='{cls}'>{esc(s) if s != '' else '<span class=na>—</span>'}</td>")
+            dv = f" data-v='{float(x)}'" if isnum else ""   # 정렬용 값 (대표님 12/15 15:45 "솔팅이 되어야지")
+            bar = ""
+            if isnum and span.get(c):
+                w = min(abs(float(x)) / span[c], 1) * 26   # 막대는 칸 왼쪽(가운데선 30%), 숫자는 오른쪽 — 겹치지 않게
+                bar = (f"<i class='bar {'p' if x >= 0 else 'n'}' style='{'left:30%' if x >= 0 else 'right:70%'};width:{w:.1f}%'></i><i class='zero'></i>")
+            tds.append(f"<td class='{cls}{' b' if bar else ''}'{dv}>{bar}<span>{esc(s)}</span></td>" if s != '' else f"<td class='{cls}'><span class=na>—</span></td>")
         trs.append("<tr>" + "".join(tds) + "</tr>")
-    return f"<div class='tw'><table class='t'><tr>{th}</tr>{''.join(trs)}</table></div>"
+    return f"<div class='tw'><table class='t'><thead><tr>{th}</tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
 
 
 def rules(items):
@@ -154,11 +160,15 @@ CSS = """
 .ts-big .k b{display:block;font-size:1.8rem}.ts-big .k span{font-size:.8rem;color:#64748b}
 .ts-sec img.g{width:100%;max-width:860px;display:block;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(15,23,42,.06);margin:0 0 14px;padding:6px}
 .ts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px}.ts-grid img.g{margin:0}
-.tw{overflow-x:auto;margin:0 0 10px}.t{border-collapse:collapse;background:#fff;font-size:.8rem;min-width:100%}
-.t th,.t td{border-bottom:1px solid #eef0f3;padding:11px 10px;text-align:right;white-space:nowrap}.t th{background:#f8fafc}
+.tw{overflow-x:auto;margin:0 0 18px;background:#fff;border:1px solid #e5e7eb;display:inline-block;max-width:100%}.t{border-collapse:collapse;background:#fff;font-size:.8rem;font-variant-numeric:tabular-nums}
+.t th,.t td{border-bottom:1px solid #f1f3f6;padding:7px 16px;text-align:right;white-space:nowrap}
+.t th{background:#fff;color:#64748b;font-size:.7rem;font-weight:600;letter-spacing:.02em;border-bottom:1px solid #d1d5db;cursor:pointer;user-select:none;position:sticky;top:0}
+.t th:hover{color:#0f172a}.t th.s{color:#0f172a}.t th.s::after{content:' ▼';font-size:.6rem}.t th.s.a::after{content:' ▲'}
+.t td:first-child{font-weight:700;color:#0f172a}.t td.b{position:relative;min-width:150px}.t td.b .zero{position:absolute;left:30%;top:22%;height:56%;width:1px;background:#cbd5e1}.t td.b span{position:relative}
+.t td.b .bar{position:absolute;top:32%;height:36%;opacity:.55;border-radius:0}.t td.b .bar.p{background:#0b5a35}.t td.b .bar.n{background:#be185d}.t tbody tr:hover td{background:#f8fafc}.t tbody tr:last-child td{border-bottom:0}
 .t td:first-child,.t th:first-child,.t td:nth-child(2),.t th:nth-child(2){text-align:left}
 .t td.up{color:#c0392b;font-weight:700}.t td.g{color:#0b5a35;font-weight:700}.t td.qb{background:#dcfce7;color:#0b5a35;font-weight:700}.t td.qs{background:#fce7f3;color:#be185d;font-weight:700}.t td.dn{color:#1f5fbf;font-weight:700}.na{color:#cbd5e1}
-.lamp{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:middle}.lamp.on{background:radial-gradient(circle at 35% 35%,#2f8f5a,#0b5a35 60%,#14532d);box-shadow:0 0 6px #0b5a35}.lamp.off{background:radial-gradient(circle at 35% 35%,#fca5a5,#dc2626 60%,#7f1d1d);box-shadow:0 0 6px #ef4444}
+.t.mk td:nth-child(2),.t.mk th:nth-child(2){text-align:center}.t.mk td:nth-child(3),.t.mk th:nth-child(3){text-align:left;padding-right:40px}.t small.full{display:block;font-size:.68rem;color:#94a3b8;font-weight:400;margin-top:2px}.lamp{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:middle}.lamp.on{background:radial-gradient(circle at 35% 35%,#2f8f5a,#0b5a35 60%,#14532d);box-shadow:0 0 6px #0b5a35}.lamp.off{background:radial-gradient(circle at 35% 35%,#fca5a5,#dc2626 60%,#7f1d1d);box-shadow:0 0 6px #ef4444}
 .rl{font-size:.8rem;color:#475569;line-height:1.7;background:#fff;border-radius:12px;padding:12px 16px;margin:6px 0 0}
 .rl i{color:#94a3b8}.ts-note{font-size:.85rem;color:#475569;background:#fffbeb;border-left:4px solid #f59e0b;padding:8px 12px;border-radius:6px;margin:8px 0 14px}
 """

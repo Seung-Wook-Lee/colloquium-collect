@@ -232,6 +232,24 @@ def turning_input(L):
     return D
 
 
+FULL = {"M02": "Cboe Equity Put/Call Ratio · 주식 옵션 풋 ÷ 콜 거래량",
+        "M03": "Commodity Trading Advisor · 추세 추종 펀드 포지션 추정",
+        "M04": "Cboe Volatility Index · S&P500 30일 예상 변동성",
+        "M05": "VIX3M = 3개월 예상 변동성",
+        "M06": "ICE BofA MOVE Index · 미국 국채 예상 변동성",
+        "M07": "Cboe Crude Oil Volatility Index · 원유 예상 변동성"}   # 약자 풀이 (대표님 12/15 15:48)
+
+
+def mk_table(T):
+    """번호 → 신호등 → 지표(약자 풀이 작게) 순 (대표님 12/15 15:48 "신호등을 번호 다음에")"""
+    h = P.table(T, ["번호", "신호", "지표", "켜짐 기준", "값", "날짜"], hi=None).replace("<table class='t'>", "<table class='t mk'>")
+    h = h.replace("<span>@ON@</span>", "<span class='lamp on' title='켜짐'></span>").replace("<span>@OFF@</span>", "<span class='lamp off' title='꺼짐'></span>")
+    for k, f in FULL.items():
+        nm = P.esc(NAMES[k])
+        h = h.replace(f"<span>{nm}</span>", f"<span>{nm}<small class='full'>{P.esc(f)}</small></span>", 1)
+    return h
+
+
 def section_market(val, lit, p10, now):
     last = val.dropna(how="all").index.max()
     lt = lit.loc[last] if last is not None and last == last else pd.Series(dtype=float)
@@ -241,19 +259,20 @@ def section_market(val, lit, p10, now):
         o = lt.get(k, np.nan)
         rows.append({"번호": k, "지표": NAMES[k], "켜짐 기준": RULE[k],
                      "값": (f"{v.iloc[-1]:.2f}" if len(v) else "") + (f" (52주 백분위 {p10.dropna().iloc[-1]:.0f})" if k == "M10" and p10.notna().any() else ""),
-                     "날짜": f"{v.index[-1]:%Y-%m-%d}" if len(v) else "", "오늘": "@ON@" if o == 1 else ("@OFF@" if o == 0 else "")})
+                     "날짜": f"{v.index[-1]:%Y-%m-%d}" if len(v) else "", "신호": "@ON@" if o == 1 else ("@OFF@" if o == 0 else "")})
     T = pd.DataFrame(rows)
     imgs = [P.bars(k, NAMES[k], RULE[k], val[k], lit[k], now) for k in NAMES]
     n_on, n_have = int(lt.sum()) if len(lt) else 0, int(lt.notna().sum()) if len(lt) else 0
     body = (f"<div class='ts-big'><div class='k'><b>{n_on} / {n_have}</b><span>켜진 기준 수 / 자료 있는 기준 수 · 기준일 {last:%Y-%m-%d}</span></div>"
             f"<div class='k'><b>Sandass</b><span>바닥 신호 (지금 10개 기준) · Pandass(고점 경고)는 구성 대기</span></div></div>"
-            + P.table(T, ["번호", "지표", "켜짐 기준", "값", "날짜", "오늘"], hi=None)
-              .replace("<td class=''>@ON@</td>", "<td class=''><span class='lamp on' title='켜짐'></span></td>")
-              .replace("<td class=''>@OFF@</td>", "<td class=''><span class='lamp off' title='꺼짐'></span></td>")
+            + mk_table(T)
             + "<h4>그래프 (켜진 날 빨간 막대, 점선 = 켜짐 기준)</h4><div class='ts-grid'>" + "".join(P.img(b, NAMES[k]) for b, k in zip(imgs, NAMES)) + "</div>")
     card = P.card(1, "Market Center", f"{n_on}", f"/{n_have}", f"켜진 바닥 기준 수 (기준일 {last:%Y-%m-%d})",
                   [("켜진 것", ", ".join(NAMES[k] for k in NAMES if lt.get(k) == 1) or "없음")])
     return P.section(1, "Market Center", body), card, [b for b in imgs if b]
+
+
+RSB = ("상대 강도 (나스닥100)", "상대 강도 (SPYM)")   # 막대를 그릴 칸 (대표님 12/15 15:46 "보고 싶은 마음이 생겨야지")
 
 
 def section_value(V):
@@ -268,9 +287,9 @@ def section_value(V):
     rs = co[co["시장"] == "미국"].dropna(subset=["상대 강도 (나스닥100)"]).nlargest(3, "상대 강도 (나스닥100)") if "상대 강도 (나스닥100)" in co else co.head(0)
     top3 = "".join(f"<div class='k'><b>{r['티커']}</b><span>나스닥100 대비 {r['상대 강도 (나스닥100)']:+.1f}%p (3개월)</span></div>" for _, r in rs.iterrows())
     body = (f"<div class='ts-big'>{top3}</div>"   # 나스닥100 대비 강도가 가장 강한 기업 3개 (대표님 12/14 15:18)
-            + "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi)
-            + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi)
-            + "<h4>ETF — 미국</h4>" + P.table(et[et["시장"] == "미국"], etf_us, fmt, hi)
+            + "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi, RSB)
+            + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi, RSB)
+            + "<h4>ETF — 미국</h4>" + P.table(et[et["시장"] == "미국"], etf_us, fmt, hi, RSB)
             + "<h4>ETF — 한국</h4>" + P.table(et[et["시장"] == "한국"], ["이름"], fmt, hi)
             + "<h4>기준</h4>" + P.rules(X.VALUE))
     card = P.card(2, "Value Center", rs["티커"].iloc[0] if len(rs) else "—", "", "나스닥100 대비 가장 강한 기업 (3개월)",
@@ -347,21 +366,22 @@ def section_flow(Fd):
         px = IX.get(nm, pd.Series(dtype=float))
         if len(s):
             run = int((s[::-1] == s.iloc[-1]).cumprod().sum())
-            big = ("강세" if s.iloc[-1] == 1 else "약세", f"{nm} 국면 ({s.index[-1]:%m-%d}, {run}거래일째)")
+            # 대표님 12/15 15:43: '강세·약세' 큰 굵은 글자는 촌스럽고 단정적 → 큰 글자 없이 모델이 나눈 기준(수익이 높았던/낮았던 국면) 그대로 작게
+            big = ("", f"점프 모델 · {'수익이 높았던' if s.iloc[-1] == 1 else '수익이 낮았던'} 국면 {run}거래일째 ({s.index[-1]:%m-%d})")
             px = px[px.index >= s.index[0]]
         else:
-            big, px = ("—", f"{nm} 국면 (자료 없음, 결측)"), pd.Series(dtype=float)
+            big, px = ("", f"{nm} 국면 (자료 없음, 결측)"), pd.Series(dtype=float)
         rg_g += P.lw(px, nm, "", 0 if nm == "코스피" else 2, "regime", reg=s if len(s) else None, big=big)
     r_ = Fd["ratio"].dropna()
     dg_last, dg20_last = (dg.dropna().iloc[-1] if len(dg.dropna()) else np.nan), (dg20.dropna().iloc[-1] if len(dg20.dropna()) else np.nan)
     us = ("<div class='lwrow'>"
-          + P.lw(cta, "CTA (σ)", "σ", 2, ref=[-3.0, 3.0], band=[[3.0, "rgba(22,163,74,.40)", 1], [-3.0, "rgba(236,72,153,.40)", 0]],
+          + P.lw(cta, "CTA (σ)", "σ", 2, ref=[-3.0, 3.0], band=[[3.0, "rgba(11,90,53,.55)", 1], [-3.0, "rgba(219,39,119,.50)", 0]],
                  big=(P.num(c_last, "{:.2f}σ") or "—", "CTA (−3σ 아래 = 많이 판 상태, +3σ 위 = 많이 산 상태)"))
           + P.lw(r_, "자산운용사 순매수 비율", "%", 1, big=(P.num(r_.iloc[-1] if len(r_) else np.nan, "{:.1f}%") or "—", "자산운용사 순매수 비율"))
           + P.lw(dg, "SPDR 방어 ÷ 성장", "", 3,
                  big=(P.num(dg_last, "{:.3f}") or "—", "방어(XLP·XLU·XLV) ÷ 성장(XLK·XLY·XLC), 오르면 방어 쏠림", f"20일 변화 {P.num(dg20_last, '{:+.1f}%') or '—'}"))
           + "</div>"
-          + "<h4 class='en sm'>Market Regime — Jump Model <span style='font-size:.8rem;font-weight:500;color:#64748b'>배경: 초록 강세 · 분홍 약세</span></h4>"
+          + "<h4 class='en sm'>Market Regime — Jump Model <span style='font-size:.8rem;font-weight:500;color:#64748b'>배경: 초록 = 수익이 높았던 국면 · 분홍 = 낮았던 국면</span></h4>"
           + "<div class='lwrow'>" + rg_g + "</div>"
           + "<div class='ts-note'>미국 공매도 잔고 일수·증감(FINRA)과 미국 ETF 좌수는 드라이브에 자료가 없어 결측입니다. "
             "SPDR 업종 ETF는 자금 유입 자료가 없어 가격 비율로 봅니다. XLK·XLY·XLU는 2025-12-05 2대1 분할 전 가격을 2로 나눠 맞췄습니다.</div>")

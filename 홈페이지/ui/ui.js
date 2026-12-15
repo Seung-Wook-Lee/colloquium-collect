@@ -31,9 +31,23 @@
     if (!window.ranDraw) new Function(D.ui.ran)();
     el.dataset.on = 1; window.ranDraw(el, JSON.parse(dd.textContent));
   };
+  // 표 정렬 (대표님 12/15 15:45 "솔팅이 되어야지"): 머리 칸을 누르면 큰 값부터, 한 번 더 누르면 작은 값부터. 빈 칸(—)은 늘 맨 아래
+  const sortable = () => document.querySelectorAll("table.t:not([data-s])").forEach(t => {
+    t.dataset.s = 1;
+    const ths = t.querySelectorAll("thead th"), tb = t.tBodies[0]; if (!tb) return;
+    ths.forEach((th, i) => th.onclick = () => {
+      const asc = th.classList.contains("s") && !th.classList.contains("a");
+      ths.forEach(h => h.classList.remove("s", "a")); th.classList.add("s"); if (asc) th.classList.add("a");
+      const key = r => { const c = r.cells[i]; return c && c.dataset.v !== undefined ? +c.dataset.v : (c && !c.querySelector(".na") ? c.textContent.trim() : null); };
+      [...tb.rows].sort((x, y) => { const a = key(x), b = key(y);
+        if (a === null) return 1; if (b === null) return -1;
+        const d = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "ko");
+        return asc ? d : -d; }).forEach(r => tb.appendChild(r));
+    });
+  });
   openCenter = function (n) {             // 첫 화면에서 누르면 새 창, 그 창 안에서는 그대로
     if (onHome()) return win("#c" + n, "tomsoo_c" + n);
-    oCenter(n); title(); charts(); ran(n);
+    oCenter(n); title(); charts(); ran(n); sortable();
   };
   // 회의 원고(센터별 발언·질문)를 Meeting Room의 그 센터 보고서 위에 (12/4 의장 "이건 미팅룸에 넣으시죠")
   const script = () => {
