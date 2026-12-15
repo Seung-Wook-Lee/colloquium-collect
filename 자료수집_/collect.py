@@ -402,7 +402,7 @@ def move_rut():
 
 
 # ---------------- 편입 (한 번만 쓰고 지움, 대표님 12/15 15:24 "유니버스에 오라클도 넣자") ----------------
-ADD = ("U8-2", "Oracle", "ORCL", "미국", "개별주", "NYS")
+ADD = ("K4-13", "메리츠금융지주", "138040", "한국", "개별주", "KRX")   # 대표님 12/15 15:30 (오라클 U8-2는 15:3x 끝남)
 START = "20160104"
 TODAY = NOW.strftime("%Y%m%d")
 
@@ -431,7 +431,14 @@ def add_history():
         calls[0] += 1
         if calls[0] > 60:
             raise Stop(f"{tick} 한투 요청 60번 넘음 — 멈춤")
-        return us_daily(k, ex, tick, end)
+        if mkt != "한국":
+            return us_daily(k, ex, tick, end)
+        j = k.get("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", "FHKST03010100", {   # 한 번에 최대 100일
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": START,
+            "FID_INPUT_DATE_2": end, "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"}, f"{name}({tick})")
+        ks = ("stck_oprc", "stck_hgpr", "stck_lwpr", "stck_clpr", "acml_vol")
+        return {x["stck_bsop_date"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
+                if x.get("stck_bsop_date") and str(x.get(ks[3])).strip() not in ("", "0")}
     wk = (NOW - pd.Timedelta(days=7)).strftime("%Y%m%d")
     got = {d: v for d, v in daily(NOW.strftime("%Y%m%d")).items() if d >= wk}
     if not got:
