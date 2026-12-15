@@ -85,9 +85,11 @@ window.lwDraw=function(el){
   const T='rgba(0,0,0,0)',pf={type:'price',precision:S.dec,minMove:Math.pow(10,-S.dec)},d=S.d.map(r=>({time:r[0],value:r[1]}));
   let main;
   if(S.kind==='regime'){
-    const bg=c.addHistogramSeries({priceScaleId:'bg',priceLineVisible:false,lastValueVisible:false});
+    // 국면 배경: 하루 막대를 촘촘히 세우면 줄무늬가 되어 촌스러움 → 이어진 면 두 장(초록·분홍), 더 짙게 (대표님 12/15 22:35)
+    [[1,'rgba(11,90,53,.6)'],[0,'rgba(219,39,119,.6)']].forEach(([k,col])=>{
+      const a=c.addAreaSeries({priceScaleId:'bg',autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:1}}),lineType:1,lineWidth:1,lineColor:T,topColor:col,bottomColor:col,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+      a.setData(S.d.map(r=>({time:r[0],value:r[2]===k?1:0})));});   // 계단선: 1 = 그 국면(위까지 칠함), 0 = 아님(칠하지 않음)
     c.priceScale('bg').applyOptions({visible:false,scaleMargins:{top:0,bottom:0}});
-    bg.setData(S.d.map(r=>({time:r[0],value:1,color:r[2]===1?'rgba(11,90,53,.22)':r[2]===0?'rgba(190,24,93,.22)':T})));
   }
   (S.band||[]).forEach(([b,col,above])=>{const z=c.addBaselineSeries({baseValue:{type:'price',price:b},topLineColor:T,bottomLineColor:T,lineWidth:1,
     topFillColor1:above?col:T,topFillColor2:above?col:T,bottomFillColor1:above?T:col,bottomFillColor2:above?T:col,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});z.setData(d)});
