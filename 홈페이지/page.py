@@ -125,7 +125,8 @@ def table(df, cols, fmt=None, hi=None, bars=(), detail=None):
     """df 줄 = 종목. hi(칸, 값) → 'up'(빨강)/'dn'(파랑)/''. bars = 값 뒤에 가는 막대(0 기준, 플러스 짙은 녹색·마이너스 짙은 분홍)를 그릴 칸"""
     fmt = fmt or {}
     span = {c: float(np.nanmax(np.abs(pd.to_numeric(df[c], errors="coerce")))) if c in df and pd.to_numeric(df[c], errors="coerce").notna().any() else 0 for c in bars}
-    th = "".join(f"<th>{esc(c)}</th>" for c in cols)
+    # 번호 칸은 작고 옅게, 이름·결과는 굵게 (대표님 12/16 04:17 "번호는 작게 결과와 제목은 두껍게")
+    th = "".join(f"<th class='no'>{esc(c)}</th>" if c == "번호" else f"<th>{esc(c)}</th>" for c in cols)
     trs = []
     for _, r in df.iterrows():
         tds = []
@@ -133,6 +134,7 @@ def table(df, cols, fmt=None, hi=None, bars=(), detail=None):
             x = r.get(c, np.nan)
             isnum = not isinstance(x, str) and pd.notna(x)
             cls = hi(c, x) if (hi and isnum) else ""
+            cls = (cls + " no").strip() if c == "번호" else cls
             s = x if isinstance(x, str) else (num(x, fmt.get(c, "{:.1f}")) if isnum else "")
             dv = f" data-v='{float(x)}'" if isnum else ""   # 정렬용 값 (대표님 12/15 15:45 "솔팅이 되어야지")
             bar = ""

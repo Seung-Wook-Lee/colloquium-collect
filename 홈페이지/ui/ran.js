@@ -58,18 +58,15 @@ window.ranDraw = function (root, J) {
   const TERMS = ['나스닥100', '코스피200', 'S&P500', '\\d+주선', '\\d+일선', '\\d+개월선', '구름대', '전환선', '기준선', '일목균형표', 'MACD', '정배열', '역배열',
     '지지선', '저항선', '볼린저 밴드', '스토캐스틱', 'OBV', 'ADX', '%K', '%D', '1년 최고가', '예전 최고점', '[\\d,.]+(?:달러|원)'];
   const BOLD = new RegExp('(' + NMS.map(reEsc).concat(TERMS).join('|') + ')', 'g');
-  // 켜진 신호 수가 무슨 뜻인지 (대표님 12/15 21:47 "어떤 것 몇 개 가운데 14개일 것 아닌가")
-  const onNote = (r, on) => {
-    if (!r.nsig) return '';
-    const N = r.nsig, b = on.filter(x => x.side === '매수'), s = on.filter(x => x.side === '매도');
-    const avg = a => { const v = a.map(x => x['6개월'][1]).filter(x => x != null); return v.length ? Math.round(v.reduce((p, q) => p + q, 0) / v.length) : null; };
-    const ab = avg(b), as = avg(s);
-    let t = `<p class="intro">이 종목에서 매일 지켜보는 신호는 모두 <b>${N.buy + N.sell}개</b>입니다(매수 쪽 ${N.buy}개·매도 쪽 ${N.sell}개, 그중 캔들 모양 ${N.cdl}개·보조지표 ${N.buy + N.sell - N.cdl}개).<br>`
-      + `최근 5거래일 안에 그중 <b>${on.length}개</b>가 켜졌습니다. <b>매수 쪽 ${b.length}개</b>, <b>매도 쪽 ${s.length}개</b>입니다.<br>`
-      + `표의 '맞음'은 매수 신호라면 그 뒤에 <b>올랐던</b> 비율, 매도 신호라면 그 뒤에 <b>내렸던</b> 비율입니다.`;
-    if (ab != null) t += `<br>켜진 매수 신호들은 지난 10년 이 종목에서 6개월 뒤 평균 <b>${ab}%</b> 맞았습니다.`;
-    if (as != null) t += `<br>켜진 매도 신호들은 6개월 뒤 평균 <b>${as}%</b>만 맞았습니다${as < 50 ? ' — 이 종목에서는 매도 신호가 켜져도 내리기보다 오른 적이 더 많았습니다' : ''}.`;
-    return t + '</p>';
+  // 신호 기록부 결론 (대표님 12/16 04:16): 신호가 나온 날만 세지 않고 반대 신호 전까지를 구간으로, "사라는 신호가 몇 배·몇 % 많다" 한 줄
+  const zoneHead = r => {
+    const Z = r.zone; if (!Z) return '';
+    const n = Z.now.filter(x => x.kind === '지표'), b = n.filter(x => x.s > 0).length, s = n.filter(x => x.s < 0).length, H = Z.hist;
+    const big = b === s ? `사라는 신호와 팔라는 신호가 <b>${b}개씩 같습니다</b>.`
+      : b > s ? (s ? `사라는 신호가 팔라는 신호보다 <b>${(b / s).toFixed(1)}배</b>(${Math.round((b / s - 1) * 100)}% 더) 많습니다.` : `사라는 신호만 <b>${b}개</b>이고 팔라는 신호는 없습니다.`)
+      : (b ? `팔라는 신호가 사라는 신호보다 <b>${(s / b).toFixed(1)}배</b>(${Math.round((s / b - 1) * 100)}% 더) 많습니다.` : `팔라는 신호만 <b>${s}개</b>이고 사라는 신호는 없습니다.`);
+    const h = H && H.n ? `<br>지난 10년 이 종목에서 매수 구간 비율이 지금(${H.share}%)과 비슷했던 날 <b>${H.n}일</b> 가운데, 6개월 뒤 오른 날은 <b>${H.up}%</b>였습니다(평균 ${pc(H.avg)}).` : '';
+    return `<p class="zhd">${big}</p><p class="zsb">보조지표 ${n.length}개 가운데 매수 구간 <b>${b}개</b> · 매도 구간 <b>${s}개</b>. 매수 신호가 나오면 반대 신호가 나올 때까지를 매수 구간으로 셉니다.${h}</p>`;
   };
   const fmt = t => String(t || '').replace(BOLD, '<b>$1</b>').replace(/(다\.)\s+/g, '$1<br>');
   // 큰 그래프: 일봉 1년 / 주봉 3년, 이동평균·거래량·MACD, 마우스를 올리면 그날 값
@@ -167,10 +164,10 @@ window.ranDraw = function (root, J) {
     box.innerHTML = `<div class="rhd2"><div><div class="rh1">${esc(nm(r))} 차트 분석 <span>:</span> ${esc(r.S ? r.S.head : '')}</div><span class="rt">${esc(r.n)} · ${esc(r.t)} · ${esc(r.m)}</span></div>
       <div class="rp"><b>${fx(r, c0)}</b> <span class="${r.chg >= 0 ? 'pos' : 'neg'}">${pc(r.chg, 2)}</span><span class="rd">자료 기준 ${esc(r.date)} 종가</span></div></div>
       <div class="rnav"><div class="rnh">Contents</div><ol>${[['Signal Record','신호 기록부'],['Relative Rotation','상대 회전'],['Price Structure','가격 구조'],['Trend Stage','추세 단계'],['Momentum','모멘텀'],['Historical Analogs','닮은 과거 장면'],['Risk / Reward','위험과 보상'],['Limits','한계'],["Dojima Ran's View",'도지마 란의 해석']].map(([e, k], i) => `<li><a data-i="${i}"><em>${i < 8 ? i + 1 : '·'}</em>${e}<small>${k}</small></a></li>`).join('')}</ol></div>
-      <section><h3><span class="no">1</span>Signal Record<small>신호 기록부</small></h3><p class="intro">이 종목의 지난 10년 동안 보조지표와 캔들 모양이 보낸 신호마다, 신호가 나온 날 샀다면 1·3·6개월 뒤에 실제로 올랐는지를 센 기록입니다. 왼쪽 그림에서 점 하나가 신호 하나이고, <b>오른쪽 위로 갈수록 이 종목에서 잘 맞았던 신호</b>입니다(오른쪽 = 6개월 뒤 오른 비율이 높음, 위 = 평균 수익이 큼). 빨간 점은 최근 5거래일 안에 다시 켜진 신호입니다. 오른쪽 표는 잘 맞았던 신호 순서, 아래 표는 지금 켜져 있는 신호입니다.</p><p class="sub">${esc(nm(r))} 2016~ · 신호 뒤 1·3·6개월 절대 수익 · 같은 신호 20거래일 안 반복은 한 번으로 셈</p>
-        <div class="g2e"><div class="rc"><div class="ct">매수 쪽 신호별 6개월 뒤 상승 비율과 평균 수익</div><div class="dots" style="height:400px"></div><div class="cn">점 크기 = 발생 횟수. 빨간 점 = 최근 5거래일 안에 켜진 신호. 8번 이상 난 신호만.</div></div>
-          <div><div class="ct">이 종목에서 6개월 뒤 상승 비율이 가장 높았던 매수 신호 (8번 이상)</div><div class="scroll"><table class="btab"></table></div></div></div>
-        <div class="ct" style="margin-top:14px">최근 5거래일 안에 켜진 신호 ${on.length}개${r.nsig ? ` <small style="font-weight:400;color:#64748b">/ 지켜보는 신호 ${r.nsig.buy + r.nsig.sell}개 중</small>` : ''}</div>${onNote(r, on)}<div class="scroll"><table class="stab"></table></div></section>
+      <section><h3><span class="no">1</span>Signal Record<small>신호 기록부</small></h3>${zoneHead(r)}
+        <div class="g2e"><div class="rc"><div class="ct">지금 매수 구간과 매도 구간</div><div class="zbar" style="height:170px"></div></div>
+          <div class="rc"><div class="ct">지난 1년 · 보조지표 매수 구간 수와 매도 구간 수 <small style="font-weight:400;color:#94a3b8">10거래일 평균</small></div><div class="zln" style="height:220px"></div></div></div>
+        <div class="zls"></div></section>
       <section><h3><span class="no">2</span>Relative Rotation<small>상대 회전</small></h3><p class="sub">${esc(r.m)} 유니버스 · ${esc(r.ixn)} 대비 · 최근 8주 궤적</p>
         <div class="g2e"><div class="rc"><div class="ct">${esc(r.ixn)} 대비</div><div class="rrg" style="height:430px"></div></div>${r.m === '미국' ? '<div class="rc"><div class="ct">S&amp;P500 대비</div><div class="rrg2" style="height:430px"></div></div>' : ''}</div><div class="g2"><div class="rc" style="display:none"><div class="cn">가로축: 상대 강도 수준(100 위 = 지수보다 강함). 세로축: 상대 강도의 가속(100 위 = 강해지는 중). 오른쪽 위 Leading, 왼쪽 위 Improving, 왼쪽 아래 Lagging, 오른쪽 아래 Weakening. 빨간 선이 ${esc(nm(r))}, 회색 점은 같은 시장 다른 종목입니다.</div></div>
           <div><p>상대 회전 그래프(Relative Rotation Graph, Julius de Kempenaer)는 여러 종목이 지수 대비 어디에 있고 어느 쪽으로 움직이는지를 한 장에 보여 줍니다. 원 공식은 공개되지 않아 널리 쓰이는 공개 근사식으로 계산했습니다.</p><p class="rrgt"></p></div></div></section>
@@ -283,16 +280,24 @@ window.ranDraw = function (root, J) {
         + `${cone.n}개 가운데 3개월 뒤 오른 것은 ${up3}개, 6개월 뒤 오른 것은 ${up6}개이며 6개월 중앙값은 ${pc(med)}입니다. 26주 뒤 중앙 경로는 ${cone.p50[26]}, 가운데 절반은 ${cone.p25[26]}~${cone.p75[26]}입니다. 가장 많은 연도는 ${topY.join('·')}년(${ymax}개)입니다.`;
       q('.atab').innerHTML = '<tr><th>날짜</th><th style="text-align:left">종목</th><th>1개월</th><th>3개월</th><th>6개월</th><th>6개월 안 최저</th></tr>' + cone.rows.map(x => `<tr><td>${x.d}</td><td class="l">${esc(x.n)}</td>${[x.r1, x.r3, x.r6, x.lo].map(v => `<td class="${v > 0 ? 'pos' : 'neg'}">${pc(v)}</td>`).join('')}</tr>`).join('');
     }
-    // 기록부
-    const B = r.rec.filter(x => x.side === '매수' && x.n >= 8 && x['6개월'][1] != null);
-    PL(q('.dots'), [{x: B.map(s => s['6개월'][1]), y: B.map(s => s['6개월'][2]), mode: 'markers', marker: {size: B.map(s => 6 + Math.sqrt(s.n) * 2.2), color: B.map(s => s.on ? UP : 'rgba(17,17,17,.28)'), line: {width: 0}},
-      text: B.map(s => `${s.k}<br>${s.n}번 · 6개월 뒤 상승 ${s['6개월'][1]}% · 평균 ${pc(s['6개월'][2])} · 3개월 안 최대 하락 평균 ${pc(s.dd)}`), hovertemplate: '%{text}<extra></extra>'}],
-      {xaxis: {title: {text: '6개월 뒤 상승 비율'}, ticksuffix: '%', fixedrange: true, gridcolor: GRID}, yaxis: {title: {text: '6개월 평균 수익'}, ticksuffix: '%', fixedrange: true, gridcolor: GRID}});
-    const row = s => `<tr><td class="l">${esc(s.k)}</td><td>${s.side}</td><td>${s.n}</td>${['1개월', '3개월', '6개월'].map(h => `<td>${s[h][1] == null ? '—' : s[h][1] + '%'}</td>`).join('')}<td class="${s['6개월'][2] > 0 ? 'pos' : 'neg'}">${pc(s['6개월'][2])}</td><td>${pc(s.dd)}</td></tr>`;
-    const th = '<tr><th>신호</th><th>쪽</th><th>횟수</th><th>1개월 맞음</th><th>3개월 맞음</th><th>6개월 맞음</th><th>6개월 평균</th><th>3개월 안 최대 하락</th></tr>';
-    const cdl = s => s.k.startsWith('캔들') ? 1 : 0;   // 지표 신호 먼저, 캔들은 뒤
-    q('.stab').innerHTML = on.length ? th + on.sort((a, b) => cdl(a) - cdl(b) || b.n - a.n).map(row).join('') : '<tr><td>없음</td></tr>';
-    q('.btab').innerHTML = th + B.slice().sort((a, b) => b['6개월'][1] - a['6개월'][1]).slice(0, 5).map(row).join('');
+    // 기록부 = 구간 (대표님 12/16 04:16)
+    const cdl = s => s.k.startsWith('캔들') ? 1 : 0;
+    const Z = r.zone;
+    if (Z) {
+      const cnt = k => { const n = Z.now.filter(x => x.kind === k); return [n.filter(x => x.s > 0).length, n.filter(x => x.s < 0).length]; };
+      const [ib, is] = cnt('지표'), [cb, cs_] = cnt('캔들');
+      PL(q('.zbar'), [{type: 'bar', orientation: 'h', y: ['캔들 모양', '보조지표'], x: [cb, ib], name: '매수 구간', marker: {color: UP}, text: [cb, ib], textposition: 'inside', insidetextfont: {color: '#fff', size: 13}, hovertemplate: '매수 구간 %{x}개<extra></extra>'},
+        {type: 'bar', orientation: 'h', y: ['캔들 모양', '보조지표'], x: [cs_, is], name: '매도 구간', marker: {color: DN}, text: [cs_, is], textposition: 'inside', insidetextfont: {color: '#fff', size: 13}, hovertemplate: '매도 구간 %{x}개<extra></extra>'}],
+        {barmode: 'stack', showlegend: true, legend: {orientation: 'h', y: -0.22, x: 0, traceorder: 'normal'}, margin: {l: 70, r: 10, t: 6, b: 30}, xaxis: {fixedrange: true, gridcolor: GRID}, yaxis: {fixedrange: true}});
+      const D = Z['지표'], ma = a => a.map((_, i) => i < 9 ? null : a.slice(i - 9, i + 1).reduce((p, x) => p + x, 0) / 10);   // 날마다 흔들림이 커서 10거래일 평균
+      PL(q('.zln'), [{x: D.t, y: ma(D.b), mode: 'lines', name: '매수 구간', line: {color: UP, width: 2}, hovertemplate: '%{x} 매수 구간 %{y:.1f}개<extra></extra>'},
+        {x: D.t, y: ma(D.s), mode: 'lines', name: '매도 구간', line: {color: DN, width: 2}, hovertemplate: '%{x} 매도 구간 %{y:.1f}개<extra></extra>'}],
+        {showlegend: true, legend: {orientation: 'h', y: -0.2, x: 0}, margin: {l: 36, r: 10, t: 6, b: 40}, xaxis: {type: 'date', fixedrange: true, gridcolor: GRID}, yaxis: {fixedrange: true, gridcolor: GRID, rangemode: 'tozero'}});
+      const li = (x) => `<li><b>${esc(x.k)}</b><small>${esc(x.since.slice(2).replace(/-/g, '.'))}부터</small></li>`;
+      const n = Z.now.filter(x => x.kind === '지표').sort((a, b) => b.since.localeCompare(a.since));
+      q('.zls').innerHTML = `<div class="zcol up"><div class="zt">매수 구간 · 보조지표</div><ul>${n.filter(x => x.s > 0).map(li).join('')}</ul></div>`
+        + `<div class="zcol dn"><div class="zt">매도 구간 · 보조지표</div><ul>${n.filter(x => x.s < 0).map(li).join('')}</ul></div>`;
+    }
     // 위험 대비 보상
     const lv = [...r.levels.dn.slice().reverse(), ...r.levels.up];   // 아래(먼 것) → 위(먼 것): 그림 위쪽이 저항
     PL(q('.rr'), [{type: 'bar', orientation: 'h', y: lv.map(x => `${x[1]} ${fx(r, x[0])}`), x: lv.map(x => x[2]), marker: {color: lv.map(x => x[2] > 0 ? UP : DN)}, text: lv.map(x => pc(x[2])), textposition: 'outside', hovertemplate: '%{y}: %{x:.1f}%<extra></extra>'}],

@@ -254,8 +254,10 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 /* 대표님 12/15 15:45~15:46 "촌스러운 디자인, 솔팅, 색깔 촌스럽다, 티커 영어 글자체 안 이쁘다, 이쁜 게 제일 중요" :
    센터 표·그래프 숫자와 영어는 Inter(숫자 폭 같은 글꼴), 한글은 Noto Sans KR. 색은 먹색·짙은 녹색·짙은 분홍만 */
 #center .t, #center .lw, #center .ts-big, #center .ts-note { font-family:'Inter','Noto Sans KR',system-ui,sans-serif; font-feature-settings:'tnum' 1,'cv11' 1; letter-spacing:-.005em }
-#center .t td:first-child { font-weight:600; letter-spacing:.01em }
-#center .t td { color:#334155 }
+#center .t td { color:#0f172a; font-weight:600 }
+/* 번호는 작고 옅게, 이름·결과는 굵게 (대표님 12/16 04:17) */
+#center .t td.no, #center .t th.no { font-size:.72em; font-weight:400; color:#94a3b8; letter-spacing:0 }
+#center .t td small.full { font-weight:400 }
 #center .t td.g { color:#0b5a35; font-weight:600 }
 #center .t td.up { color:#be123c; font-weight:600 } #center .t td.dn { color:#1e40af; font-weight:600 }
 #center .t td.qb { background:#e6f0ea; color:#0b5a35 } #center .t td.qs { background:#f9e1ea; color:#be185d }
@@ -279,3 +281,31 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 .ranhead .mono{flex:none;width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 38px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#fff;background:linear-gradient(135deg,#111111,#4b5563)}
 .ranhead .nm{font:700 22px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#0f172a}.ranhead .en{font:400 13px Georgia,serif;color:#475569}
 .ranhead .role{font-size:12px;color:#64748b;margin-top:4px}.ranhead .st{font-size:12px;margin-top:6px;background:#f8fafc;border-radius:8px;padding:5px 8px;color:#334155}
+
+/* 대표님 12/16 04:16 "차트센터 종목이 안 보임": 좁은 화면(휴대폰)에서 묶음 4칸이 눌려 종목 이름 칸이 0이 됐음 → 좁으면 2칸·1칸으로, 이름은 늘 보이게 */
+@media(max-width:1100px){#ran .unig{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){#ran .unig{grid-template-columns:minmax(0,1fr)}#ran .uni{padding:16px 12px}.ranhead{max-width:none}}
+#ran .uni button{grid-template-columns:minmax(64px,1fr) 62px}
+/* 1. 신호 기록부 = 결론 한 줄 + 그래프 2개 + 구간 목록 (대표님 12/16 04:16) */
+#ran .zhd{font-size:1.25rem;line-height:1.5;font-weight:500;color:#0f172a;margin:14px 0 4px}#ran .zhd b{font-weight:800;color:var(--up)}
+#ran .zsb{font-size:.82rem;color:#64748b;line-height:1.7;margin:0 0 14px}#ran .zsb b{color:#0f172a}
+#ran .zls{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+@media(max-width:700px){#ran .zls{grid-template-columns:minmax(0,1fr)}}
+#ran .zcol .zt{font-size:.75rem;font-weight:700;padding:0 0 6px;border-bottom:2px solid currentColor}#ran .zcol.up .zt{color:var(--up)}#ran .zcol.dn .zt{color:var(--dn)}
+#ran .zcol ul{list-style:none;margin:0;padding:0}#ran .zcol li{display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid #f1f3f5;font-size:.84rem}
+#ran .zcol li b{font-weight:700;color:#0f172a}#ran .zcol li small{color:#94a3b8;font-size:.7rem;white-space:nowrap}
+#ran .uni .uk{font-weight:700}#ran .uni .un{font-weight:700}
+/* 밸류 센터 다시 (대표님 12/16 04:16 "디자인이 구려"): 맨 위 상대 강도 막대 그래프, 묶음마다 흰 카드, 표는 카드 폭 가득 */
+#center .ts-sec h4 { display:table }
+#center .vc .vcard{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 28px rgba(15,23,42,.06);padding:18px 20px 12px;margin:0 0 18px}
+#center .vc .vch{font:700 1.05rem 'Libre Baskerville',Georgia,serif;color:#0f172a;margin:0 0 12px}#center .vc .vch span{font:400 .74rem 'Noto Sans KR',sans-serif;color:#94a3b8;margin-left:8px}
+#center .vc .vbars{columns:2 340px;column-gap:36px}
+#center .vc .vb{break-inside:avoid;display:grid;grid-template-columns:62px minmax(0,1fr) 56px;align-items:center;gap:10px;height:26px;font-family:Inter,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
+#center .vc .vb .tk{font-size:.82rem;font-weight:700;color:#0f172a}
+#center .vc .vb .tr{position:relative;height:12px}#center .vc .vb .tr::before{content:'';position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#cbd5e1}
+#center .vc .vb .tr i{position:absolute;top:0;height:100%}#center .vc .vb .tr i.p{left:50%;background:#0b5a35}#center .vc .vb .tr i.n{right:50%;background:#be185d}
+#center .vc .vb .v{font-size:.82rem;text-align:right}#center .vc .vb .v.p{color:#0b5a35}#center .vc .vb .v.n{color:#be185d}
+#center .vc .vgh{display:flex;align-items:center;gap:8px;font-size:.78rem;font-weight:700;color:#0b5a35;letter-spacing:.08em;margin:0 0 8px}
+#center .vc .vgh i{font-style:normal;font-weight:600;color:#fff;background:#0b5a35;border-radius:9px;padding:0 8px;font-size:.68rem;line-height:17px}
+#center .vc .tw{display:block;border:0;margin:0;width:100%}#center .vc .t{width:100%}
+@media(max-width:700px){#center .vc .vcard{padding:14px 10px 8px}#center .vc .t th,#center .vc .t td{padding:7px 8px}}

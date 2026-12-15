@@ -149,28 +149,85 @@ def signals(d, W, M):
     w30 = wc.rolling(30).mean()
     mc = M["c"]
     m5 = mc.rolling(5).mean()
-    B = {"RSI 30 상향 돌파": up(rsi, 30), "MACD 시그널 상향 교차": up(m, ms), "MACD 0선 상향 돌파": up(m, 0),
-         "스토캐스틱 20 아래 골든크로스": up(sk, sd) & (S(sk) < 20), "윌리엄스 %R −80 상향": up(ta.WILLR(h, l, c, 14), -80),
-         "CCI −100 상향": up(ta.CCI(h, l, c, 20), -100), "MFI 20 상향": up(ta.MFI(h, l, c, v, 14), 20),
-         "Ultimate Oscillator 30 상향": up(ta.ULTOSC(h, l, c), 30), "DMI +DI 상향 교차 (ADX>20)": up(pdi, mdi) & (S(adx) > 20),
-         "파라볼릭 SAR 매수 전환": (sar < Lo) & (sar.shift() > Lo.shift()), "볼린저 하단 이탈 뒤 복귀": up(c, bl),
-         "20일선 상향 돌파": up(C, ma(20)), "50일선 상향 돌파": up(C, ma(50)), "150일선 상향 돌파": up(C, ma(150)),
-         "200일선 상향 돌파": up(C, ma(200)), "골든크로스 50/200일": up(ma(50), ma(200)), "골든크로스 20/60일": up(ma(20), ma(60)),
-         "일목 구름 위 돌파": up(C, top), "일목 전환선 > 기준선 교차": up(ten, kij), "TD 매수 셋업 9": S(td_b == 9),
-         "20일 신고가 돌파 (돈치안)": up(C, H.rolling(20).max().shift()), "52주 신고가 돌파": up(C, C.rolling(252).max().shift()),
-         "ROC(12) 0선 상향": up(ta.ROC(c, 12), 0), "주봉 MACD 기울기 양 전환": wk((sl > 0) & (sl.shift() <= 0)),
-         "주봉 30주선 돌파 (선 상승, Weinstein 2단계)": wk((wc > w30) & (wc.shift() <= w30.shift()) & (w30.diff() > 0)),
-         "월봉 5개월선 상향 돌파": wk((mc > m5) & (mc.shift() <= m5.shift()))}
-    Sl = {"RSI 70 하향 이탈": dn(rsi, 70), "MACD 시그널 하향 교차": dn(m, ms), "데드크로스 50/200일": dn(ma(50), ma(200)),
-          "150일선 하향 이탈": dn(C, ma(150)), "주봉 MACD 기울기 음 전환": wk((sl < 0) & (sl.shift() >= 0)), "TD 매도 셋업 9": S(td_s == 9)}
+    willr, cci, mfi, uo = ta.WILLR(h, l, c, 14), ta.CCI(h, l, c, 20), ta.MFI(h, l, c, v, 14), ta.ULTOSC(h, l, c)
+    roc = ta.ROC(c, 12)
+    bu, _, _ = ta.BBANDS(c, 20, 2, 2)
+    bot = np.minimum(((ten + kij) / 2).shift(26), ((H.rolling(52).max() + Lo.rolling(52).min()) / 2).shift(26))
+    # 지표마다 (매수 신호, 매도 신호) 짝. 매수 신호가 나오면 반대(매도) 신호가 나올 때까지 '매수 구간'으로 봄 (대표님 12/16 04:16)
+    PAIRS = [
+        ("RSI(14)", "RSI 30 상향 돌파", up(rsi, 30), "RSI 70 하향 이탈", dn(rsi, 70)),
+        ("MACD 시그널", "MACD 시그널 상향 교차", up(m, ms), "MACD 시그널 하향 교차", dn(m, ms)),
+        ("MACD 0선", "MACD 0선 상향 돌파", up(m, 0), "MACD 0선 하향 이탈", dn(m, 0)),
+        ("스토캐스틱", "스토캐스틱 20 아래 골든크로스", up(sk, sd) & (S(sk) < 20), "스토캐스틱 80 위 데드크로스", dn(sk, sd) & (S(sk) > 80)),
+        ("윌리엄스 %R", "윌리엄스 %R −80 상향", up(willr, -80), "윌리엄스 %R −20 하향", dn(willr, -20)),
+        ("CCI", "CCI −100 상향", up(cci, -100), "CCI +100 하향", dn(cci, 100)),
+        ("MFI", "MFI 20 상향", up(mfi, 20), "MFI 80 하향", dn(mfi, 80)),
+        ("Ultimate Oscillator", "Ultimate Oscillator 30 상향", up(uo, 30), "Ultimate Oscillator 70 하향", dn(uo, 70)),
+        ("DMI", "DMI +DI 상향 교차 (ADX>20)", up(pdi, mdi) & (S(adx) > 20), "DMI −DI 상향 교차 (ADX>20)", up(mdi, pdi) & (S(adx) > 20)),
+        ("파라볼릭 SAR", "파라볼릭 SAR 매수 전환", (sar < Lo) & (sar.shift() > Lo.shift()), "파라볼릭 SAR 매도 전환", (sar > H) & (sar.shift() < H.shift())),
+        ("볼린저 밴드", "볼린저 하단 이탈 뒤 복귀", up(c, bl), "볼린저 상단 돌파 뒤 복귀", dn(c, bu)),
+        ("20일선", "20일선 상향 돌파", up(C, ma(20)), "20일선 하향 이탈", dn(C, ma(20))),
+        ("50일선", "50일선 상향 돌파", up(C, ma(50)), "50일선 하향 이탈", dn(C, ma(50))),
+        ("150일선", "150일선 상향 돌파", up(C, ma(150)), "150일선 하향 이탈", dn(C, ma(150))),
+        ("200일선", "200일선 상향 돌파", up(C, ma(200)), "200일선 하향 이탈", dn(C, ma(200))),
+        ("50/200일 교차", "골든크로스 50/200일", up(ma(50), ma(200)), "데드크로스 50/200일", dn(ma(50), ma(200))),
+        ("20/60일 교차", "골든크로스 20/60일", up(ma(20), ma(60)), "데드크로스 20/60일", dn(ma(20), ma(60))),
+        ("일목 구름", "일목 구름 위 돌파", up(C, top), "일목 구름 아래 이탈", dn(C, bot)),
+        ("일목 전환선·기준선", "일목 전환선 > 기준선 교차", up(ten, kij), "일목 전환선 < 기준선 교차", dn(ten, kij)),
+        ("TD 셋업", "TD 매수 셋업 9", S(td_b == 9), "TD 매도 셋업 9", S(td_s == 9)),
+        ("돈치안 20일", "20일 신고가 돌파 (돈치안)", up(C, H.rolling(20).max().shift()), "20일 신저가 이탈 (돈치안)", dn(C, Lo.rolling(20).min().shift())),
+        ("52주 고가·저가", "52주 신고가 돌파", up(C, C.rolling(252).max().shift()), "52주 신저가 이탈", dn(C, C.rolling(252).min().shift())),
+        ("ROC(12)", "ROC(12) 0선 상향", up(roc, 0), "ROC(12) 0선 하향", dn(roc, 0)),
+        ("주봉 MACD 기울기", "주봉 MACD 기울기 양 전환", wk((sl > 0) & (sl.shift() <= 0)), "주봉 MACD 기울기 음 전환", wk((sl < 0) & (sl.shift() >= 0))),
+        ("주봉 30주선 (Weinstein)", "주봉 30주선 돌파 (선 상승, Weinstein 2단계)", wk((wc > w30) & (wc.shift() <= w30.shift()) & (w30.diff() > 0)),
+         "주봉 30주선 이탈 (선 하락, Weinstein 4단계)", wk((wc < w30) & (wc.shift() >= w30.shift()) & (w30.diff() < 0))),
+        ("월봉 5개월선", "월봉 5개월선 상향 돌파", wk((mc > m5) & (mc.shift() <= m5.shift())), "월봉 5개월선 하향 이탈", wk((mc < m5) & (mc.shift() >= m5.shift())))]
+    B = {bk: be for _, bk, be, _, _ in PAIRS}
+    Sl = {sk_: se for _, _, _, sk_, se in PAIRS}
+    pairs = [(nm, bk, sk_, "지표") for nm, bk, _, sk_, _ in PAIRS]
     for f in ta.get_function_groups()["Pattern Recognition"]:
         z = getattr(ta, f)(o, h, l, c)
-        if f in ONLY_ON:   # 방향이 없는 모양: TA-Lib이 늘 +100으로 표시 → '나타남'으로만 셈
+        if f in ONLY_ON:   # 방향이 없는 모양: TA-Lib이 늘 +100으로 표시 → '나타남'으로만 셈 (구간에는 넣지 않음)
             B[f"캔들 {f[3:]} (나타남)"] = S(z != 0)
             continue
         B[f"캔들 {f[3:]} (상승형)"] = S(z > 0)
         Sl[f"캔들 {f[3:]} (하락형)"] = S(z < 0)
-    return B, Sl
+        pairs.append((f"캔들 {f[3:]}", f"캔들 {f[3:]} (상승형)", f"캔들 {f[3:]} (하락형)", "캔들"))
+    return B, Sl, pairs
+
+
+def zones(d, B, Sl, pairs):
+    """신호가 나온 날만 세지 않고, 반대 신호가 나올 때까지를 그 신호의 구간으로 셈 (대표님 12/16 04:16).
+    날마다 매수 구간·매도 구간인 지표 수, 지금 구간과 시작일, 지금과 비슷한 비율이던 날의 6개월 뒤 결과"""
+    idx, c = d.index, d["c"].values
+    st, now = {}, []
+    for nm, bk, sk_, kind in pairs:
+        x = pd.Series(np.nan, index=idx)
+        x[B[bk].fillna(False).astype(bool).values] = 1
+        x[Sl[sk_].fillna(False).astype(bool).values] = -1
+        z = x.ffill()
+        st[nm] = z
+        if z.notna().any() and z.iloc[-1] == z.iloc[-1]:
+            k = z.values
+            i = len(k) - 1
+            while i > 0 and k[i - 1] == k[-1]:
+                i -= 1
+            now.append({"k": nm, "s": int(k[-1]), "kind": kind, "since": f"{idx[i]:%Y-%m-%d}", "sig": bk if k[-1] > 0 else sk_})
+    out = {"now": now}
+    for kind in ("지표", "캔들"):
+        cols = [nm for nm, _, _, kd in pairs if kd == kind]
+        Z = pd.DataFrame({nm: st[nm] for nm in cols})
+        b, s_ = (Z == 1).sum(axis=1), (Z == -1).sum(axis=1)
+        out[kind] = {"t": [f"{x:%Y-%m-%d}" for x in idx[-260:]], "b": b.values[-260:].astype(int).tolist(), "s": s_.values[-260:].astype(int).tolist()}
+        if kind == "지표":
+            sh = b / (b + s_).replace(0, np.nan)
+            p0 = sh.iloc[-1]
+            hz = 126
+            ok = [i for i in range(len(sh) - hz) if sh.iloc[i] == sh.iloc[i] and abs(sh.iloc[i] - p0) <= 0.05]
+            out["hist"] = {"share": R(100 * p0, 0) if p0 == p0 else None, "n": len(ok),
+                           "up": R(100 * np.mean([c[i + hz] > c[i] for i in ok]), 0) if ok else None,
+                           "avg": R(100 * np.mean([c[i + hz] / c[i] - 1 for i in ok]), 1) if ok else None}
+    return out
 
 
 def record(d, B, Sl):
@@ -370,8 +427,9 @@ def one(t, name, mkt, d, ix, FALL, Z, rrg_q):
     rep["verdict"] = V
     rep["F"] = F
     # ---- 기록부
-    B, Sl = signals(d, W, M)
+    B, Sl, pairs = signals(d, W, M)
     rec = record(d, B, Sl)
+    rep["zone"] = zones(d, B, Sl, pairs)
     rep["rec"] = [r for r in rec if r["n"] >= 8 or r["on"]]
     cdl_n = lambda D: sum(1 for k in D if str(k).startswith("캔들"))   # noqa: E731
     rep["nsig"] = {"buy": len(B), "sell": len(Sl), "cdl": int(cdl_n(B) + cdl_n(Sl))}   # 몇 개 중 몇 개 켜졌는지 (대표님 12/15 21:47)
