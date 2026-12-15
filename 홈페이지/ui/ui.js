@@ -10,7 +10,7 @@
   const title = () => {
     const h = location.hash;
     document.title = /^#c\d$/.test(h) ? `${EN[+h[2]] || "Center"} · Studio Tom & Soo`
-      : /^#m\d$|^#meet$/.test(h) ? "Meeting Room · Studio Tom & Soo" : "Studio Tom & Soo Daily Meeting";
+      : /^#m\d$|^#meet$/.test(h) ? "Meeting Room · Studio Tom & Soo" : "Studio Tom & Soo";
   };
   // Chart Center·Flow Center 그래프: 센터를 열 때 그래프 라이브러리를 한 번 싣고 그림 (12/14)
   const charts = () => {
@@ -106,14 +106,8 @@
   else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
   else if (h === "#meet") { oMeet(0); script(); }
   title();
-  // 페르소나 칸: 첫 화면의 Meeting Room·RedBricks 단추 바로 아래로 옮김 (대표님 12/15 00:05)
-  const staff = document.getElementById("staff");
-  const btn = [...document.querySelectorAll("#home button, #home a")].find(b => /RedBricks/.test(b.textContent));
-  if (staff && btn) {
-    let box = btn.parentElement;
-    while (box && box.parentElement && box.parentElement.id !== "home" && !box.parentElement.contains(staff)) box = box.parentElement;
-    if (box) box.insertAdjacentElement("afterend", staff);
-  }
+  // 첫 화면 짜임은 page.home()이 다 만든다. 잠금 화면 뼈대가 따로 붙이는 'Meeting Room' 단추 줄(.links)은 첫 화면 판 안 Enter와 겹치므로 지움 (12/16).
+  document.querySelectorAll(".links").forEach(x => x.remove());
 
   // ---- 퀀트센터 '종목 넣기': 이름·티커를 넣으면 22개 모델 판정과 뜻이 바로 (12/4 의장) ----
   let QD = null;
@@ -193,26 +187,4 @@
   });
   document.body.addEventListener("input", e => { if (e.target.id === "qfind") qfind(e.target.value); });
   document.body.addEventListener("keydown", e => { if (e.target.id === "qfind" && e.key === "Enter") qfind(e.target.value); });
-  document.querySelectorAll("#home .c[data-open] .head .mini").forEach(m => { m.textContent = "Open ↗"; });
-  // 첫 화면 = 분석 센터 / 미팅 룸 / 페르소나 세 덩어리 (대표님 12/16 05:49 "이걸 제대로 구성해야지").
-  // 잠금 화면은 칸 제목을 자리 순서대로 옛 이름(Value가 2번)으로 붙임 → 칸의 실제 번호(data-open)로 제목을 다시 씀 (05:48 제목·내용 어긋남)
-  (() => {
-    const root = document.querySelector("#home .root"); if (!root || root.dataset.lay) return; root.dataset.lay = 1;
-    root.querySelectorAll(".c[data-open]").forEach(c => {
-      const n = +c.dataset.open, t = c.querySelector(".head .t");
-      if (t && EN[n]) t.innerHTML = `<em>${String(n).padStart(2, "0")}</em>${EN[n]}`;
-      c.classList.add("cc" + n);
-    });
-    const cols = root.querySelector(".cols"), links = document.querySelector("#home .links"), staff = document.getElementById("staff");
-    const lab = (en, ko) => { const d = document.createElement("div"); d.className = "hlab"; d.innerHTML = `<b>${en}</b><span>${ko}</span>`; return d; };
-    if (cols) cols.before(lab("Analysis Centers", "분석 센터 · 회의 자료"));
-    const mt = document.createElement("div"); mt.className = "hmeet";
-    mt.innerHTML = "<div><b>Meeting Room</b><span>센터 자료로 하는 오늘 회의 · Market → Flow → Value → Chart → Quant</span></div>";
-    const go = links && links.querySelector("button.main");
-    if (go) { go.textContent = "Enter ↗"; mt.append(go); }
-    const after = cols || root.querySelector("h1");
-    if (after) after.after(mt);
-    if (links && !links.children.length) links.remove();
-    if (staff) { mt.after(staff); staff.before(lab("Personas", "페르소나 · 센터 자료로 말하는 사람들")); }
-  })();
 })();
