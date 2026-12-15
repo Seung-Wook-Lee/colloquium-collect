@@ -37,8 +37,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: 사본
-          key: data1-${{ github.run_id }}
-          restore-keys: data1-
+          key: data2-${{ github.run_id }}
+          restore-keys: data2-
       - name: 1_data 사본 맞추기 (바뀐 파일만 드라이브에서 받음)
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
@@ -70,7 +70,7 @@ jobs:
         if: success()
         with:
           path: 사본
-          key: data1-${{ github.run_id }}
+          key: data2-${{ github.run_id }}
       - uses: actions/upload-pages-artifact@v3
         if: success()
         with:
