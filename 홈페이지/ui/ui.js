@@ -53,7 +53,7 @@
     });
   });
   // 밸류 센터 기업 카드: 누르면 그 카드가 넓어지며 모든 값, 단추로 정렬 (대표님 12/16 05:42)
-  const vcards = () => document.querySelectorAll(".vc .vgrp:not([data-s])").forEach(g => {
+  const vcards = () => document.querySelectorAll(".vc .vgrp:not(.vperf):not([data-s])").forEach(g => {
     g.dataset.s = 1;
     const grid = g.querySelector(".vgrid"); if (!grid) return;
     grid.querySelectorAll(".vco").forEach(c => c.onclick = () => c.classList.toggle("op"));
@@ -69,9 +69,21 @@
         return d * dir; }).forEach(c => grid.appendChild(c));
     });
   });
+  // 나스닥100 대비 성과 = 가로 막대 그래프, 기간 단추 (대표님 12/16 05:51 "그래프로")
+  const vperf = () => document.querySelectorAll(".vperf:not([data-p])").forEach(g => {
+    g.dataset.p = 1;
+    const R = JSON.parse(g.querySelector(".vpd").textContent), box = g.querySelector(".vpb"), bs = g.querySelectorAll(".vsort button");
+    const draw = p => {
+      const rows = R.filter(r => r.v[p] != null).sort((a, b) => b.v[p] - a.v[p]), mx = Math.max(1, ...rows.map(r => Math.abs(r.v[p])));
+      box.innerHTML = rows.map(r => { const v = r.v[p], w = Math.abs(v) / mx * 50, pos = v >= 0;
+        return `<div class="vpr${r.e ? " e" : ""}"><b class="tk">${r.t}${r.e ? "<i>ETF</i>" : ""}</b><div class="tr"><i class="${pos ? "p" : "n"}" style="${pos ? "left:50%" : "right:50%"};width:${w}%"></i></div><b class="v ${pos ? "p" : "n"}">${v > 0 ? "+" : ""}${v.toFixed(1)}</b></div>`; }).join("");
+    };
+    bs.forEach(b => b.onclick = () => { bs.forEach(x => x.classList.remove("on")); b.classList.add("on"); draw(+b.dataset.p); });
+    draw(0);
+  });
   openCenter = function (n) {             // 첫 화면에서 누르면 새 창, 그 창 안에서는 그대로
     if (onHome()) return win("#c" + n, "tomsoo_c" + n);
-    oCenter(n); title(); charts(); ran(n); sortable(); vcards();
+    oCenter(n); title(); charts(); ran(n); sortable(); vcards(); vperf();
   };
   // 회의 원고(센터별 발언·질문)를 Meeting Room의 그 센터 보고서 위에 (12/4 의장 "이건 미팅룸에 넣으시죠")
   const script = () => {
@@ -90,7 +102,7 @@
   };
   // 주소(#c3, #m0)로 바로 열린 창은 닫기 단추가 새 동작을 쓰도록 다시 그림
   const h = location.hash;
-  if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); ran(+h[2]); sortable(); vcards(); }
+  if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); ran(+h[2]); sortable(); vcards(); vperf(); }
   else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
   else if (h === "#meet") { oMeet(0); script(); }
   title();
@@ -182,4 +194,25 @@
   document.body.addEventListener("input", e => { if (e.target.id === "qfind") qfind(e.target.value); });
   document.body.addEventListener("keydown", e => { if (e.target.id === "qfind" && e.key === "Enter") qfind(e.target.value); });
   document.querySelectorAll("#home .c[data-open] .head .mini").forEach(m => { m.textContent = "Open ↗"; });
+  // 첫 화면 = 분석 센터 / 미팅 룸 / 페르소나 세 덩어리 (대표님 12/16 05:49 "이걸 제대로 구성해야지").
+  // 잠금 화면은 칸 제목을 자리 순서대로 옛 이름(Value가 2번)으로 붙임 → 칸의 실제 번호(data-open)로 제목을 다시 씀 (05:48 제목·내용 어긋남)
+  (() => {
+    const root = document.querySelector("#home .root"); if (!root || root.dataset.lay) return; root.dataset.lay = 1;
+    root.querySelectorAll(".c[data-open]").forEach(c => {
+      const n = +c.dataset.open, t = c.querySelector(".head .t");
+      if (t && EN[n]) t.innerHTML = `<em>${String(n).padStart(2, "0")}</em>${EN[n]}`;
+      c.classList.add("cc" + n);
+    });
+    const cols = root.querySelector(".cols"), links = document.querySelector("#home .links"), staff = document.getElementById("staff");
+    const lab = (en, ko) => { const d = document.createElement("div"); d.className = "hlab"; d.innerHTML = `<b>${en}</b><span>${ko}</span>`; return d; };
+    if (cols) cols.before(lab("Analysis Centers", "분석 센터 · 회의 자료"));
+    const mt = document.createElement("div"); mt.className = "hmeet";
+    mt.innerHTML = "<div><b>Meeting Room</b><span>센터 자료로 하는 오늘 회의 · Market → Flow → Value → Chart → Quant</span></div>";
+    const go = links && links.querySelector("button.main");
+    if (go) { go.textContent = "Enter ↗"; mt.append(go); }
+    const after = cols || root.querySelector("h1");
+    if (after) after.after(mt);
+    if (links && !links.children.length) links.remove();
+    if (staff) { mt.after(staff); staff.before(lab("Personas", "페르소나 · 센터 자료로 말하는 사람들")); }
+  })();
 })();
