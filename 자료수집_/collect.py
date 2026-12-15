@@ -465,6 +465,22 @@ def add_history():
     save(f"{tick} 10년치", "", rows, names)
 
 
+def trash_intraday():
+    """한 번만 (대표님 12/15 15:32 "휴지통 보내세요"): 13:31 아침 수집이 미국 주간거래 장중 값을 올린 daily_20261215.parquet을 휴지통으로.
+    안전장치: 파일 안이 모두 2026-12-15 줄이고 한국 종목이 하나도 없을 때만 지움. 아니면 멈춤."""
+    name = "daily_20261215.parquet"
+    d = get_parquet(name)
+    days = set(d["날짜"].astype(str).str[:10])
+    kr = {str(r["티커"]) for _, r in get_parquet("유니버스50.parquet").iterrows() if r.get("시장") == "한국"}
+    if days != {"2026-12-15"} or kr & set(d["티커"].astype(str)):
+        raise Stop(f"{name} 안에 다른 날짜 {sorted(days)}나 한국 종목이 있음 — 지우지 않고 멈춤")
+    drive("trash", path=f"{FOLDER}/{name}")
+    left = {f["name"] for f in drive("list", path=FOLDER)["files"]}
+    if name in left:
+        raise Stop(f"{name} 휴지통 보내기 확인 실패 (목록에 남아 있음)")
+    print(f"[휴지통] {name} ({len(d)}줄, 티커 {d['티커'].nunique()}개) → 휴지통, 목록에서 빠진 것 확인", flush=True)
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "아침"
     t0 = time.time()
@@ -488,6 +504,8 @@ def main():
             if k is not None:
                 part("한투 한국 가격", lambda: save("가격", "", day_only(recent_prices(k, uni)), names))
                 part("한투 순매수", lambda: save("순매수", "수급_", day_only(flows(k, kr)), names))
+        elif mode == "장중지우기":
+            trash_intraday()
         elif mode == "편입명단":
             add_name()
         elif mode == "편입10년":
