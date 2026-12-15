@@ -292,6 +292,15 @@ def recent_prices(k, uni):
     return pd.DataFrame(out, columns=COLS)
 
 
+def before_today(df):
+    """아침 수집용: 서울 오늘 날짜 줄은 미국 주간거래(서울 10~18시) 장중 값이라 뺀다 (12/15 13:31 장중 값이 들어간 일 뒤)."""
+    today = f"{NOW:%Y-%m-%d}"
+    n = int((df["날짜"] == today).sum()) if len(df) else 0
+    if n:
+        print(f"[장중 값 뺌] {today} {n}줄", flush=True)
+    return df[df["날짜"] != today] if len(df) else df
+
+
 def day_only(df):
     """매일 수집은 그날 것만 (대표님 12/14 01:22): 자료마다(티커·항목) 가장 마지막 날 하루 줄만 남긴다."""
     if df.empty:
@@ -401,70 +410,6 @@ def move_rut():
 
 
 
-# ---------------- 편입 (한 번만 쓰고 지움, 대표님 12/15 15:24 "유니버스에 오라클도 넣자") ----------------
-ADD = ("K4-13", "메리츠금융지주", "138040", "한국", "개별주", "KRX")   # 대표님 12/15 15:30 (오라클 U8-2는 15:3x 끝남)
-START = "20160104"
-TODAY = NOW.strftime("%Y%m%d")
-
-
-def add_name():
-    """유니버스 파일에만 넣음 (드라이브만, 한투 안 씀). 이미 있으면 아무것도 바꾸지 않고 멈춤."""
-    no, name, tick, mkt, kind, _ = ADD
-    u = get_parquet("유니버스50.parquet")
-    if tick in set(u["티커"].astype(str)):
-        raise Stop(f"{tick}는 이미 유니버스에 있음 — 아무것도 바꾸지 않음")
-    u2 = pd.concat([u, pd.DataFrame([{"번호": no, "기업이름": name, "티커": tick, "시장": mkt, "구분": kind}])], ignore_index=True)
-    put_parquet("유니버스50.parquet", u2)
-    back = get_parquet("유니버스50.parquet")
-    if tick not in set(back["티커"].astype(str)) or len(back) != len(u2):
-        raise Stop(f"유니버스 파일을 다시 읽어 보니 {tick}가 없음 — 올리기 확인 실패")
-    print(f"[유니버스] {tick} 넣음 → {len(u2)}개 (다시 읽어 확인)", flush=True)
-
-
-def add_history():
-    """안전장치: ① 1주일치 먼저 → 없으면 멈춤 ② 한투 요청 60번·올릴 파일 40개 넘으면 멈춤 ③ 실패하면 다시 시도하지 않고 멈춤."""
-    no, name, tick, mkt, kind, ex = ADD
-    k = Kis()
-    calls = [0]
-
-    def daily(end):
-        calls[0] += 1
-        if calls[0] > 60:
-            raise Stop(f"{tick} 한투 요청 60번 넘음 — 멈춤")
-        if mkt != "한국":
-            return us_daily(k, ex, tick, end)
-        j = k.get("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", "FHKST03010100", {   # 한 번에 최대 100일
-            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": START,
-            "FID_INPUT_DATE_2": end, "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"}, f"{name}({tick})")
-        ks = ("stck_oprc", "stck_hgpr", "stck_lwpr", "stck_clpr", "acml_vol")
-        return {x["stck_bsop_date"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
-                if x.get("stck_bsop_date") and str(x.get(ks[3])).strip() not in ("", "0")}
-    wk = (NOW - pd.Timedelta(days=7)).strftime("%Y%m%d")
-    got = {d: v for d, v in daily(NOW.strftime("%Y%m%d")).items() if d >= wk}
-    if not got:
-        raise Stop(f"{tick} 최근 1주일 가격이 빈 답 — 10년치를 받지 않고 멈춤")
-    print(f"[1주일치] {tick} {min(got)}~{max(got)} {len(got)}일 — 10년치로 넘어감", flush=True)
-    data, end = {}, NOW.strftime("%Y%m%d")
-    while end >= START:
-        g = daily(end)
-        if not g:
-            if data:
-                print(f"[10년치] {tick}: {min(data)} 앞은 빈 답 (상장 전으로 보고 끝)", flush=True)
-                break
-            raise Stop(f"{tick} {end} 이전 가격 빈 답 — 멈춤")
-        data.update({d: v for d, v in g.items() if START <= d < TODAY})   # 오늘(서울)은 미국 주간거래 장중 값이라 뺌
-        if min(g) <= START:
-            break
-        end = (pd.Timestamp(min(g)) - pd.Timedelta(days=1)).strftime("%Y%m%d")
-    rows = pd.DataFrame(rows_of(no, name, tick, data), columns=COLS)
-    print(f"[10년치] {tick} {rows['날짜'].min()}~{rows['날짜'].max()} {rows['날짜'].nunique()}일, 한투 요청 {calls[0]}번", flush=True)
-    names = {f["name"] for f in drive("list", path=FOLDER)["files"]}
-    nfiles = rows["날짜"].map(lambda d: file_for("", d, names)).nunique()
-    if nfiles > 40:
-        raise Stop(f"올릴 파일 {nfiles}개가 40개를 넘음 — 멈춤")
-    save(f"{tick} 10년치", "", rows, names)
-
-
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "아침"
     t0 = time.time()
@@ -477,7 +422,7 @@ def main():
             uni = [x for x in allu if x[3] != "한국"] + [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")]
             uni += [x for x in NEW if x[2] != "^KS11"]
             print(f"[대상] 미국 {len(uni)}개", flush=True)
-            part("한투 미국 가격", lambda: save("가격", "", day_only(recent_prices(Kis(), uni)), names))
+            part("한투 미국 가격", lambda: save("가격", "", day_only(before_today(recent_prices(Kis(), uni))), names))
             part("시장 지표", lambda: save("시장", "시장지표_", day_only(market()), names))
             part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", day_only(move_rut()), names))
         elif mode == "저녁":   # 그날 한국 장 하루 (순매수는 한투가 15:40~24:00에만 줌)
@@ -488,10 +433,6 @@ def main():
             if k is not None:
                 part("한투 한국 가격", lambda: save("가격", "", day_only(recent_prices(k, uni)), names))
                 part("한투 순매수", lambda: save("순매수", "수급_", day_only(flows(k, kr)), names))
-        elif mode == "편입명단":
-            add_name()
-        elif mode == "편입10년":
-            add_history()
         else:
             raise Stop(f"모르는 실행 이름: {mode}")
     except Stop as e:
