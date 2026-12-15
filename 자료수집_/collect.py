@@ -292,13 +292,14 @@ def recent_prices(k, uni):
     return pd.DataFrame(out, columns=COLS)
 
 
-def before_today(df):
-    """아침 수집용: 서울 오늘 날짜 줄은 미국 주간거래(서울 10~18시) 장중 값이라 뺀다 (12/15 13:31 장중 값이 들어간 일 뒤)."""
-    today = f"{NOW:%Y-%m-%d}"
-    n = int((df["날짜"] == today).sum()) if len(df) else 0
-    if n:
-        print(f"[장중 값 뺌] {today} {n}줄", flush=True)
-    return df[df["날짜"] != today] if len(df) else df
+def already(day, ticks, names):
+    """그날 이미 받았는지: 그 날짜를 담은 1_data 파일에 이 종목들 줄이 있으면 True (옛 수집 코드의 once와 같은 뜻)."""
+    nm = file_for("", day, names)
+    if nm not in names:
+        return False
+    d = get_parquet(nm)
+    have = d[(d["날짜"].astype(str).str[:10] == day) & d["티커"].astype(str).isin(set(ticks))]
+    return len(have) > 0
 
 
 def day_only(df):
@@ -421,13 +422,22 @@ def main():
         if mode == "아침":     # 밤사이 미국 장 하루
             uni = [x for x in allu if x[3] != "한국"] + [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")]
             uni += [x for x in NEW if x[2] != "^KS11"]
+            # ★ 맨 앞: 그날(미국 전날 장) 이미 받았으면 한투에 접속하지 않고 끝 (한 달 넘게 잘 돈 옛 코드의 once, 대표님 12/16 04:05)
+            us_day = f"{NOW - pd.Timedelta(days=1):%Y-%m-%d}"
+            if already(us_day, [x[2] for x in uni], names):
+                print(f"[이미 받음] 미국 {us_day} 가격이 드라이브에 있음 → 한투·다른 곳 접속 없이 끝", flush=True)
+                return
             print(f"[대상] 미국 {len(uni)}개", flush=True)
-            part("한투 미국 가격", lambda: save("가격", "", day_only(before_today(recent_prices(Kis(), uni))), names))
+            part("한투 미국 가격", lambda: save("가격", "", day_only(recent_prices(Kis(), uni)), names))
             part("시장 지표", lambda: save("시장", "시장지표_", day_only(market()), names))
             part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", day_only(move_rut()), names))
         elif mode == "저녁":   # 그날 한국 장 하루 (순매수는 한투가 15:40~24:00에만 줌)
             kr = [x for x in allu if x[3] == "한국"]
             uni = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]
+            # ★ 맨 앞: 오늘 한국 장 이미 받았으면 한투에 접속하지 않고 끝 (대표님 12/16 04:05)
+            if already(f"{NOW:%Y-%m-%d}", [x[2] for x in uni], names):
+                print(f"[이미 받음] 한국 {NOW:%Y-%m-%d} 가격이 드라이브에 있음 → 한투 접속 없이 끝", flush=True)
+                return
             print(f"[대상] 한국 {len(uni)}개, 순매수 {len(kr)}개", flush=True)
             k = part("한투 토큰", Kis)
             if k is not None:
