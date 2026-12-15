@@ -278,7 +278,8 @@ RSB = ("상대 강도 (나스닥100)", "상대 강도 (SPYM)")   # 막대를 그
 def section_value(V):
     """기업 먼저, ETF는 아래 (대표님 12/14 15:15). 칸 순서 PER·PBR·ROE·매출 증가율·영업이익률 … (15:16)"""
     vals = [n for n, *_ in X.VALUE]
-    us_cols, kr_cols = ["티커"] + vals, ["이름"] + vals   # 미국은 티커만, 한국은 이름만 (대표님 12/14 15:16 "좌우가 너무 길어서")
+    show = ["PER", "PBR", "영업이익률", "상대 강도 (나스닥100)"]   # 보이는 칸은 넷, 나머지는 기업을 누르면 (대표님 12/15 21:44)
+    us_cols, kr_cols = ["번호", "티커"] + show, ["번호", "이름"] + show   # 미국은 티커만, 한국은 이름만 (대표님 12/14 15:16 "좌우가 너무 길어서")
     etf_us = ["티커", "배당수익률", "상대 강도 (나스닥100)", "상대 강도 (SPYM)"]
     hi = lambda c, x: "g" if (c == "상대 강도 (SPYM)" and x > 0) else ""  # noqa: E731  S&P500(SPYM) 대비 플러스만 초록 글자 (대표님 12/14 15:18)
     fmt = {"PER": "{:.1f}", "PBR": "{:.2f}", "피오트로스키 F점수": "{:.0f}"}
@@ -287,14 +288,14 @@ def section_value(V):
     rs = co[co["시장"] == "미국"].dropna(subset=["상대 강도 (나스닥100)"]).nlargest(3, "상대 강도 (나스닥100)") if "상대 강도 (나스닥100)" in co else co.head(0)
     top3 = "".join(f"<div class='k'><b>{r['티커']}</b><span>나스닥100 대비 {r['상대 강도 (나스닥100)']:+.1f}%p (3개월)</span></div>" for _, r in rs.iterrows())
     body = (f"<div class='ts-big'>{top3}</div>"   # 나스닥100 대비 강도가 가장 강한 기업 3개 (대표님 12/14 15:18)
-            + "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi, RSB)
-            + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi, RSB)
+            + "<h4>기업 — 미국</h4>" + P.table(co[co["시장"] == "미국"], us_cols, fmt, hi, RSB[:1], vals)
+            + "<h4>기업 — 한국</h4>" + P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi, RSB[:1], vals)
             + "<h4>ETF — 미국</h4>" + P.table(et[et["시장"] == "미국"], etf_us, fmt, hi, RSB)
             + "<h4>ETF — 한국</h4>" + P.table(et[et["시장"] == "한국"], ["이름"], fmt, hi)
             + "<h4>기준</h4>" + P.rules(X.VALUE))
-    card = P.card(2, "Value Center", rs["티커"].iloc[0] if len(rs) else "—", "", "나스닥100 대비 가장 강한 기업 (3개월)",
+    card = P.card(3, "Value Center", rs["티커"].iloc[0] if len(rs) else "—", "", "나스닥100 대비 가장 강한 기업 (3개월)",
                   [("강한 3개", " · ".join(rs["티커"]) or "—")])
-    return P.section(2, "Value Center", body), card
+    return P.section(3, "Value Center", body), card
 
 
 def section_chart(T, figs, lines, cc=None):
@@ -350,9 +351,9 @@ def section_chart(T, figs, lines, cc=None):
             + "<div class='ts-note'>2-1·4-1은 혼자 보는 기준이 아니라 바로 위 그래프와 비교하는 그림입니다. "
               "우리 DB가 2016년부터라 1994~2002년은 다시 그릴 수 없어 그때 받은 그림을 그대로 둡니다.</div>"
             + "<h4 style='font-size:1.25rem'>바닥 찾기 그래프 7장</h4>" + g + "<h4>기준</h4>" + P.rules(X.CHART))
-    card = P.card(3, "Chart Center", f"{up5}", f"/{have5}", "5개월선 위 종목 수 (미국·한국)",
+    card = P.card(4, "Chart Center", f"{up5}", f"/{have5}", "5개월선 위 종목 수 (미국·한국)",
                   [("바닥 찾기 그래프", f"{sum(1 for i in (1, 2, 4, 6, 7, 8, 9) if figs.get(i))} / 7장 그림")])
-    return P.section(3, "Chart Center", body), card
+    return P.section(4, "Chart Center", body), card
 
 
 def section_flow(Fd):
@@ -412,9 +413,9 @@ def section_flow(Fd):
     body = ("<h4 class='en'>1. US Market Flow</h4>" + us
             + "<h4 class='en'>2. Korea Market Flow</h4>" + kr
             + "<h4>기준</h4>" + P.rules(X.FLOW_US + [(a, b) for a, b in X.FLOW_KR]))
-    card = P.card(4, "Flow Analysis Center", f"{P.num(c_last, '{:.1f}')}σ", "", "CTA (미국장 먼저)",
+    card = P.card(2, "Flow Analysis Center", f"{P.num(c_last, '{:.1f}')}σ", "", "CTA (미국장 먼저)",
                   [("한국장", f"{kr_n} · {kr_sub}")])
-    return P.section(4, "Flow Analysis Center", body), card, []
+    return P.section(2, "Flow Analysis Center", body), card, []
 
 
 def section_quant(tabs, w, U):
@@ -543,6 +544,7 @@ def main():
         dv = L[L["항목"] == "배당"]
         DIV = {t: g.set_index("날짜")["값"].sort_index() for t, g in dv.groupby("티커")}
         sec, cards, pages = {}, [], []
+        cards_v, cards_c = [], []
         s1 = safe("마켓 화면", section_market, val, lit, p10, NOW)
         if s1:
             sec["1"], c1, pg = s1
@@ -551,8 +553,8 @@ def main():
         V = safe("밸류", X.value, U, F, Cl, DIV)
         s2 = safe("밸류 화면", section_value, V) if V is not None else None
         if s2:
-            sec["2"], c2 = s2
-            cards.append(c2)
+            sec["3"], c2 = s2   # 순서: 시장 → 수급 → 기업 가치 → 차트 → 퀀트 (대표님 12/15 21:51)
+            cards_v = [c2]
         T = safe("차트", X.chart, U, Cl, Hi, Lo, Vo)
         tb = safe("바닥 찾기 그래프", TB.draw, turning_input(L), "그림_오늘")
         figs, lines = {}, None
@@ -568,9 +570,9 @@ def main():
         cc = safe("차트 종목 그래프", CB.data, U, L)
         s3 = safe("차트 화면", section_chart, T, figs, lines, cc) if T is not None else None
         if s3:
-            sec["3"], c3 = s3
-            cards.append(c3)
-            pages.append({"no": 3, "name": "Chart Center", "url": "", "pages": [figs[i] for i in (1, 2, "2-1", 4, 6, "4-1", 7, 8, 9) if figs.get(i)]})
+            sec["4"], c3 = s3
+            cards_c = [c3]
+            pages.append({"no": 4, "name": "Chart Center", "url": "", "pages": [figs[i] for i in (1, 2, "2-1", 4, 6, "4-1", 7, 8, 9) if figs.get(i)]})
         try:
             m = pd.DataFrame({"SPX": Cl.get("^GSPC"), "NDX": Cl.get("^NDX"), "RUT": Cl.get("^RUT")}).ffill(limit=3).dropna()
             cta_df = C.cta(m)
@@ -582,9 +584,10 @@ def main():
         Fd = safe("수급", X.flow, U, L, Cl, cta_df, Lg if Lg is not None else pd.Series(dtype=float))
         s4 = safe("수급 화면", section_flow, Fd) if Fd else None
         if s4:
-            sec["4"], c4, pg4 = s4
+            sec["2"], c4, pg4 = s4
             cards.append(c4)
-            pages.append({"no": 4, "name": "Flow Analysis Center", "url": "", "pages": pg4})
+            pages.append({"no": 2, "name": "Flow Analysis Center", "url": "", "pages": pg4})
+        cards += cards_v + cards_c   # 수급 다음에 기업 가치·차트
         try:
             tabs, w = quant_store(U, Cl, Vo, F)
         except Stop:

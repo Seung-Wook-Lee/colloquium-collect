@@ -356,7 +356,7 @@ def one(t, name, mkt, d, ix, FALL, Z, rrg_q):
                   f"Mansfield RS {F['mrs']:+.1f} (13주 전 {F['mrs13']:+.1f}), 0 위 = 지수보다 강함 (Weinstein)" if F["mrs13"] is not None else f"Mansfield RS {F['mrs']:+.1f}"])
     if t in rrg_q:
         qn, x_, y_ = rrg_q[t]
-        V.append(["시장 안 위치", qn, {"선도": "up", "개선": "up", "약화": "dn", "부진": "dn"}[qn],
+        V.append(["시장 안 위치", qn, {"Leading": "up", "Improving": "up", "Weakening": "dn", "Lagging": "dn"}[qn],
                   f"상대 회전 그래프 강도 {x_} · 가속 {y_} (de Kempenaer RRG, 공개 근사식)"])
     if F["udv"] is not None:
         V.append(["거래량", "상승일 우위" if F["udv"] > 1 else "하락일 우위", "up" if F["udv"] > 1 else "dn",
@@ -373,6 +373,8 @@ def one(t, name, mkt, d, ix, FALL, Z, rrg_q):
     B, Sl = signals(d, W, M)
     rec = record(d, B, Sl)
     rep["rec"] = [r for r in rec if r["n"] >= 8 or r["on"]]
+    cdl_n = lambda D: sum(1 for k in D if str(k).startswith("캔들"))   # noqa: E731
+    rep["nsig"] = {"buy": len(B), "sell": len(Sl), "cdl": int(cdl_n(B) + cdl_n(Sl))}   # 몇 개 중 몇 개 켜졌는지 (대표님 12/15 21:47)
     # ---- 닮은 장면 20개
     if FALL is not None and t in set(FALL["t"]):
         now = FALL[FALL["t"] == t].index.max()
@@ -421,7 +423,7 @@ def rrg(fr, U):
             x_, y_ = k["x"].iloc[-1], k["y"].iloc[-1]
             if key != mkt:
                 continue
-            q[t] = ("선도" if x_ >= 100 and y_ >= 100 else "약화" if x_ >= 100 else "개선" if y_ >= 100 else "부진", R(x_, 1), R(y_, 1))
+            q[t] = ("Leading" if x_ >= 100 and y_ >= 100 else "Weakening" if x_ >= 100 else "Improving" if y_ >= 100 else "Lagging", R(x_, 1), R(y_, 1))
         out[key] = pts
     return out, q
 
@@ -532,6 +534,30 @@ def _macd(c):
     m = ema(c, 12) - ema(c, 26)
     s = ema(m, 9)
     return m, s, m - s
+
+
+def _dmi(adx, pdi, mdi):
+    """뜻 먼저, 그다음 지금 상태 (대표님 12/15 21:46 "DMI ADX 설명하고 무슨 의미인지 써줘야"). 기준: Wilder 1978, ADX 20."""
+    K = lambda s: s   # noqa: E731
+    s = ("DMI는 " + K("오르는 힘(+DI, 빨강)") + "과 " + K("내리는 힘(−DI, 파랑)") + "을 견주고, "
+         + K("ADX(검정)") + "는 방향과 상관없이 추세가 얼마나 센지를 보여 줍니다. ADX가 20 위면 추세가 있다고 봅니다(Wilder).<br>")
+    lead = pdi[-1] > mdi[-1]
+    sg = np.sign(pdi - mdi)
+    k = 0
+    while k + 1 < len(sg) and sg[-1 - k] == sg[-1] and k < 400:
+        k += 1
+    side = "오르는 힘" if lead else "내리는 힘"
+    s += (f"지금은 {K(side + '이 막 앞섰습니다')}({k}거래일 전 교차). " if k <= 10 else f"지금은 {K(side + '이 앞서 있습니다')}. ")
+    up = adx[-1] > adx[-6]
+    if adx[-1] < 20:
+        s += "다만 ADX가 20 아래라 " + K("아직 뚜렷한 추세는 없습니다") + "."
+    elif up:
+        s += "ADX가 20 위에서 오르고 있어 " + K(("상승" if lead else "하락") + " 추세가 힘을 얻는 중") + "입니다."
+    elif k <= 10:
+        s += "ADX는 20 위에서 내려오고 있어, " + K("앞선 " + ("하락" if lead else "상승") + " 추세의 힘이 빠지는 단계") + "이고 새 추세가 자리 잡은 것은 아직 아닙니다."
+    else:
+        s += "ADX는 20 위에서 내려오고 있어 " + K("추세의 힘이 빠지는 중") + "입니다."
+    return s
 
 
 def _rsi(c, n=14):
@@ -692,7 +718,23 @@ def summary(t, name, mkt, d, fr, peers, ixt):
              (f"그래도 {K('전환선이 기준선보다 위')}에 있어 아주 나쁜 흐름은 아닙니다." if ok_line else "전환선도 기준선 아래에 있어 아직 약합니다.")
     up_w = wm.iloc[-1] > wm.iloc[-2]
     P.append(["일목균형표", "ic", s.replace("<br>", "")])
-    s = f"0선 {'위' if wm.iloc[-1] > 0 else '아래'}에서 {K('올라가는 중' if up_w else '내려가는 중')}입니다."
+    # 오실레이터(MACD − 시그널) 방향을 먼저 (대표님 12/15 21:45 "0을 향해 올라가고 있다, 이게 중요한 게 아닌가")
+    h0, h1 = wh.iloc[-1], wh.iloc[-2]
+    n_up = 0
+    while n_up + 2 <= len(wh) and np.sign(wh.iloc[-1 - n_up] - wh.iloc[-2 - n_up]) == np.sign(h0 - h1) and n_up < 52:
+        n_up += 1
+    nwk = f"{n_up}주째 " if n_up >= 2 else ""
+    if h0 > 0 >= h1:
+        s = f"오실레이터가 {K('이번 주 0선 위로 올라섰습니다')}. MACD선이 시그널선을 위로 뚫었습니다."
+    elif h0 < 0 <= h1:
+        s = f"오실레이터가 {K('이번 주 0선 아래로 내려왔습니다')}. MACD선이 시그널선을 아래로 뚫었습니다."
+    elif h0 < 0:
+        s = (f"오실레이터가 0선 아래에서 {nwk}{K('0을 향해 올라오고 있습니다')}. 내려가는 힘이 줄고 있습니다." if h0 > h1 else
+             f"오실레이터가 0선 아래에서 {nwk}{K('더 깊어지고 있습니다')}. 내려가는 힘이 아직 커지는 중입니다.")
+    else:
+        s = (f"오실레이터가 0선 위에서 {nwk}{K('커지고 있습니다')}. 오르는 힘이 붙는 중입니다." if h0 > h1 else
+             f"오실레이터가 0선 위에서 {nwk}{K('줄어들고 있습니다')}. 오르는 힘이 빠지는 중입니다.")
+    s += f" MACD선은 0선 {'위' if wm.iloc[-1] > 0 else '아래'}에서 {'올라가는' if up_w else '내려가는'} 중입니다."
     P.append(["주봉 MACD", "wm", s])
     # 3. 비교
     r3 = lambda z: float(fr[z]["c"].iloc[-1] / fr[z]["c"].iloc[-64] - 1)   # noqa: E731
@@ -743,7 +785,7 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         ["볼린저 밴드", "bb", ("밴드 " + K("하단 가까이") + " 내려와 있고" if pb < 0.2 else "밴드 " + K("상단 가까이") + " 붙어 있고" if pb > 0.8 else "밴드 가운데 부근이고")
          + (", 밴드가 넓어져 흔들림이 큰 상태입니다." if (bu - bl)[-1] > np.nanmean((bu - bl)[-63:]) * 1.3 else ", 밴드 폭은 보통입니다.")],
         ["스토캐스틱", "st", (K("침체 구간") if k_[-1] < 20 else K("과열 구간") if k_[-1] > 80 else "중간 구간") + "이고, " + ("%K가 %D 위로 올라와 있습니다." if k_[-1] > d_[-1] else "%K가 %D 아래에 있습니다.")],
-        ["DMI · ADX", "dm", (K("뚜렷한 추세가 없습니다") + "(ADX 20 아래)." if adx[-1] < 20 else K(("상승" if pdi[-1] > mdi[-1] else "하락") + " 추세가 뚜렷합니다") + ".")],
+        ["DMI · ADX", "dm", _dmi(adx, pdi, mdi)],
         ["OBV", "ob", ("거래량 흐름이 " + K("가격을 받쳐 주고 있습니다") if obv[-1] > obm[-1] else "거래량 흐름은 " + K("아직 약합니다")) + "."],
     ]
     # 7. 지켜볼 것

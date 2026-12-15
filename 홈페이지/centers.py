@@ -87,7 +87,7 @@ def value(uni, F, Cl, DIV):
         t, kr = str(u["티커"]), u["시장"] == "한국"
         q = _quarters(F, t)
         price, day = last_ok(Cl[t]) if t in Cl else (np.nan, None)
-        r = {"티커": t, "이름": u["기업이름"], "시장": u["시장"], "구분": u["구분"]}
+        r = {"번호": u.get("번호", ""), "티커": t, "이름": u["기업이름"], "시장": u["시장"], "구분": u["구분"]}
         if not q.empty and price == price:
             eps = _ttm(q, "희석EPS")
             sh = _ttm(q, "순이익") / eps if eps == eps and abs(eps) > 1e-9 else _bal(q, "주식수")

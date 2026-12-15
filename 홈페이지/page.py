@@ -20,7 +20,7 @@ import pandas as pd  # noqa: E402
 plt.rcParams.update({"font.family": ["NanumGothic", "NanumBarunGothic", "DejaVu Sans"], "axes.unicode_minus": False, "font.size": 10})
 HERE = os.path.dirname(os.path.abspath(__file__))
 RED, GREY, INK, BLUE = "#d62728", "#c4c4c4", "#333333", "#1f5fbf"
-COLOR = {1: ("#064e2f", "#137a4b"), 2: ("#a16207", "#eab308"), 3: ("#b91c1c", "#ef4444"), 4: ("#1d4ed8", "#3b82f6"), 5: ("#6d28d9", "#a855f7"), 6: ("#111111", "#4b5563")}
+COLOR = {1: ("#064e2f", "#137a4b"), 2: ("#1d4ed8", "#3b82f6"), 3: ("#a16207", "#eab308"), 4: ("#b91c1c", "#ef4444"), 5: ("#6d28d9", "#a855f7"), 6: ("#111111", "#4b5563")}
 LINE = {"M01": [15], "M02": [0.7], "M03": [-3.0], "M04": [30, 25], "M05": [1.0], "M06": [99.75],
         "M07": [47.5], "M08": [3.7], "M09": [4.8], "M10": []}
 
@@ -121,7 +121,7 @@ def hbar(v, title, unit="백만원"):
 
 
 # ---------------------------------------------------------------- 표
-def table(df, cols, fmt=None, hi=None, bars=()):
+def table(df, cols, fmt=None, hi=None, bars=(), detail=None):
     """df 줄 = 종목. hi(칸, 값) → 'up'(빨강)/'dn'(파랑)/''. bars = 값 뒤에 가는 막대(0 기준, 플러스 짙은 녹색·마이너스 짙은 분홍)를 그릴 칸"""
     fmt = fmt or {}
     span = {c: float(np.nanmax(np.abs(pd.to_numeric(df[c], errors="coerce")))) if c in df and pd.to_numeric(df[c], errors="coerce").notna().any() else 0 for c in bars}
@@ -140,6 +140,10 @@ def table(df, cols, fmt=None, hi=None, bars=()):
                 w = min(abs(float(x)) / span[c], 1) * 26   # 막대는 칸 왼쪽(가운데선 30%), 숫자는 오른쪽 — 겹치지 않게
                 bar = (f"<i class='bar {'p' if x >= 0 else 'n'}' style='{'left:30%' if x >= 0 else 'right:70%'};width:{w:.1f}%'></i><i class='zero'></i>")
             tds.append(f"<td class='{cls}{' b' if bar else ''}'{dv}>{bar}<span>{esc(s)}</span></td>" if s != '' else f"<td class='{cls}'><span class=na>—</span></td>")
+        if detail:   # 줄을 누르면 그 기업의 모든 값이 아래 표로 펼쳐짐 (대표님 12/15 21:44)
+            sub = table(pd.DataFrame([r]), detail, fmt, hi).replace("<div class='tw'><table class='t'>", "<div class='tw'><table class='t sub'>")
+            trs.append("<tr class='rw'>" + "".join(tds) + f"</tr><tr class='dt' hidden><td colspan='{len(cols)}'>{sub}</td></tr>")
+            continue
         trs.append("<tr>" + "".join(tds) + "</tr>")
     return f"<div class='tw'><table class='t'><thead><tr>{th}</tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
 
@@ -154,6 +158,8 @@ def rules(items):
 
 
 CSS = """
+.t tr.rw{cursor:pointer}.t tr.rw.op td{background:#f6f8fa}.t tr.dt>td{padding:4px 12px 14px;background:#f6f8fa;text-align:left}
+.t tr.dt .tw{margin:0;border-color:#e5e7eb}.t.sub{font-size:.75rem}.t.sub th{position:static}
 .ts-sec h3{font-size:1.5rem;margin:0 0 4px}.ts-sec .sub{color:#64748b;font-size:.85rem;margin:0 0 16px}
 .ts-sec h4{font-size:1.05rem;margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--c,#334155)}
 .ts-big{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 8px}.ts-big .k{background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 10px rgba(15,23,42,.06)}
