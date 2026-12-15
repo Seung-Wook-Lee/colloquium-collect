@@ -290,6 +290,19 @@ def _vnum(c, x):
 VUNIT = {"ROE": "%", "매출 증가율": "%", "영업이익률": "%", "배당수익률": "%", "총이익 ÷ 총자산": "%", "상대 강도 (나스닥100)": "%p", "상대 강도 (SPYM)": "%p"}
 
 
+WEEK = "월화수목금토일"
+
+
+def meet_at(now):
+    """첫 화면 Meeting Room에 적을 다음 회의 시각 — 회의는 매일 오전 10시·밤 10시 (프로젝트 지침 12번)."""
+    t = now.normalize() + pd.Timedelta(hours=10)
+    if now >= t:
+        t += pd.Timedelta(hours=12)
+    if now >= t:
+        t = now.normalize() + pd.Timedelta(days=1, hours=10)
+    return f"{t:%Y-%m-%d} ({WEEK[t.weekday()]}) {t:%H:%M}"
+
+
 def _vcard(r, show, vals):
     """기업 하나 = 카드 하나. 번호는 작게, 티커(한국은 이름)와 값은 굵게. 누르면 같은 카드가 넓어지며 모든 값 (대표님 12/16 05:42)"""
     us = r.get("시장") == "미국"
@@ -668,12 +681,12 @@ def main():
                                   f"이번 주 주봉 MACD 상승 전환 {len(summ['turn'])}종목", "#111111,#4b5563", 4))
         else:
             staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장", "오늘 분석 멈춤 — 클로드에게 알림", "#111111,#4b5563"))
-        staff.append(P.person("孫", "손기자님", "Reporter Son", "뉴스 · 준비 중", "—", "#7c2d12,#c2410c"))
+        staff.append(P.person("孫", "손기자님", "Reporter Son", "News · 준비 중", "—", "#7c2d12,#c2410c"))
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
         made = f"{NOW:%Y-%m-%d %H:%M}"
         payload = {"made": made,
-                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(cards, staff), "sections": sec, "figs": [],
+                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(sorted(cards, key=lambda c: (c.split("data-open='") + ["9"])[1][:1]), staff, meet_at(NOW)), "sections": sec, "figs": [],
                                "bong": [], "script": {}, "error": ""},
                    "reports": {"when": f"{NOW:%Y-%m-%d} {'아침' if NOW.hour < 15 else '저녁'}", "made": made, "centers": pages},
                    "ui": ui}
