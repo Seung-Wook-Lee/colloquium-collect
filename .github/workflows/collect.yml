@@ -36,6 +36,7 @@ jobs:
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          DART_KEY: ${{ secrets.DART_KEY }}
           MODE: ${{ github.event.inputs.mode || github.event.label.name }}
         run: python -u 자료수집_/collect.py "${MODE#수집 }"
       # ★ 알림 (대표님 12/15 04:55 "예약 실행이 멈추면 바로 알리고, 넌 그걸 바로 나에게 말하는 것"):
