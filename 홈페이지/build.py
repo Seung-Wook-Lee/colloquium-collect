@@ -275,35 +275,87 @@ def section_market(val, lit, p10, now):
 RSB = ("상대 강도 (나스닥100)", "상대 강도 (SPYM)")   # 막대를 그릴 칸 (대표님 12/15 15:46 "보고 싶은 마음이 생겨야지")
 
 
-def section_value(V):
-    """기업 먼저, ETF는 아래 (대표님 12/14 15:15). 칸 순서 PER·PBR·ROE·매출 증가율·영업이익률 … (15:16)"""
+def _vnum(c, x):
+    if x is None or x != x:
+        return None
+    if c == "PBR":
+        return f"{x:.2f}"
+    if c == "피오트로스키 F점수":
+        return f"{x:.0f}"
+    if c.startswith("상대 강도"):
+        return f"{x:+.1f}"
+    return f"{x:.1f}"
+
+
+VUNIT = {"ROE": "%", "매출 증가율": "%", "영업이익률": "%", "배당수익률": "%", "총이익 ÷ 총자산": "%", "상대 강도 (나스닥100)": "%p", "상대 강도 (SPYM)": "%p"}
+
+
+def _vcard(r, show, vals):
+    """기업 하나 = 카드 하나. 번호는 작게, 티커(한국은 이름)와 값은 굵게. 누르면 같은 카드가 넓어지며 모든 값 (대표님 12/16 05:42)"""
+    us = r.get("시장") == "미국"
+    nm = str(r.get("티커") if us else r.get("이름") or r.get("티커"))
+    sub = str(r.get("이름") or "") if us else str(r.get("티커") or "")
+
+    def cell(c, cls):
+        v = _vnum(c, r.get(c))
+        tone = (" p" if r.get(c) > 0 else " n") if (v is not None and c.startswith("상대 강도")) else ""
+        dv = f" data-{c.replace(' ', '').replace('(', '').replace(')', '')}='{float(r.get(c))}'" if v is not None and cls == "m" else ""
+        return (f"<div class='{cls}'{dv}><span>{P.esc(c.replace(' (나스닥100)', '').replace('상대 강도', '상대 강도 나스닥100') if cls == 'm' else c)}</span>"
+                f"<b class='{tone.strip()}'>{v if v is not None else '—'}<small>{VUNIT.get(c, '') if v is not None else ''}</small></b></div>")
+    keys = " ".join(f"data-k{i}='{float(r.get(c))}'" for i, c in enumerate(show) if r.get(c) is not None and r.get(c) == r.get(c))
+    return (f"<div class='vco' data-no='{P.esc(str(r.get('번호', '')))}' {keys}><div class='vtop'><b class='vt'>{P.esc(nm)}</b><span class='vs'>{P.esc(sub)}</span>"
+            f"<i class='vno'>{P.esc(str(r.get('번호', '')))}</i></div><div class='vm'>{''.join(cell(c, 'm') for c in show)}</div>"
+            f"<div class='vall'>{''.join(cell(c, 'a') for c in vals if c not in show)}</div></div>")
+
+
+def perf_ndx(V, Cl):
+    """나스닥100 대비 성과 표 (대표님 12/16 05:42 "나스닥 대비 퍼포먼스는 표로"): 종목 수익률 − 나스닥100 수익률, %p.
+    기간 1·3·6개월(21·63·126거래일), 올해(지난해 마지막 거래일부터), 1년(252거래일). 미국 기업·미국 ETF"""
+    b = Cl.get("^NDX", pd.Series(dtype=float)).dropna()
+    rows = []
+    for _, r in V[V["시장"] == "미국"].iterrows():
+        c = Cl.get(str(r["티커"]), pd.Series(dtype=float)).dropna()
+        out = {"번호": r.get("번호", ""), "티커": r["티커"], "구분": "ETF" if r["구분"] == "ETF" else "기업"}
+        for k, n in (("1개월", 21), ("3개월", 63), ("6개월", 126), ("1년", 252)):
+            out[k] = ((c.iloc[-1] / c.iloc[-1 - n]) - (b.asof(c.index[-1]) / b.asof(c.index[-1 - n]))) * 100 if len(c) > n and len(b) and b.index[0] <= c.index[-1 - n] else np.nan
+        if len(c) and len(b):
+            y0 = c.index[-1].year
+            p0 = c[c.index.year < y0]
+            q0 = b[b.index.year < y0]
+            out["올해"] = ((c.iloc[-1] / p0.iloc[-1]) - (b.asof(c.index[-1]) / q0.iloc[-1])) * 100 if len(p0) and len(q0) else np.nan
+        rows.append(out)
+    P_ = pd.DataFrame(rows)
+    cols = ["번호", "티커", "1개월", "3개월", "6개월", "올해", "1년"]
+    hi = lambda c, x: "up" if x > 0 else "dn" if x < 0 else ""  # noqa: E731
+    f = {k: "{:+.1f}" for k in cols[2:]}
+    day = f"{b.index[-1]:%Y-%m-%d}" if len(b) else ""
+    return (f"<div class='vgrp'><div class='vgh'>Performance vs Nasdaq 100<span class='vnote'>종목 수익률 − 나스닥100 수익률 (%p) · {day} 종가 · 머리 칸을 누르면 정렬</span></div>"
+            + P.table(P_[P_["구분"] == "기업"], cols, f, hi)
+            + "<div class='vgh' style='margin-top:14px'>미국 ETF</div>" + P.table(P_[P_["구분"] == "ETF"], cols[1:], f, hi) + "</div>")
+
+
+def section_value(V, Cl=None):
+    """밸류 센터 = 기업 카드 (대표님 12/16 05:41~05:42 "카드로 이어지게 하라고 했는데, 디자인도 카드처럼").
+    맨 위 '강한 3개'(CCL·LLY 등)는 뺌 (05:42 "한 시대 지나간 것")"""
     vals = [n for n, *_ in X.VALUE]
-    show = ["PER", "PBR", "영업이익률", "상대 강도 (나스닥100)"]   # 보이는 칸은 넷, 나머지는 기업을 누르면 (대표님 12/15 21:44)
-    us_cols, kr_cols = ["번호", "티커"] + show, ["번호", "이름"] + show[:3]   # 한국 기업은 나스닥100 상대 강도가 비어 칸을 뺌   # 미국은 티커만, 한국은 이름만 (대표님 12/14 15:16 "좌우가 너무 길어서")
-    etf_us = ["티커", "배당수익률", "상대 강도 (나스닥100)", "상대 강도 (SPYM)"]
-    hi = lambda c, x: "g" if (c == "상대 강도 (SPYM)" and x > 0) else ""  # noqa: E731  S&P500(SPYM) 대비 플러스만 초록 글자 (대표님 12/14 15:18)
-    fmt = {"PER": "{:.1f}", "PBR": "{:.2f}", "피오트로스키 F점수": "{:.0f}"}
     co = V[V["구분"] != "ETF"]
     et = V[V["구분"] == "ETF"]
-    rs = co[co["시장"] == "미국"].dropna(subset=["상대 강도 (나스닥100)"]).nlargest(3, "상대 강도 (나스닥100)") if "상대 강도 (나스닥100)" in co else co.head(0)
-    # 맨 위 = 그래프: 미국 기업 나스닥100 대비 상대 강도(3개월) 막대, 강한 순 (대표님 12/16 04:16 "밸류센터 디자인이 구려")
-    rk = co[co["시장"] == "미국"].dropna(subset=["상대 강도 (나스닥100)"]).sort_values("상대 강도 (나스닥100)", ascending=False) if "상대 강도 (나스닥100)" in co else co.head(0)
-    mx = float(rk["상대 강도 (나스닥100)"].abs().max()) if len(rk) else 1.0
-    bars = "".join(
-        f"<div class='vb'><b class='tk'>{P.esc(str(r['티커']))}</b><div class='tr'><i class='{'p' if r['상대 강도 (나스닥100)'] >= 0 else 'n'}' "
-        f"style='width:{abs(r['상대 강도 (나스닥100)']) / mx * 50:.1f}%'></i></div><b class='v {'p' if r['상대 강도 (나스닥100)'] >= 0 else 'n'}'>{r['상대 강도 (나스닥100)']:+.1f}</b></div>"
-        for _, r in rk.iterrows())
-    top = (f"<div class='vcard'><div class='vch'>Relative Strength <span>나스닥100 대비 · 최근 3개월 · %p</span></div><div class='vbars'>{bars}</div></div>" if len(rk) else "")
-    grp = lambda name, df, html: (f"<div class='vcard'><div class='vgh'>{name}<i>{len(df)}</i></div>{html}</div>")  # noqa: E731
-    body = (top
-            + grp("미국 기업", co[co["시장"] == "미국"], P.table(co[co["시장"] == "미국"], us_cols, fmt, hi, RSB[:1], vals))
-            + grp("한국 기업", co[co["시장"] == "한국"], P.table(co[co["시장"] == "한국"], kr_cols, fmt, hi, RSB[:1], vals))
-            + grp("미국 ETF", et[et["시장"] == "미국"], P.table(et[et["시장"] == "미국"], etf_us, fmt, hi, RSB))
-            + grp("한국 ETF", et[et["시장"] == "한국"], P.table(et[et["시장"] == "한국"], ["이름"], fmt, hi))
-            + "<h4>기준</h4>" + P.rules(X.VALUE))
-    body = f"<div class='vc'>{body}</div>"
-    card = P.card(3, "Value Center", rs["티커"].iloc[0] if len(rs) else "—", "", "나스닥100 대비 가장 강한 기업 (3개월)",
-                  [("강한 3개", " · ".join(rs["티커"]) or "—")])
+    grp_ = []
+    for name, df, show in (("미국 기업", co[co["시장"] == "미국"], ["PER", "PBR", "영업이익률", "ROE"]),
+                           ("한국 기업", co[co["시장"] == "한국"], ["PER", "PBR", "영업이익률", "ROE"]),
+                           ("미국 ETF", et[et["시장"] == "미국"], ["배당수익률"]),
+                           ("한국 ETF", et[et["시장"] == "한국"], ["배당수익률"])):
+        if not len(df):
+            continue
+        btn = "".join(f"<button data-i='{i}'>{P.esc(c.replace(' (나스닥100)', ''))}</button>" for i, c in enumerate(show))
+        cards = "".join(_vcard(r, show, vals) for _, r in df.iterrows())
+        grp_.append(f"<div class='vgrp'><div class='vgh'>{name}<i>{len(df)}</i><span class='vsort'><button class='on' data-i='no'>번호</button>{btn}</span></div>"
+                    f"<div class='vgrid'>{cards}</div></div>")
+    pf = perf_ndx(V, Cl) if Cl is not None else ""
+    grp_.insert(1, pf)   # 미국 기업 카드 다음에 나스닥100 대비 성과 표
+    body = f"<div class='vc'>{''.join(grp_)}<h4>기준</h4>{P.rules(X.VALUE)}</div>"
+    card = P.card(3, "Value Center", f"{len(co)}", f" + ETF {len(et)}", "기업 카드 (누르면 모든 값)",
+                  [("미국 · 한국 기업", f"{int((co['시장'] == '미국').sum())} · {int((co['시장'] == '한국').sum())}")])
     return P.section(3, "Value Center", body), card
 
 
@@ -553,7 +605,7 @@ def main():
             cards.append(c1)
             pages.append({"no": 1, "name": "Market Center", "url": "", "pages": pg})
         V = safe("밸류", X.value, U, F, Cl, DIV)
-        s2 = safe("밸류 화면", section_value, V) if V is not None else None
+        s2 = safe("밸류 화면", section_value, V, Cl) if V is not None else None
         if s2:
             sec["3"], c2 = s2   # 순서: 시장 → 수급 → 기업 가치 → 차트 → 퀀트 (대표님 12/15 21:51)
             cards_v = [c2]
