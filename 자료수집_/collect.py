@@ -410,26 +410,6 @@ def move_rut():
 
 
 
-def cut_intraday_us():
-    """한 번만 (대표님 12/16 03:53 "230줄은 지우고"): 01:17 늦게 떠난 아침 수집이 daily_20261215.parquet에 넣은 미국 12/15 장중 값 230줄을 뺀다.
-    안전장치: 빼는 줄이 정확히 230줄(모두 2026-12-15·미국 쪽)이고 남는 줄이 모두 한국 쪽일 때만 다시 올림. 아니면 멈춤."""
-    name = "daily_20261215.parquet"
-    d = get_parquet(name)
-    kr = {str(r["티커"]) for _, r in get_parquet("유니버스50.parquet").iterrows() if r.get("시장") == "한국"} | {"^KS200", "^KS11"}
-    is_kr = d["티커"].astype(str).isin(kr)
-    day = d["날짜"].astype(str).str[:10]
-    cut = ~is_kr & (day == "2026-12-15")
-    print(f"[확인] {name} {len(d)}줄 · 뺄 미국 12/15 {int(cut.sum())}줄 · 한국 {int(is_kr.sum())}줄 · 날짜 {sorted(set(day))}", flush=True)
-    if int(cut.sum()) != 230 or int((~cut).sum()) != int(is_kr.sum()):
-        raise Stop(f"{name} 줄 수가 예상(미국 230줄 + 나머지 모두 한국)과 다름 — 고치지 않고 멈춤")
-    keep = d[~cut].reset_index(drop=True)
-    put_parquet(name, keep)
-    back = get_parquet(name)
-    if len(back) != len(keep):
-        raise Stop(f"{name} 다시 올린 뒤 줄 수 확인 실패 ({len(back)}줄, 기대 {len(keep)}줄)")
-    print(f"[고침] {name}: 미국 12/15 장중 230줄 뺌 → {len(back)}줄(한국 12/15 종가만) 다시 읽어 확인", flush=True)
-
-
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "아침"
     t0 = time.time()
@@ -458,8 +438,6 @@ def main():
             if k is not None:
                 part("한투 한국 가격", lambda: save("가격", "", day_only(recent_prices(k, uni)), names))
                 part("한투 순매수", lambda: save("순매수", "수급_", day_only(flows(k, kr)), names))
-        elif mode == "장중줄지우기":
-            cut_intraday_us()
         else:
             raise Stop(f"모르는 실행 이름: {mode}")
     except Stop as e:
