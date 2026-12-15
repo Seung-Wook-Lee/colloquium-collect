@@ -57,7 +57,7 @@ GOT, PUT = [0], [0]   # 드라이브에서 받은 바이트, 올린 바이트
 LIMIT = 1_000_000      # 한 실행에서 드라이브에서 받는 양 한도: 넘으면 멈추고 대표님 허락 (대표님 12/14 05:09)
 # NEE 편입(대표님 12/15 04:51 "유니버스 파일에 넣고, 수집하세요")으로 가격 연·월 파일이 바뀜 → 12/15 하루만 5MB까지 (그 뒤 자동으로 1MB)
 if pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d") == "2026-12-15":
-    LIMIT = 5_000_000
+    LIMIT = 10_000_000   # 12/15 18:2x NEE·오라클·메리츠 3종목 10년치로 가격 파일이 모두 바뀜 → 대표님 허락 뒤 10MB
 MISS = []   # 결측 목록 (대표님 12/14 01:37)
 WARN = []   # 코드 오류로 비운 칸: 홈페이지는 만들되 경고.txt로 클로드에게 바로 알림 (대표님 12/15 04:55 "바로 알리고")
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
@@ -85,7 +85,7 @@ def drive(action, **kw):
                 if action == "get" and out.get("data"):
                     GOT[0] += len(out["data"]) * 3 // 4
                     if GOT[0] > LIMIT:
-                        raise Stop(f"드라이브에서 받은 양 {GOT[0] / 1e6:.2f}MB가 한도 1MB를 넘음 ({kw.get('path', '')}) → 대표님 허락 필요")
+                        raise Stop(f"드라이브에서 받은 양 {GOT[0] / 1e6:.2f}MB가 한도 {LIMIT / 1e6:.0f}MB를 넘음 ({kw.get('path', '')}) → 대표님 허락 필요")
                 if action == "put":
                     PUT[0] += len(kw.get("data", "")) * 3 // 4
                 return out
