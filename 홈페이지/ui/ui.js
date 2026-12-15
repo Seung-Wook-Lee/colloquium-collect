@@ -52,9 +52,26 @@
       d.hidden = !d.hidden; r.classList.toggle("op", !d.hidden);
     });
   });
+  // 밸류 센터 기업 카드: 누르면 그 카드가 넓어지며 모든 값, 단추로 정렬 (대표님 12/16 05:42)
+  const vcards = () => document.querySelectorAll(".vc .vgrp:not([data-s])").forEach(g => {
+    g.dataset.s = 1;
+    const grid = g.querySelector(".vgrid"); if (!grid) return;
+    grid.querySelectorAll(".vco").forEach(c => c.onclick = () => c.classList.toggle("op"));
+    const bs = g.querySelectorAll(".vsort button");
+    bs.forEach(b => b.onclick = () => {
+      const k = b.dataset.i, again = b.classList.contains("on");
+      const dir = again ? -(+b.dataset.d || 1) : (k === "no" ? 1 : -1); b.dataset.d = dir;
+      bs.forEach(x => x.classList.remove("on")); b.classList.add("on");
+      const val = c => k === "no" ? c.dataset.no : (c.dataset["k" + k] === undefined ? null : +c.dataset["k" + k]);
+      [...grid.children].sort((x, y) => { const a = val(x), b2 = val(y);
+        if (a === null) return 1; if (b2 === null) return -1;
+        const d = typeof a === "number" ? a - b2 : String(a).localeCompare(String(b2), "ko", {numeric: true});
+        return d * dir; }).forEach(c => grid.appendChild(c));
+    });
+  });
   openCenter = function (n) {             // 첫 화면에서 누르면 새 창, 그 창 안에서는 그대로
     if (onHome()) return win("#c" + n, "tomsoo_c" + n);
-    oCenter(n); title(); charts(); ran(n); sortable();
+    oCenter(n); title(); charts(); ran(n); sortable(); vcards();
   };
   // 회의 원고(센터별 발언·질문)를 Meeting Room의 그 센터 보고서 위에 (12/4 의장 "이건 미팅룸에 넣으시죠")
   const script = () => {
@@ -73,7 +90,7 @@
   };
   // 주소(#c3, #m0)로 바로 열린 창은 닫기 단추가 새 동작을 쓰도록 다시 그림
   const h = location.hash;
-  if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); ran(+h[2]); }
+  if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); ran(+h[2]); sortable(); vcards(); }
   else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
   else if (h === "#meet") { oMeet(0); script(); }
   title();
