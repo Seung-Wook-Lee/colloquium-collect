@@ -1,5 +1,5 @@
 /* 잠근 묶음(content.enc.json)에 함께 실려 오는 화면 모양. 잠금 화면(site/index.html)을 다시 잠그지 않고 고칠 수 있음 */
-@import url("https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Inter:wght@400;500;600;700&display=swap");
 /* 영어 이름 글씨체: 4번 Libre Baskerville (12/3 의장), 한글은 그대로 */
 #home .root > h1, #home .c .head .t, #home .c .head .mini, .links button, #meet .hd2 h2, .pills button, .nav2 button, .sheet .pg, #center h3,
 .nr .dchip b, .nr .dn, .nr .sub2, .nr h4.prof {
@@ -250,3 +250,15 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 /* 12/15 05:03 각진 상자, 그래프 없음 */
 #ran .uni button{grid-template-columns:minmax(0,1fr) 62px;border-radius:0}
 #ran .uni button:hover{border-radius:0}#ran .uni button.on{border-radius:0}
+
+/* 대표님 12/15 15:45~15:46 "촌스러운 디자인, 솔팅, 색깔 촌스럽다, 티커 영어 글자체 안 이쁘다, 이쁜 게 제일 중요" :
+   센터 표·그래프 숫자와 영어는 Inter(숫자 폭 같은 글꼴), 한글은 Noto Sans KR. 색은 먹색·짙은 녹색·짙은 분홍만 */
+#center .t, #center .lw, #center .ts-big, #center .ts-note { font-family:'Inter','Noto Sans KR',system-ui,sans-serif; font-feature-settings:'tnum' 1,'cv11' 1; letter-spacing:-.005em }
+#center .t td:first-child { font-weight:600; letter-spacing:.01em }
+#center .t td { color:#334155 }
+#center .t td.g { color:#0b5a35; font-weight:600 }
+#center .t td.up { color:#be123c; font-weight:600 } #center .t td.dn { color:#1e40af; font-weight:600 }
+#center .t td.qb { background:#e6f0ea; color:#0b5a35 } #center .t td.qs { background:#f9e1ea; color:#be185d }
+#center .ts-sec h4 { font-family:'Inter','Noto Sans KR',sans-serif; font-weight:600; font-size:.95rem; color:#0f172a; border-left:0; padding-left:0; margin:30px 0 10px;
+  padding-bottom:6px; border-bottom:1px solid #0f172a; display:inline-block; min-width:240px }
+#center .lw .lwb b { font-family:'Inter','Noto Sans KR',sans-serif; font-weight:600; letter-spacing:-.02em }
