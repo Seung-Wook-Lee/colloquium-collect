@@ -340,3 +340,49 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #center .vc .vgrid{grid-auto-flow:dense}
 @media(max-width:700px){#center .vc .vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}#center .vc .vt{font-size:.95rem}#center .vc .vs{display:none}#center .vc .vm b{font-size:.95rem}}
 #center .t small.full{white-space:normal;max-width:300px}
+/* 첫 화면 다시 (대표님 12/16 05:48~05:49 "벙 뜬 것이 촌스럽다", "분석 센터 + 미팅 룸 + 페르소나"): 세 덩어리, 같은 폭·같은 높이, 왼쪽 정렬 */
+#home .root{max-width:1320px;margin:0 auto;padding:28px 28px 48px}
+#home .root>h1{margin-bottom:2px}
+#home .hlab{display:flex;align-items:baseline;gap:10px;margin:30px 0 12px;padding-bottom:8px;border-bottom:1px solid #e2e8f0}
+#home .hlab b{font:700 1.02rem 'Libre Baskerville',Georgia,serif;color:#0f172a}#home .hlab span{font-size:.74rem;color:#94a3b8}
+#home .cols{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:14px!important;align-items:stretch!important;margin:0!important}
+#home .cols>div{display:flex}
+#home .c{flex:1;display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.06)!important;transform:none!important;border:0}
+#home .c[data-open]:hover{box-shadow:0 2px 4px rgba(15,23,42,.07),0 14px 30px rgba(15,23,42,.12)!important;transform:translateY(-2px)!important}
+#home .c .head{background:#fff!important;border-top:4px solid var(--cc,#0f172a);padding:14px 16px 4px!important;display:flex;align-items:center;justify-content:space-between}
+#home .c.cc1{--cc:#0b5a35}#home .c.cc2{--cc:#1d4ed8}#home .c.cc3{--cc:#b45309}#home .c.cc4{--cc:#b91c1c}#home .c.cc5{--cc:#6d28d9}
+#home .c .head .t{color:#0f172a!important;font:700 .98rem 'Libre Baskerville',Georgia,serif!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#home .c .head .t em{font:600 .68rem Inter,sans-serif;font-style:normal;color:var(--cc);margin-right:8px;letter-spacing:.04em}
+#home .c .head .mini{background:none!important;border:0!important;color:#94a3b8!important;font:500 .7rem Inter,sans-serif!important;padding:0!important}
+#home .c[data-open]:hover .head .mini{color:var(--cc)!important}
+#home .c .body{flex:1;display:flex;flex-direction:column;padding:6px 16px 16px!important}
+#home .c .big{font:800 2rem Inter,'Noto Sans KR',sans-serif!important;color:#0f172a;letter-spacing:-.02em;line-height:1.15}
+#home .c .big small{font-size:.5em;font-weight:600;color:#94a3b8;margin-left:3px}
+#home .c .sub{font-size:.74rem;color:#64748b;margin:4px 0 12px;line-height:1.5}
+#home .c .rows{margin-top:auto}#home .c .row{background:#f8fafc;border-radius:8px;padding:8px 10px}
+#home .c .row .k{font-size:.66rem;color:#94a3b8}#home .c .row .v{font-size:.8rem;font-weight:600;color:#0f172a;line-height:1.5}
+#home .hmeet{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#0f172a;border-radius:14px;padding:18px 22px;color:#fff}
+#home .hmeet b{display:block;font:700 1.15rem 'Libre Baskerville',Georgia,serif}#home .hmeet span{font-size:.76rem;color:#94a3b8}
+#home .hmeet button{background:#fff!important;color:#0f172a!important;border:0!important;border-radius:999px!important;font:600 .8rem Inter,sans-serif!important;padding:9px 18px!important;min-height:0!important;cursor:pointer;white-space:nowrap}
+#home #staff{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:14px!important;justify-content:start!important;margin:0!important}
+#home #staff .pa{grid-column:span 2;margin:0!important;max-width:none!important;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.06)}
+@media(max-width:1000px){#home .cols{grid-template-columns:repeat(2,minmax(0,1fr))!important}#home #staff{grid-template-columns:1fr 1fr!important}#home #staff .pa{grid-column:span 1}}
+@media(max-width:600px){#home .root{padding:18px 14px 36px}#home .cols{grid-template-columns:1fr!important}#home #staff{grid-template-columns:1fr!important}.hmeet{flex-direction:column;align-items:flex-start}}
+/* 밸류 카드: 값마다 색을 조금, 간격 넓게, 그림자 (대표님 12/16 05:51) */
+#center .vc .vgrid{gap:18px}
+#center .vc .vco{box-shadow:0 2px 4px rgba(15,23,42,.06),0 10px 26px rgba(15,23,42,.09);border:1px solid #eef2f6}
+#center .vc .vm div span::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--mc,#94a3b8)}
+#center .vc .vm .per{--mc:#1d4ed8}#center .vc .vm .pbr{--mc:#7c3aed}#center .vc .vm .opm{--mc:#0b5a35}#center .vc .vm .roe{--mc:#b45309}#center .vc .vm .dy{--mc:#be185d}
+#center .vc .vm div b{color:var(--mc,#0f172a)!important}
+/* 나스닥100 대비 성과 그래프 */
+#center .vc .vpcard{background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 2px 4px rgba(15,23,42,.06),0 10px 26px rgba(15,23,42,.09)}
+#center .vc .vpb{columns:2 380px;column-gap:40px}
+#center .vc .vpr{break-inside:avoid;display:grid;grid-template-columns:76px minmax(0,1fr) 58px;align-items:center;gap:10px;height:27px;font-family:Inter,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
+#center .vc .vpr .tk{font-size:.82rem;font-weight:700;color:#0f172a;white-space:nowrap}#center .vc .vpr .tk i{font-style:normal;font-size:.56rem;font-weight:600;color:#94a3b8;margin-left:4px}
+#center .vc .vpr .tr{position:relative;height:13px}#center .vc .vpr .tr::before{content:'';position:absolute;left:50%;top:-5px;bottom:-5px;width:1px;background:#cbd5e1}
+#center .vc .vpr .tr i{position:absolute;top:0;height:100%;border-radius:2px}#center .vc .vpr .tr i.p{background:#0b5a35}#center .vc .vpr .tr i.n{background:#be185d}
+#center .vc .vpr .v{font-size:.82rem;text-align:right}#center .vc .vpr .v.p{color:#0b5a35}#center .vc .vpr .v.n{color:#be185d}
+#center .vc .vpr.e .tr i{opacity:.55}
+#home .hmeet{margin-top:22px}
+#home .c .head .t{font-size:.9rem!important}
+#home #staff .pa{width:100%;box-sizing:border-box}

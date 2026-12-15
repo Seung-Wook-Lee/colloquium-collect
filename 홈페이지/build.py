@@ -300,7 +300,8 @@ def _vcard(r, show, vals):
         v = _vnum(c, r.get(c))
         tone = (" p" if r.get(c) > 0 else " n") if (v is not None and c.startswith("상대 강도")) else ""
         dv = f" data-{c.replace(' ', '').replace('(', '').replace(')', '')}='{float(r.get(c))}'" if v is not None and cls == "m" else ""
-        return (f"<div class='{cls}'{dv}><span>{P.esc(c.replace(' (나스닥100)', '').replace('상대 강도', '상대 강도 나스닥100') if cls == 'm' else c)}</span>"
+        mk = {"PER": "per", "PBR": "pbr", "영업이익률": "opm", "ROE": "roe", "배당수익률": "dy"}.get(c, "")
+        return (f"<div class='{cls} {mk}'{dv}><span>{P.esc(c.replace(' (나스닥100)', '').replace('상대 강도', '상대 강도 나스닥100') if cls == 'm' else c)}</span>"
                 f"<b class='{tone.strip()}'>{v if v is not None else '—'}<small>{VUNIT.get(c, '') if v is not None else ''}</small></b></div>")
     keys = " ".join(f"data-k{i}='{float(r.get(c))}'" for i, c in enumerate(show) if r.get(c) is not None and r.get(c) == r.get(c))
     return (f"<div class='vco' data-no='{P.esc(str(r.get('번호', '')))}' {keys}><div class='vtop'><b class='vt'>{P.esc(nm)}</b><span class='vs'>{P.esc(sub)}</span>"
@@ -324,14 +325,15 @@ def perf_ndx(V, Cl):
             q0 = b[b.index.year < y0]
             out["올해"] = ((c.iloc[-1] / p0.iloc[-1]) - (b.asof(c.index[-1]) / q0.iloc[-1])) * 100 if len(p0) and len(q0) else np.nan
         rows.append(out)
-    P_ = pd.DataFrame(rows)
-    cols = ["번호", "티커", "1개월", "3개월", "6개월", "올해", "1년"]
-    hi = lambda c, x: "up" if x > 0 else "dn" if x < 0 else ""  # noqa: E731
-    f = {k: "{:+.1f}" for k in cols[2:]}
+    # 표 대신 그래프 (대표님 12/16 05:51 "아래 것은 대책이 없다, 그래프로"): 기간 단추로 고르는 가로 막대, 잘한 순
+    per = ["1개월", "3개월", "6개월", "올해", "1년"]
+    js = json.dumps([{"t": str(r["티커"]), "e": r["구분"] == "ETF", "v": [None if (r.get(k) is None or r.get(k) != r.get(k)) else round(float(r[k]), 1) for k in per]} for r in rows],
+                    ensure_ascii=False)
     day = f"{b.index[-1]:%Y-%m-%d}" if len(b) else ""
-    return (f"<div class='vgrp'><div class='vgh'>Performance vs Nasdaq 100<span class='vnote'>종목 수익률 − 나스닥100 수익률 (%p) · {day} 종가 · 머리 칸을 누르면 정렬</span></div>"
-            + P.table(P_[P_["구분"] == "기업"], cols, f, hi)
-            + "<div class='vgh' style='margin-top:14px'>미국 ETF</div>" + P.table(P_[P_["구분"] == "ETF"], cols[1:], f, hi) + "</div>")
+    btn = "".join(f"<button data-p='{i}' class='{'on' if i == 0 else ''}'>{k}</button>" for i, k in enumerate(per))
+    return (f"<div class='vgrp vperf'><div class='vgh'>Performance vs Nasdaq 100<span class='vnote'>종목 수익률 − 나스닥100 수익률 (%p) · {day} 종가</span>"
+            f"<span class='vsort'>{btn}</span></div><div class='vpcard'><div class='vpb'></div></div>"
+            f"<script type='application/json' class='vpd'>{js}</script></div>")
 
 
 def section_value(V, Cl=None):
