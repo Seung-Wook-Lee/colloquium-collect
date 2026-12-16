@@ -93,7 +93,9 @@ def main():
                 cards.append(r["card"])
                 if r.get("pages"):
                     pages.append(r["pages"])
-        staff = []   # 첫 화면 페르소나 칸은 비워 둠 (대표님 12/16 21:48 "페르소나는 비워놓으라고. 다시 짤테니까")
+        # 첫 화면 페르소나 칸: 명함만 두고 내용 줄은 비움, 누르는 곳 없음 (대표님 12/16 22:42 "명함은 있어야지, 내용만 지우라고")
+        staff = [P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center", "", "#111111,#4b5563"),
+                 P.person("孫", "손기자님", "Reporter Son", "News", "", "#0f3d4a,#0e7490")]
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
         made = f"{NOW:%Y-%m-%d %H:%M}"
