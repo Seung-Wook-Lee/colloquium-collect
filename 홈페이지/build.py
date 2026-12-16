@@ -1,18 +1,16 @@
-"""홈페이지: 다섯 센터(마켓·밸류·차트·수급·퀀트)와 도지마 란(차트 분석 페르소나) 계산 → 예전 잠금 홈페이지(깃허브 페이지)로 올림 + 마켓센터 결과 드라이브 everydaydata 저장
+"""홈페이지: 다섯 센터(마켓·밸류·차트·수급·퀀트, 차트 센터는 ChartCenter.py) 계산 → 예전 잠금 홈페이지(깃허브 페이지)로 올림 + 마켓센터 결과 드라이브 everydaydata 저장
 
-모든 코드의 기본 (대표님 12/13·12/14)
-  1. 드라이브 창구 접속이 안 되면(접속 실패·HTTP 오류) 1번만 더 해 보고, 그래도 안 되면 멈춘다.
+모든 코드의 기본 (대표님 12/13·12/14·12/16 21:36, 공통/규칙.py)
+  1. 드라이브 창구 요청은 1번(다시 묻지 않음). 안 되면 그 파일만 못 올리고 알림, 홈페이지는 만든다.
   2. ★대원칙 (12/14 01:37): 자료가 비어 있거나 없으면 결측치로 비워 두고 넘어간다. 그 칸·그 그림만 비고 나머지는 다 만든다.
      다른 곳에서 받아 오지 않는다 (드라이브 자료만 씀). 결측 목록은 실행 기록 끝에 찍는다.
   3. 당일 값이 비면 전날 값을 쓴다(최대 3거래일). 상장 전처럼 처음부터 없는 날은 비워 둔다.
   4. 멈추면 까닭을 멈춤.txt에 적고, 깃허브가 PR에 올려 클로드에게 알린다.
 
-빠르게 (대표님 12/14 01:09 "DB는 그대로, 계산이 오래 걸리지 않게")
-  드라이브 1_data 사본을 깃허브 캐시(폴더 사본/)에 둔다. 드라이브에는 목록을 1번 묻고,
-  사본에 없거나 바뀐 파일(창구가 주는 id·크기가 다른 파일)만 받는다. 10년치를 매번 받지 않는다.
+읽기: 깃허브 작업 사본(사본/)만 읽는다. 사본 맞추기는 1단계 자료수집_/collect.py가 한다(드라이브에서 받는 일은 여기 없음).
 
 내보내기
-  everydaydata/MarketCenter.parquet  6칸(번호·기업이름·티커·날짜·항목·값), 항목 = 값/켜짐, 묶음 줄 = 켜진 수·자료 수
+  everydaydata/MarketCenter_daily_YYYYMMDD.parquet  그날 하루 줄만 6칸(번호·기업이름·티커·날짜·항목·값), 항목 = 값/켜짐, 묶음 줄 = 켜진 수·자료 수
   _site/index.html + _site/content.enc.json  예전 잠금 홈페이지(StaticCrypt 비밀번호 화면 + 공개키로 잠근 묶음) → 깃허브 페이지
 기준: 깃랩 MarketCenter/vote.py(162bd23), 대표님 12/14 00:50~00:52 번호 M01~M10, M05 그대로, M10 = 자산운용사 순매수 비율
 필요한 시크릿: DRIVE_URL, DRIVE_TOKEN
@@ -27,12 +25,14 @@ import time
 
 import numpy as np
 import pandas as pd
-import requests
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "공통"))
+import 규칙 as R  # noqa: E402
+import ChartCenter as CC  # noqa: E402
 import centers as X  # noqa: E402
 import chartbox as CB  # noqa: E402
 import cta as C  # noqa: E402
@@ -52,9 +52,7 @@ NAMES = {"M01": "Fear & Greed", "M02": "CPCE", "M03": "CTA", "M04": "VIX", "M05"
 RULE = {"M01": "15 이하", "M02": "0.7 이상", "M03": "−3σ 이하", "M04": "30 이상 켜짐, 25 아래 꺼짐", "M05": "1 이상",
         "M06": "99.75 이상, 5거래일 유지", "M07": "47.5 이상", "M08": "3.7% 이상", "M09": "4.8% 이상", "M10": "최근 52주 하위 10%"}
 WANT = {"^GSPC", "^NDX", "^RUT", "^MOVE", "VIX", "VIX3M", "OVX", "CPCE", "DGS10", "BAMLH0A0HYM2", "13874A", "CNN_FG"}
-N = [0]
-GOT, PUT = [0], [0]   # 드라이브에서 받은 바이트, 올린 바이트
-LIMIT = 1_000_000      # 한 실행에서 드라이브에서 받는 양 한도: 넘으면 멈추고 대표님 허락 (대표님 12/14 05:09)
+PUT = [0]   # 드라이브에 올린 바이트 (요청 수·받은 양은 공통/규칙.py가 셈)
 MISS = []   # 결측 목록 (대표님 12/14 01:37)
 WARN = []   # 코드 오류로 비운 칸: 홈페이지는 만들되 경고.txt로 클로드에게 바로 알림 (대표님 12/15 04:55 "바로 알리고")
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
@@ -65,75 +63,28 @@ class Stop(Exception):
 
 
 def drive(action, **kw):
-    """창구 접속 1번, 안 되면 1번만 더 (대표님 12/14 01:13)."""
-    err = ""
-    for t in (1, 2):
-        N[0] += 1
-        try:
-            r = requests.post(os.environ["DRIVE_URL"], timeout=(20, 300),
-                              data=json.dumps({"token": os.environ["DRIVE_TOKEN"], "action": action, **kw}))
-            if r.status_code == 200:
-                try:
-                    out = r.json()
-                except ValueError:
-                    raise Stop(f"드라이브 {action} {kw.get('path', '')}: JSON이 아닌 답 {r.text[:200]!r}")
-                if not out.get("ok"):
-                    raise Stop(f"드라이브 {action} {kw.get('path', '')}: {out.get('error')}")
-                if action == "get" and out.get("data"):
-                    GOT[0] += len(out["data"]) * 3 // 4
-                    if GOT[0] > LIMIT:
-                        raise Stop(f"드라이브에서 받은 양 {GOT[0] / 1e6:.2f}MB가 한도 {LIMIT / 1e6:.0f}MB를 넘음 ({kw.get('path', '')}) → 대표님 허락 필요")
-                if action == "put":
-                    PUT[0] += len(kw.get("data", "")) * 3 // 4
-                return out
-            err = f"HTTP {r.status_code}"
-        except requests.RequestException as e:
-            err = f"접속 실패 {type(e).__name__}: {str(e)[:200]}"
-        print(f"[창구] {t}번째 접속 안 됨: {err}", flush=True)
-        if t == 1:
-            time.sleep(3)
-    raise Stop(f"드라이브 {action} {kw.get('path', '')}: 2번 접속 모두 안 됨 ({err})")
+    """드라이브 창구 요청 1번 (공통/규칙.once). 안 되면 R.Fail — 부른 곳이 그것만 비우고 알림."""
+    r = R.once("창구", "POST", os.environ["DRIVE_URL"], timeout=(20, 300),
+               data=json.dumps({"token": os.environ["DRIVE_TOKEN"], "action": action, **kw}))
+    try:
+        out = r.json()
+    except ValueError:
+        raise R.Fail(f"드라이브 {action} {kw.get('path', '')}: JSON이 아닌 답 {r.text[:200]!r}")
+    if not out.get("ok"):
+        raise R.Fail(f"드라이브 {action} {kw.get('path', '')}: {out.get('error')}")
+    if action == "put":
+        PUT[0] += len(kw.get("data", "")) * 3 // 4
+    return out
 
 
 def put_bytes(path, b):
-    drive("put", path=path, data=base64.b64encode(b).decode())
-
-
-# ---------------- 1_data 사본 맞추기 ----------------
-def sync():
-    files = drive("list", path=SRC)["files"]
-    os.makedirs(COPY, exist_ok=True)
-    man_p = os.path.join(COPY, "목록.json")
-    man = json.load(open(man_p)) if os.path.exists(man_p) else {}
-    if not man:   # 사본이 없음(처음, 또는 깃허브 캐시가 7일 안 쓰여 지워짐) — 대표님 12/16 21:21 "알리고 허락 받은 뒤에 1번을 받습니다"
-        size = sum(int(f.get("size") or 0) for f in files if f["name"].endswith(".parquet"))
-        if os.environ.get("FULL") != "예":
-            raise Stop(f"작업 사본이 없어 1_data 전부({len(files)}개, {size / 1e6:.1f}MB) 받기가 필요합니다 → 받지 않고 멈춤. "
-                       "대표님 허락 뒤 단추 입력 '사본 전부 받기 = 예'로 1번만 받습니다")
-        global LIMIT
-        LIMIT = max(LIMIT, int(size * 1.2) + 1_000_000)
-        WARN.append(f"대표님 허락으로 1_data 전부 받음 ({len(files)}개, {size / 1e6:.1f}MB)")
-        print(f"[사본] 사본 없음 · 대표님 허락(입력 '예') → 1_data 전부 받기 {size / 1e6:.1f}MB", flush=True)
-    sig = lambda f: str(f.get("id") or "") + "|" + str(f.get("size") or "") + "|" + str(f.get("updated") or f.get("modified") or "")
-    keep = {f["name"]: sig(f) for f in files if f["name"].endswith(".parquet")}
-    got = 0
-    for name, s in sorted(keep.items()):
-        p = os.path.join(COPY, name)
-        if os.path.exists(p) and man.get(name) == s and (s != "||" or "daily_" not in name):
-            continue   # 사본과 같음 (창구가 id·크기를 안 주면 연·월 파일은 이름으로, 하루 파일은 늘 다시 받음 — 작음)
-        out = drive("get", path=f"{SRC}/{name}")
-        if not out.get("found"):
-            raise Stop(f"드라이브 자료 없음: 1_data/{name}")
-        open(p, "wb").write(base64.b64decode(out["data"]))
-        man[name] = s
-        got += 1
-    for name in list(man):
-        if name not in keep:
-            man.pop(name)
-            if os.path.exists(os.path.join(COPY, name)):
-                os.remove(os.path.join(COPY, name))
-    json.dump(man, open(man_p, "w"), ensure_ascii=False)
-    print(f"[사본] 1_data {len(keep)}개 중 드라이브에서 받은 것 {got}개 (나머지는 깃허브 사본)", flush=True)
+    """everydaydata에 올림. 안 되면 알림만 (홈페이지는 그대로 만듦)."""
+    try:
+        drive("put", path=path, data=base64.b64encode(b).decode())
+        return True
+    except R.Fail as e:
+        WARN.append(f"드라이브 올리기 안 됨 {path}: {e}")
+        return False
 
 
 def load():
@@ -422,16 +373,13 @@ def section_chart(T, figs, lines, cc=None, rr=None):
             g += "<h4>2-1. 비교: S&P500 1994~2002 + CTM (닷컴 붕괴)</h4>" + P.img(figs.get("2-1"), "2-1")
         if i == 6:
             g += "<h4>4-1. 비교: S&P500 1999~2000 이동평균 묶음</h4>" + P.img(figs.get("4-1"), "4-1")
-    # 차트 센터 = 도지마 란 명함 → 도지마 란 화면 전부 → 맨 아래 회의용 바닥 찾기 그래프 (대표님 12/15 22:03)
+    # 차트 센터 = 도지마 란 화면 내용 그대로 (계산 ChartCenter.py, 해석 글 없음) → 맨 아래 회의용 바닥 찾기 그래프 (대표님 12/16 21:48)
     if rr:
         js, summ = rr
-        top = ("<div class='ranhead'><div class='mono'>蘭</div><div><div class='nm'>堂島 蘭</div><div class='en'>Dojima Ran</div>"
-               "<div class='role'>Chart Center 센터장</div>"
-               f"<div class='st'>이번 주 주봉 MACD 상승 전환 {len(summ['turn'])}종목 · 주봉 2단계 {len(summ['s2'])}/{summ['n']}종목</div></div></div>"
-               "<div id='ran'><div class='rlist'></div><div class='rbody'></div></div>"
+        top = ("<div id='ran'><div class='rlist'></div><div class='rbody'></div></div>"
                f"<script type='application/json' id='randata'>{js}</script>")
     else:
-        top = "<div class='ts-note'>결측: 오늘 도지마 란 분석이 멈춰 종목 보고서를 싣지 못했습니다. 클로드에게 알림이 갔습니다.</div>"
+        top = "<div class='ts-note'>결측: 오늘 차트 센터 종목 보고서 계산이 안 되어 싣지 못했습니다. 클로드에게 알림이 갔습니다.</div>"
     body = (top + "<h4 style='font-size:1.25rem;margin-top:40px'>회의용 · 바닥 찾기 그래프 7장</h4>"
             + "<div class='ts-note'>2-1·4-1은 혼자 보는 기준이 아니라 바로 위 그래프와 비교하는 그림입니다. "
               "우리 DB가 2016년부터라 1994~2002년은 다시 그릴 수 없어 그때 받은 그림을 그대로 둡니다.</div>" + g)
@@ -541,7 +489,11 @@ def quant_store(U, Cl, Vo, F):
     큰 저장본은 읽지도 올리지도 않음. 이미 당일 파일이 있으면 계산·올리기 모두 안 함 (대표님 12/14 05:00~05:06)"""
     day = Cl.dropna(how="all").index.max()
     name = f"QuantCenter_daily_{day:%Y%m%d}.parquet"
-    have = {f["name"] for f in drive("list", path=OUT).get("files", [])}
+    try:
+        have = {f["name"] for f in drive("list", path=OUT).get("files", [])}
+    except R.Fail as e:
+        WARN.append(f"퀀트 하루 파일: everydaydata 목록 안 됨 ({e}) → 올리지 않음")
+        have = {name}
     C = Cl.iloc[-QT.KEEP:]   # 당일 계산에 필요한 기간만 (1000일선 + 12개월)
     V = Vo.reindex(C.index)
     H, miss = QT.compute(U, C, V, F, since=C.index[-2])
@@ -555,26 +507,24 @@ def quant_store(U, Cl, Vo, F):
     else:
         buf = io.BytesIO()
         H.to_parquet(buf, index=False, compression="zstd")
-        put_bytes(f"{OUT}/{name}", buf.getvalue())
-        print(f"[저장] everydaydata/{name} {len(H)}줄", flush=True)
+        if put_bytes(f"{OUT}/{name}", buf.getvalue()):
+            print(f"[저장] everydaydata/{name} {len(H)}줄", flush=True)
     tabs = QT.latest(H, U)
     picks = [t for d, p in tabs.values() if d is not None for t in p.index[p["매수 수"] >= 5]]
     w = QT.hrp(Cl.iloc[-300:], picks, day) if len(picks) >= 2 else None
     return tabs, w
 
 
-RAN_DIR = "결과"
-
-
-def ran_result():
-    """도지마 란 결과 파일(결과/도지마란.json·_요약.json)을 읽음. 페르소나 실행이 멈춰 파일이 없으면 None
-    (페르소나 멈춤은 그 실행이 따로 클로드에게 알림 — 홈페이지는 6번 칸만 비우고 나머지를 만든다)"""
-    a, b = os.path.join(RAN_DIR, "도지마란.json"), os.path.join(RAN_DIR, "도지마란_요약.json")
-    if not (os.path.exists(a) and os.path.exists(b)):
-        MISS.append("도지마 란: 결과 파일 없음 (페르소나 실행 멈춤)")
+def chart_center(U, L):
+    """차트 센터 종목 보고서 (ChartCenter.py, 도지마 란 화면에서 옮김). 안 되면 None — 그 칸만 비우고 알림"""
+    try:
+        js, summ, miss = CC.report(U, L)
+    except Exception as e:   # noqa: BLE001
+        MISS.append(f"차트 센터 종목 보고서: 계산 못 함 ({type(e).__name__}: {str(e)[:150]})")
+        WARN.append(f"차트 센터 종목 보고서: {type(e).__name__}: {str(e)[:150]}")
         return None
-    summ = json.load(open(b))
-    return open(a).read(), summ, summ.pop("miss", [])
+    MISS.extend(miss)
+    return js, summ
 
 
 def safe(name, f, *a):
@@ -590,32 +540,25 @@ def safe(name, f, *a):
 
 
 def main():
-    """python build.py sync → 사본만 맞추고 끝 (페르소나들이 그 사본을 읽음)
-    python build.py page → 사본 맞추기 없이 계산·화면 (sync 뒤에 부름)
-    python build.py      → 둘 다"""
-    mode = sys.argv[1] if len(sys.argv) > 1 else "all"
-    if mode not in ("sync", "page", "all"):
-        print(f"[멈춤] 모르는 실행 방식 {mode}")
+    """python build.py page → 사본(1단계가 맞춰 둠)만 읽어 다섯 센터 계산·화면"""
+    if sys.argv[1:] != ["page"]:
+        print("쓰는 법: python 홈페이지/build.py page")
         sys.exit(1)
     t0 = time.time()
     try:
-        if mode in ("sync", "all"):
-            sync()
-        if mode == "sync":
-            if WARN:
-                open("경고.txt", "a").write("\n".join(f"- {w}" for w in WARN) + "\n")
-            print(f"[끝] 사본 맞춤 · 드라이브 요청 수 {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초", flush=True)
-            return
         if not os.path.isdir(COPY):
-            raise Stop("사본 폴더 없음 (build.py sync가 먼저 돌아야 함)")
+            raise Stop("사본 폴더 없음 (1단계 자료수집_이 먼저 돌아야 함)")
         L, F, U = load()
         P.BASE = L.loc[L["티커"] == "^GSPC", "날짜"].max()
         # ---- 1 마켓 (everydaydata 저장)
         out, val, lit, p10 = compute(market_wide(L))
+        # 그날 하루 줄만 올림 (10년치 통째로 다시 올리지 않음 — 대표님 12/16 21:27 깃허브 시간·전송 최소)
+        day_ = out["날짜"].max()
         buf = io.BytesIO()
-        out.to_parquet(buf, index=False, compression="zstd")
-        put_bytes(f"{OUT}/MarketCenter.parquet", buf.getvalue())
-        print(f"[저장] everydaydata/MarketCenter.parquet {len(out)}줄, {out['날짜'].min()} ~ {out['날짜'].max()}", flush=True)
+        out[out["날짜"] == day_].to_parquet(buf, index=False, compression="zstd")
+        nm_ = f"MarketCenter_daily_{day_.replace('-', '')}.parquet"
+        if put_bytes(f"{OUT}/{nm_}", buf.getvalue()):
+            print(f"[저장] everydaydata/{nm_} {int((out['날짜'] == day_).sum())}줄", flush=True)
         # ---- 공용 표
         Cl, Hi, Lo, Vo = (X.wide(L, it) for it in ("종가", "고가", "저가", "거래량"))
         dv = L[L["항목"] == "배당"]
@@ -645,13 +588,9 @@ def main():
         for k, f in (("2-1", "비교_2-1_닷컴붕괴_1994-2002.png"), ("4-1", "비교_4-1_2000년_이평묶음.png")):
             figs[k] = base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "그림", f), "rb").read()).decode()
         cc = None   # 종목 그래프 칸은 도지마 란 보고서 끝 큰 그래프로 옮김 (12/15 22:03)
-        # 도지마 란: 페르소나는 따로 돌고(페르소나/차트분석/도지마란/run.py), 홈페이지는 결과 파일만 읽음 (대표님 12/15 04:56)
-        rr = ran_result()
-        ranv = None
-        if rr:
-            js, summ, miss = rr
-            MISS.extend(miss)
-            ranv = (js, summ)
+        t = time.time()
+        ranv = chart_center(U, L)
+        print(f"[시간] 차트 센터 종목 보고서 {time.time() - t:.1f}초", flush=True)
         s3 = safe("차트 화면", section_chart, T, figs, lines, cc, ranv) if T is not None else None
         if s3:
             sec["4"], c3 = s3
@@ -683,13 +622,7 @@ def main():
         if s5:
             sec["5"], c5 = s5
             cards.append(c5)
-        staff = []   # 첫 화면 페르소나 칸 (대표님 12/15 00:05~00:09, A안 인물 카드) — 누르면 차트 센터 (12/15 22:03)
-        if rr:
-            staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장",
-                                  f"이번 주 주봉 MACD 상승 전환 {len(summ['turn'])}종목", "#111111,#4b5563", 4))
-        else:
-            staff.append(P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center 센터장", "오늘 분석 멈춤 — 클로드에게 알림", "#111111,#4b5563"))
-        staff.append(P.person("孫", "손기자님", "Reporter Son", "News · 준비 중", "—", "#7c2d12,#c2410c"))
+        staff = []   # 첫 화면 페르소나 칸은 비워 둠 (대표님 12/16 21:48 "페르소나는 비워놓으라고. 다시 짤테니까")
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
         made = f"{NOW:%Y-%m-%d %H:%M}"
@@ -707,8 +640,9 @@ def main():
         last = val.dropna(how="all").index.max()
         print(f"[마켓 마지막 날 {last:%Y-%m-%d}] 켜진 수 {int(lit.loc[last].sum())} / 자료 수 {int(lit.loc[last].notna().sum())}")
     except Stop as e:
-        print(f"[멈춤] {e}\n[드라이브 요청 수] {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 올린 양 {PUT[0] / 1e6:.2f}MB\n[실패로 끝냄]", flush=True)
-        open("멈춤.txt", "w").write(f"홈페이지 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: {e}\n드라이브 요청 수: {N[0]}\n")
+        print(f"[멈춤] {e}\n[요청 수] {R.N} · 올린 양 {PUT[0] / 1e6:.2f}MB\n[실패로 끝냄]", flush=True)
+        open("멈춤.txt", "w").write(f"홈페이지 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: {e}\n요청 수: {R.N}\n")
+        R.summary("2. 홈페이지 계산 (멈춤)", time.time() - t0)
         sys.exit(1)
     print(f"[결측 {len(MISS)}개] 비워 두고 넘어간 것 (나중에 검토):")
     for m_ in MISS:
@@ -716,7 +650,8 @@ def main():
     if WARN:
         open("경고.txt", "a").write(f"홈페이지는 만들었으나 코드 오류로 비운 칸 {len(WARN)}개 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + "\n")
         print(f"[경고] 코드 오류로 비운 칸 {len(WARN)}개 → 경고.txt (클로드에게 알림)", flush=True)
-    print(f"[끝] 드라이브 요청 수 {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 올린 양 {PUT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초")
+    print(f"[끝] 요청 수 {R.N} · 올린 양 {PUT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초")
+    R.summary("2. 다섯 센터 계산·홈페이지 묶음", time.time() - t0, f"결측 {len(MISS)}개 · 비운 칸 {len(WARN)}개")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,4 @@
+matplotlib
+cryptography
+jumpmodels
+TA-Lib

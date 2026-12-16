@@ -7,17 +7,21 @@
   밖: FRED(10년물·하이일드), Cboe(VIX·VIX3M·OVX·풋콜), CFTC, 공포와 탐욕, 야후(MOVE·러셀2000)
 
 어디서 읽고 어디에 올리나 (물리적 길 하나)
-  읽기: 깃허브 작업 사본(사본/, 바로 앞 단계 build.py sync가 드라이브와 맞춤) — 드라이브에 다시 묻지 않음
+  0. 사본 맞추기: 드라이브 1_data 목록 1번 → 깃허브 작업 사본(사본/, Actions 캐시)에 없거나 바뀐 파일만 받음
+     (사본이 아예 없으면 받지 않고 멈춤 → 대표님 허락 뒤 단추 입력 '예'로 1번만 전부 받음)
+  읽기: 그 사본만 읽음
   쓰기: 새 줄을 사본 파일(연·월·하루)에 붙여 → 그 파일만 드라이브 1_data에 올림 → 사본 목록(목록.json)에 드라이브 서명 적음
   합치기: 끝난 달 하루 파일 → 월 파일, 끝난 해 월 파일 → 연 파일 (올림 → 드라이브에서 다시 받아 줄 수·날짜 확인 → 그 뒤에 휴지통)
 
 한투 요청 (한투 공식 코드 open-trading-api kis_auth.py와 같은 논리)
   - 모든 한투 요청은 한 곳(Kis.get)을 지나고, 직전 요청 시각부터 0.05초가 안 지났으면 모자란 만큼만 기다린다 (실전 초당 20건).
-  - 다시 묻지 않는다. 한 번 묻고 안 되면 그 자료는 멈춤·결측으로 알린다.
+  - 다시 묻지 않는다. 한 번 묻고 안 되면 그 종목만 비우고(결측) 알린다.
   - 토큰은 단추를 누를 때마다 1번 받는다 (대표님 12/16 21:23: 누를 때마다 발급 문자로 대표님이 아심).
   - 미국은 종목마다 거래소를 적어 그 거래소에 1번만 묻는다.
 
-모든 코드의 기본: 실패하면 에러 내고 멈춤(다시 시도 없음, 드라이브·밖 접속만 1번 더), 없는 자료는 비워 둠(결측).
+모든 코드의 기본 (공통/규칙.py, 대표님 12/16 21:36): 어느 것도 다시 묻지 않음, 하나가 안 되면 그것만 비우고 나머지 계속,
+  안 된 것은 출처·종목·까닭과 함께 모두 알림(경고.txt → 알림 PR #684), 받은 것은 올림.
+  전체를 멈추는 것은 맨 처음 드라이브 목록이 안 될 때와 사본이 없을 때(대표님 허락 필요)뿐.
 저장 모양 (1_data 그대로): Parquet 6칸 번호·기업이름·티커·날짜·항목·값
 필요한 시크릿: KIS_APP_KEY, KIS_APP_SECRET, DRIVE_URL, DRIVE_TOKEN
 """
@@ -26,11 +30,12 @@ import io
 import json
 import os
 import sys
-import threading
 import time
 
 import pandas as pd
-import requests
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "공통"))
+import 규칙 as R  # noqa: E402
 
 ROOT = "콜로키움 수집데이터"
 FOLDER = f"{ROOT}/1_data"
@@ -43,11 +48,14 @@ KIS = "https://openapi.koreainvestment.com:9443"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"}
 DAILY = ("", "시장지표_", "move_배당_", "수급_")   # 매일 쌓는 자료 (합치기 대상)
 
-# 미국 종목 거래소 (한투 해외 시세 EXCD: NAS 나스닥 · NYS 뉴욕 · AMS 아멕스/NYSE Arca) — 거래소에 1번만 묻는다
+# 미국 종목 거래소 (한투 해외 시세 EXCD: NAS 나스닥 · NYS 뉴욕 · AMS 아멕스/NYSE Arca) — 적힌 거래소에 1번만 묻는다 (찔러보기 없음)
+#   WMT: 2025-12-09 뉴욕 → 나스닥 이전. PLTR: 2024-11-26 나스닥 이전(SEC 8-K). SPYM: NYSE Arca(State Street) → AMS.
+#   DRAM: Cboe BZX 상장(Roundhill). 한투 코드는 NAS·NYS·AMS 셋뿐이라 12/16 01:17 실행의 한투 63번을 거꾸로 셈해 NYS로 적음(확인 전) —
+#         빈 답이면 다시 묻지 않고 'DRAM 거래소 확인 필요'로 알림.
 EXCH = {"NVDA": "NAS", "AVGO": "NAS", "MRVL": "NAS", "MU": "NAS", "GOOGL": "NAS", "MSFT": "NAS", "META": "NAS",
-        "AAPL": "NAS", "AMZN": "NAS", "TSLA": "NAS", "PLTR": "NAS", "QQQM": "NAS", "SOXQ": "NAS", "DRAM": "NAS",
+        "AAPL": "NAS", "AMZN": "NAS", "TSLA": "NAS", "PLTR": "NAS", "QQQM": "NAS", "SOXQ": "NAS", "WMT": "NAS",
         "SPCX": "NAS", "ANT": "NAS", "ORCL": "NYS", "TSM": "NYS", "JPM": "NYS", "BLK": "NYS", "MA": "NYS", "CB": "NYS",
-        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "WMT": "NYS", "HLT": "NYS", "CCL": "NYS", "SNOW": "NYS", "NEE": "NYS",
+        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NYS", "CCL": "NYS", "SNOW": "NYS", "NEE": "NYS", "DRAM": "NYS",
         "SPYM": "AMS"}
 
 # 비교·업종 ETF와 코스피 (12/14 센터 목록 때문에 더함, 10년치는 12/14 01:20에 채움)
@@ -66,70 +74,47 @@ NEW = [("시장", "코스피", "^KS11", "지수"),
        ("시장", "Consumer Discretionary Select Sector SPDR", "XLY", "AMS"),
        ("시장", "Communication Services Select Sector SPDR", "XLC", "AMS")]
 
-S = requests.Session()
-N = {}
 CUR = ["창구"]
-MISS = []      # 결측 목록 (대표님 12/14 01:37: 비면 비워 두고 나중에 검토)
-WARN = []      # 출처 하나가 안 됨: 나머지는 계속, 경고.txt로 클로드에게 바로 알림 (대표님 12/15 04:55)
 CHANGED = set()   # 이번에 드라이브에 올린 1_data 파일 (사본 목록 서명 고침)
+SKIP = set()      # 사본 맞추기에서 못 받은 파일: 이번에는 쓰지 않음 (드라이브의 그 파일을 덮어쓰지 않게)
 
 
 class Stop(Exception):
-    """접속이 안 됨: 멈춘다. (자료가 비어 있는 것은 멈추지 않는다 — need())"""
-
-
-def ask(method, url, **kw):
-    """드라이브 창구·한투 밖 출처: 접속 1번, 안 되면 1번만 더, 그래도 안 되면 멈춤 (대표님 12/14 01:13). 한투는 Kis.get."""
-    kw.setdefault("timeout", (20, 120))
-    err = ""
-    for t in (1, 2):
-        N[CUR[0]] = N.get(CUR[0], 0) + 1
-        try:
-            r = S.request(method, url, **kw)
-            if r.status_code == 200:
-                return r
-            err = f"HTTP {r.status_code} {r.text[:300]!r}"
-        except requests.RequestException as e:
-            err = f"접속 실패 {type(e).__name__}: {e}"
-        print(f"[{CUR[0]}] {t}번째 접속 안 됨: {err}", flush=True)
-    raise Stop(f"{CUR[0]} 2번 접속 모두 안 됨: {err}")
+    """전체를 멈춤: 맨 처음 드라이브 목록이 안 될 때, 사본이 없을 때(대표님 허락 필요)뿐"""
 
 
 def part(name, fn, *a):
-    """출처 하나: 안 되면 그 출처만 결측으로 비우고 넘어감, 나머지는 계속 (대표님 12/14 08:14~08:15).
-    창구(드라이브)가 안 될 때만 전체를 멈춤."""
+    """덩어리 하나: 안 되면 그 덩어리만 비우고 알림, 나머지는 계속."""
     t = time.time()
     try:
         out = fn(*a)
-        print(f"[시간] {name} {time.time() - t:.1f}초", flush=True)
-        return out
-    except Stop as e:
-        if CUR[0] == "창구":
-            raise
-        MISS.append(f"{name}: {e}")
-        WARN.append(f"{name}: {e}")
-        print(f"[결측] {name}: {e} → 비워 두고 넘어감 (경고.txt로 클로드에게 알림)", flush=True)
-        return None
+    except R.Fail as e:
+        R.alert(CUR[0], name, str(e))
+        out = None
+    print(f"[시간] {name} {time.time() - t:.1f}초", flush=True)
+    return out
 
 
 def need(cond, msg):
-    """비어 있으면 결측 목록에 적고 False. 멈추지 않고, 다시 묻지 않는다 (대표님 12/14 01:37 대원칙)."""
+    """비어 있으면 알림(결측). 멈추지 않고, 다시 묻지 않는다."""
     if not cond:
-        MISS.append(f"{CUR[0]}: {msg}")
-        print(f"[결측] {CUR[0]}: {msg} → 비워 두고 넘어감", flush=True)
+        R.alert(CUR[0], msg, "빈 답")
     return bool(cond)
 
 
 # ---------------- 드라이브 창구 ----------------
 def drive(action, **kw):
+    """드라이브 창구 요청 1번 (공통/규칙.once). 안 되면 R.Fail."""
     CUR[0] = "창구"
-    r = ask("POST", os.environ["DRIVE_URL"], data=json.dumps({"token": os.environ["DRIVE_TOKEN"], "action": action, **kw}))
+    r = R.once("창구", "POST", os.environ["DRIVE_URL"], data=json.dumps({"token": os.environ["DRIVE_TOKEN"], "action": action, **kw}))
     try:
         out = r.json()
     except ValueError:
-        raise Stop(f"창구 {action}: JSON이 아닌 답 {r.text[:300]!r}")
+        raise R.Fail(f"창구 {action}: JSON이 아닌 답 {r.text[:200]!r}")
     if not out.get("ok"):
-        raise Stop(f"창구 {action} 실패: {out.get('error')}")
+        raise R.Fail(f"창구 {action} {kw.get('path', '')}: {out.get('error')}")
+    if action == "get" and out.get("data"):
+        R.count_get(len(out["data"]) * 3 // 4, kw.get("path", ""))
     return out
 
 
@@ -140,17 +125,17 @@ def to_bytes(df):
 
 
 def put_file(name, df):
-    """사본 파일을 쓰고 같은 것을 드라이브 1_data에 올린다."""
+    """드라이브 1_data에 올리고, 올라간 뒤에만 사본 파일을 씀 (사본과 드라이브가 어긋나지 않게). 안 되면 R.Fail."""
     b = to_bytes(df)
-    open(os.path.join(COPY, name), "wb").write(b)
     drive("put", path=f"{FOLDER}/{name}", data=base64.b64encode(b).decode())
+    open(os.path.join(COPY, name), "wb").write(b)
     CHANGED.add(name)
 
 
 def get_drive(name):
     out = drive("get", path=f"{FOLDER}/{name}")
     if not out.get("found"):
-        raise Stop(f"드라이브 자료 없음: {name}")
+        raise R.Fail(f"드라이브 자료 없음: {name}")
     return pd.read_parquet(io.BytesIO(base64.b64decode(out["data"])))
 
 
@@ -203,13 +188,20 @@ def save(kind, prefix, new, names):
     new = new.drop_duplicates(["티커", "항목", "날짜"], keep="last")
     total = 0
     for nm, part_ in new.groupby(new["날짜"].map(lambda d: file_for(prefix, d, names))):
+        if nm in SKIP:
+            R.alert("창구", f"{kind} {nm}", f"사본 맞추기에서 못 받은 파일이라 덮어쓰지 않음 → 받은 {len(part_)}줄 이번엔 못 올림")
+            continue
         old = read_copy(nm) if nm in names else None
         if old is not None:
             key = set(zip(part_["티커"].astype(str), part_["항목"], part_["날짜"]))
             old = old[[k not in key for k in zip(old["티커"].astype(str), old["항목"], old["날짜"])]]
         out = pd.concat([old, part_]) if old is not None else part_
         out = out.sort_values(["번호", "티커", "날짜", "항목"]).reset_index(drop=True)
-        put_file(nm, out)
+        try:
+            put_file(nm, out)
+        except R.Fail as e:
+            R.alert("창구", f"{kind} {nm} 올리기", f"{e} → 받은 {len(part_)}줄 이번엔 못 올림")
+            continue
         names.add(nm)
         total += len(part_)
         print(f"[{kind}] {nm} 올림: 넣은 줄 {len(part_)} (파일 전체 {len(out)}줄, 날짜 {part_['날짜'].min()}~{part_['날짜'].max()})", flush=True)
@@ -227,48 +219,30 @@ def keep_since(df, last, default):
 
 # ---------------- 한투 (공식 open-trading-api kis_auth.py와 같은 논리) ----------------
 class Kis:
-    GAP = 0.05   # 실전투자 요청 사이 최소 간격 (공식 examples_llm/kis_auth.py 174줄 _smartSleep = 0.05)
+    """한투: 모든 요청은 공통/규칙.once("한투") 하나를 지남 (0.05초 간격, 다시 묻지 않음). 토큰은 단추 누를 때마다 1번."""
 
     def __init__(self):
         self.key, self.secret = os.environ["KIS_APP_KEY"], os.environ["KIS_APP_SECRET"]
-        self.lock, self.last = threading.Lock(), 0.0
-        self.new_token()   # 단추 누를 때마다 토큰 1번 (대표님 12/16 21:23 "매번 받어 … 들어갈 때마다 내가 알아야지")
-
-    def wait(self):
-        """공식 _url_fetch: 직전 요청 시각부터 GAP이 안 지났으면 모자란 만큼만 기다린다 (자물쇠로 하나씩)."""
-        with self.lock:
-            gap = self.GAP - (time.monotonic() - self.last)
-            if gap > 0:
-                time.sleep(gap)
-            self.last = time.monotonic()
-
-    def new_token(self):
         CUR[0] = "한투"
-        self.wait()
-        N["한투"] = N.get("한투", 0) + 1
-        r = S.post(f"{KIS}/oauth2/tokenP", timeout=(20, 120),
+        r = R.once("한투", "POST", f"{KIS}/oauth2/tokenP",
                    json={"grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret})
-        j = r.json() if r.status_code == 200 else {}
+        j = r.json()
         if not j.get("access_token"):
-            raise Stop(f"한투 토큰 못 받음 HTTP {r.status_code} {r.text[:200]!r}")
+            raise R.Fail(f"한투 토큰 못 받음 {r.text[:200]!r}")
         self.token = j["access_token"]
         print(f"[한투] 토큰 받음 (이번 단추 1번, 만료 {j.get('access_token_token_expired', '?')})", flush=True)
 
     def get(self, path, tr_id, params, what):
-        """한투 요청 1번. 다시 묻지 않는다: HTTP 오류면 멈춤(그 자료 결측·경고), 한투 거절이면 그 종목만 결측."""
+        """한투 요청 1번. 안 되면(접속·HTTP 오류·한투 거절) 그 종목만 비우고 알림, {}를 돌려줌."""
         CUR[0] = "한투"
-        self.wait()
-        N["한투"] = N.get("한투", 0) + 1
         h = {"authorization": f"Bearer {self.token}", "appkey": self.key, "appsecret": self.secret, "tr_id": tr_id, "custtype": "P"}
         try:
-            r = S.get(f"{KIS}{path}", headers=h, params=params, timeout=(20, 120))
-        except requests.RequestException as e:
-            raise Stop(f"한투 접속 실패 {what}: {type(e).__name__}: {e}")
-        if r.status_code != 200:
-            raise Stop(f"한투 HTTP {r.status_code} {what}: {r.text[:200]!r}")
-        j = r.json()
+            j = R.once("한투", "GET", f"{KIS}{path}", headers=h, params=params).json()
+        except (R.Fail, ValueError) as e:
+            R.alert("한투", what, str(e))
+            return {}
         if j.get("rt_cd") != "0":
-            need(False, f"한투 거절 {what} {tr_id} {j.get('msg_cd')} {j.get('msg1')}")
+            R.alert("한투", what, f"한투 거절 {tr_id} {j.get('msg_cd')} {j.get('msg1')}")
             return {}
         return j
 
@@ -356,6 +330,9 @@ def prices(k, uni, since):
             if not need(ex, f"{name}({tick}) 거래소를 모름 (EXCH에 없음)"):
                 continue
             data = {d: v for d, v in us_daily(k, ex, tick).items() if d >= beg}
+            if tick == "DRAM" and not data:
+                R.alert("한투", "DRAM", f"{ex}에 물어 빈 답 → DRAM 거래소 확인 필요 (다시 묻지 않음)")
+                continue
         if need(data, f"{name}({tick}) {since}~ 가격"):
             out += rows_of(no, name, tick, data)
     return pd.DataFrame(out, columns=COLS)
@@ -417,7 +394,7 @@ def m_fred(out, last):
         since = last.get(sid, TODAY)
 
         def one():
-            r = ask("GET", "https://fred.stlouisfed.org/graph/fredgraph.csv", headers=UA, params={"id": sid, "cosd": since})
+            r = R.once("FRED", "GET", "https://fred.stlouisfed.org/graph/fredgraph.csv", headers=UA, params={"id": sid, "cosd": since})
             d = pd.read_csv(io.StringIO(r.text))
             rows = series_rows(name, sid, pd.Series(d.iloc[:, 1].values, index=d.iloc[:, 0].astype(str)), "값", since)
             if need(rows, f"{sid} {since}~"):
@@ -432,7 +409,7 @@ def m_cboe(out, last):
         since = last.get(sym, TODAY)
 
         def one():
-            r = ask("GET", f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{sym}_History.csv", headers=UA)
+            r = R.once("Cboe", "GET", f"https://cdn.cboe.com/api/global/us_indices/daily_prices/{sym}_History.csv", headers=UA)
             d = pd.read_csv(io.StringIO(r.text))
             d.columns = [str(c).strip().upper() for c in d.columns]
             d.index = pd.to_datetime(d["DATE"]).dt.strftime("%Y-%m-%d")
@@ -447,7 +424,11 @@ def m_cboe(out, last):
 
     def cpce():   # 주식 풋콜 비율: 마지막 날부터 미국 거래일마다 파일 1번
         for day in vix_days:
-            r = ask("GET", f"https://cdn.cboe.com/data/us/options/market_statistics/daily/{day}_daily_options", headers=UA)
+            try:
+                r = R.once("Cboe", "GET", f"https://cdn.cboe.com/data/us/options/market_statistics/daily/{day}_daily_options", headers=UA)
+            except R.Fail as e:
+                R.alert("Cboe", f"CPCE {day}", str(e))
+                continue
             v = [x.get("value") for x in r.json().get("ratios", []) if "EQUITY" in str(x.get("name", "")).upper()]
             if need(v, f"CPCE {day} 주식 풋콜 칸"):
                 out.extend(series_rows("주식 풋콜 비율", "CPCE", pd.Series({day: v[0]}), "값", day))
@@ -457,7 +438,7 @@ def m_cboe(out, last):
 def m_cftc(out, last):
     CUR[0] = "CFTC"
     since = last.get("13874A", TODAY)
-    r = ask("GET", "https://publicreporting.cftc.gov/resource/gpe5-46if.json", headers=UA, params={
+    r = R.once("CFTC", "GET", "https://publicreporting.cftc.gov/resource/gpe5-46if.json", headers=UA, params={
         "$where": f"cftc_contract_market_code='13874A' AND report_date_as_yyyy_mm_dd >= '{since}'",
         "$select": "report_date_as_yyyy_mm_dd,asset_mgr_positions_long,asset_mgr_positions_short",
         "$order": "report_date_as_yyyy_mm_dd"})
@@ -470,9 +451,9 @@ def m_cftc(out, last):
 
 
 def m_fg(out, last):
-    CUR[0] = "whit3rabbit"   # 공포와 탐욕 (대표님 12/14 00:23 "그 사이트에서 가져와")
+    CUR[0] = "공포와 탐욕"   # 공포와 탐욕 (대표님 12/14 00:23 "그 사이트에서 가져와")
     since = last.get("CNN_FG", TODAY)
-    r = ask("GET", "https://raw.githubusercontent.com/whit3rabbit/fear-greed-data/main/fear-greed.csv", headers=UA)
+    r = R.once("공포와 탐욕", "GET", "https://raw.githubusercontent.com/whit3rabbit/fear-greed-data/main/fear-greed.csv", headers=UA)
     d = pd.read_csv(io.StringIO(r.text))
     rows = series_rows("공포와 탐욕 지수", "CNN_FG", pd.Series(d["Fear Greed"].values, index=pd.to_datetime(d["Date"]).dt.strftime("%Y-%m-%d")), "값", since)
     if need(rows, f"공포와 탐욕 {since}~"):
@@ -496,9 +477,9 @@ def move_rut(last):
     for tick, no, name in (("^MOVE", "X-MOVE", "ICE BofA MOVE Index"), ("^RUT", "X-RUT", "Russell 2000")):
         since = last.get(tick, TODAY)
         try:
-            r = ask("GET", f"https://query1.finance.yahoo.com/v8/finance/chart/{tick}", headers=UA, params={"range": "1mo", "interval": "1d"})
-        except Stop as e:
-            need(False, f"{tick} {e}")
+            r = R.once("야후", "GET", f"https://query1.finance.yahoo.com/v8/finance/chart/{tick}", headers=UA, params={"range": "1mo", "interval": "1d"})
+        except R.Fail as e:
+            R.alert("야후", tick, str(e))
             continue
         res = (r.json().get("chart", {}).get("result") or [{}])[0]
         ts, cl = res.get("timestamp") or [], ((res.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
@@ -523,9 +504,9 @@ def merge_one(target, sources, names):
     ok = (len(back) == len(out) and back.duplicated(["티커", "항목", "날짜"]).sum() == 0
           and back["날짜"].min() == out["날짜"].min() and back["날짜"].max() == out["날짜"].max())
     if not ok:
-        raise Stop(f"합치기 확인 어긋남 {target}: 올린 {len(out)}줄 / 다시 받은 {len(back)}줄 → 휴지통 안 하고 멈춤")
+        raise R.Fail(f"합치기 확인 어긋남 {target}: 올린 {len(out)}줄 / 다시 받은 {len(back)}줄 → 휴지통 안 함 (자료 그대로)")
     for n in sources:
-        drive("trash", path=f"{FOLDER}/{n}")
+        drive("trash", path=f"{FOLDER}/{n}")   # 안 되면 R.Fail: 합친 파일과 남은 하루 파일이 겹쳐도 읽을 때 같은 날은 하나로 합쳐짐
         os.remove(os.path.join(COPY, n))
         names.discard(n)
     names.add(target)
@@ -544,30 +525,93 @@ def merge_all(names):
                 days.setdefault(f"{tail[6:10]}-{tail[10:12]}", []).append(n)
         for m, src in sorted(days.items()):
             target = f"{prefix}{m[:4]}.parquet" if f"{prefix}{m[:4]}.parquet" in names else f"{prefix}{m}.parquet"
-            merge_one(target, sorted(src), names)
+            if not set(src) & SKIP and target not in SKIP:
+                part(f"합치기 {target}", merge_one, target, sorted(src), names)
         months = {}
         for n in kind_files(prefix, names):
             tail = n[len(prefix):-8]
             if len(tail) == 7 and tail[4] == "-" and tail[:4] < year:
                 months.setdefault(tail[:4], []).append(n)
         for y, src in sorted(months.items()):
-            merge_one(f"{prefix}{y}.parquet", sorted(src), names)
+            if not set(src) & SKIP and f"{prefix}{y}.parquet" not in SKIP:
+                part(f"합치기 {prefix}{y}.parquet", merge_one, f"{prefix}{y}.parquet", sorted(src), names)
+
+
+def sig(f):
+    """드라이브 파일 서명 id|크기|고친 시각 — 사본과 같은지 가림"""
+    return str(f.get("id") or "") + "|" + str(f.get("size") or "") + "|" + str(f.get("updated") or f.get("modified") or "")
+
+
+def sync():
+    """0. 사본 맞추기: 드라이브 1_data 목록 1번 → 사본에 없거나 바뀐 파일만 받음.
+    목록이 안 되면 전체를 멈춤(무엇이 있는지 모르면 덮어쓸 위험). 파일 하나를 못 받으면 그 파일만 이번에 안 씀(SKIP) + 알림."""
+    try:
+        files = drive("list", path=FOLDER)["files"]
+    except R.Fail as e:
+        raise Stop(f"드라이브 1_data 목록을 못 받음 ({e}) → 아무것도 받거나 올리지 않고 멈춤")
+    os.makedirs(COPY, exist_ok=True)
+    man_p = os.path.join(COPY, "목록.json")
+    man = json.load(open(man_p)) if os.path.exists(man_p) else {}
+    keep = {f["name"]: sig(f) for f in files if f["name"].endswith(".parquet")}
+    if not man:   # 사본이 없음(처음, 또는 깃허브 캐시가 7일 안 쓰여 지워짐) — 대표님 12/16 21:21 "알리고 허락 받은 뒤에 1번을 받습니다"
+        size = sum(int(f.get("size") or 0) for f in files if f["name"].endswith(".parquet"))
+        if os.environ.get("FULL") != "예":
+            raise Stop(f"작업 사본이 없어 1_data 전부({len(keep)}개, {size / 1e6:.1f}MB) 받기가 필요합니다 → 받지 않고 멈춤. "
+                       "대표님 허락 뒤 단추 입력 '사본 전부 받기 = 예'로 1번만 받습니다")
+        R.GET_LIMIT[0] = max(R.GET_LIMIT[0], int(size * 1.2) + 1_000_000)
+        R.LIMIT["창구"] = max(R.LIMIT["창구"], len(keep) + 60)
+        R.alert("창구", "사본 전부 받기", f"대표님 허락(입력 '예')으로 1_data 전부 받음 ({len(keep)}개, {size / 1e6:.1f}MB)")
+    got = 0
+    for name, s_ in sorted(keep.items()):
+        p = os.path.join(COPY, name)
+        if os.path.exists(p) and man.get(name) == s_ and (s_ != "||" or "daily_" not in name):
+            continue   # 사본과 같음
+        try:
+            out = get_drive_raw(name)
+        except R.Fail as e:
+            R.alert("창구", f"사본 맞추기 1_data/{name}", f"{e} → 이번엔 이 파일을 읽지도 덮어쓰지도 않음")
+            SKIP.add(name)
+            if os.path.exists(p):
+                os.remove(p)
+            man.pop(name, None)
+            continue
+        open(p, "wb").write(out)
+        man[name] = s_
+        got += 1
+    for name in list(man):
+        if name not in keep:
+            man.pop(name)
+            if os.path.exists(os.path.join(COPY, name)):
+                os.remove(os.path.join(COPY, name))
+    json.dump(man, open(man_p, "w"), ensure_ascii=False)
+    print(f"[사본] 1_data {len(keep)}개 중 드라이브에서 받은 것 {got}개, 못 받은 것 {len(SKIP)}개 (나머지는 깃허브 사본)", flush=True)
+
+
+def get_drive_raw(name):
+    out = drive("get", path=f"{FOLDER}/{name}")
+    if not out.get("found"):
+        raise R.Fail(f"드라이브 자료 없음: {name}")
+    return base64.b64decode(out["data"])
 
 
 def fix_manifest():
-    """올린 파일의 드라이브 서명(id|크기|고친 시각)을 사본 목록에 적어, 다음 사본 맞추기가 다시 받지 않게 한다 (build.py sync와 같은 서명)."""
+    """올린 파일의 드라이브 서명을 사본 목록에 적어, 다음 사본 맞추기가 다시 받지 않게 한다.
+    목록을 못 받으면 알림만 (다음 단추 때 그 파일들을 다시 받을 뿐, 자료는 맞음)."""
     if not CHANGED:
         return
-    files = {f["name"]: f for f in drive("list", path=FOLDER)["files"]}
+    try:
+        files = {f["name"]: f for f in drive("list", path=FOLDER)["files"]}
+    except R.Fail as e:
+        R.alert("창구", "사본 목록 서명 고치기", f"{e} → 다음 단추 때 올린 파일 {len(CHANGED)}개를 다시 받음")
+        return
     man_p = os.path.join(COPY, "목록.json")
     man = json.load(open(man_p)) if os.path.exists(man_p) else {}
     for n in list(man):
         if n not in files:
             man.pop(n)
     for n in CHANGED:
-        f = files.get(n)
-        if f:
-            man[n] = str(f.get("id") or "") + "|" + str(f.get("size") or "") + "|" + str(f.get("updated") or f.get("modified") or "")
+        if n in files:
+            man[n] = sig(files[n])
     json.dump(man, open(man_p, "w"), ensure_ascii=False)
     print(f"[사본] 목록 서명 고침 {len(CHANGED)}개", flush=True)
 
@@ -575,48 +619,45 @@ def fix_manifest():
 def main():
     t0 = time.time()
     try:
-        names = copy_names()
-        uni_p = os.path.join(COPY, "유니버스50.parquet")
-        if not os.path.exists(uni_p):
-            raise Stop("사본에 유니버스50.parquet 없음 (사본 맞추기가 먼저 돌아야 함)")
-        u = pd.read_parquet(uni_p)
-        allu = [(r["번호"], r["기업이름"], str(r["티커"]), r.get("시장", "")) for _, r in u.iterrows()]
-        kr = [x for x in allu if x[3] == "한국"]
-        kr_all = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]
-        us = [x for x in allu if x[3] != "한국"] + [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")]
-        us += [x for x in NEW if x[2] != "^KS11"]
-        lp = last_dates("", names)
-        kr_since, us_since = since_of(lp, [x[2] for x in kr_all]), since_of(lp, [x[2] for x in us])
-        print(f"[시작] 서울 {NOW:%Y-%m-%d %H:%M} · 사본 1_data {len(names)}개 · 한국 {kr_since}부터 · 미국 {us_since}부터 (그날은 덮어씀)", flush=True)
-
-        k = part("한투 토큰", Kis)
-        if k is not None:
-            part("한투 한국 가격", lambda: save("가격", "", prices(k, kr_all, kr_since), names))
-            part("한투 미국 가격", lambda: save("가격", "", prices(k, us, us_since), names))
-            lf = last_dates("수급_", names)   # 순매수: 누를 때 늘 묻고, 한투가 준 날짜 그대로 채움 (대표님 12/16 21:22)
-            part("한투 순매수", lambda: save("순매수", "수급_", flows(k, kr, since_of(lf, [x[2] for x in kr]) if lf else TODAY), names))
-        lm = last_dates("시장지표_", names)
-        part("시장 지표", lambda: save("시장", "시장지표_", market(lm), names))
-        lv = last_dates("move_배당_", names)
-        part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", move_rut(lv), names))
         t = time.time()
-        merge_all(names)
-        print(f"[시간] 합치기 {time.time() - t:.1f}초", flush=True)
-        fix_manifest()
+        sync()
+        R.summary("0. 사본 맞추기", time.time() - t)
     except Stop as e:
         print(f"[멈춤] {e}", flush=True)
-        with open("멈춤.txt", "w") as f:   # 깃허브가 이 글을 알림 PR에 올려 클로드에게 알림 (대표님 12/14 01:13)
-            f.write(f"자료수집_ 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: {e}\n요청 수: {N}\n")
-        print(f"[요청 수] {N}  [걸린 시간] {time.time() - t0:.0f}초")
-        print("[실패로 끝냄] 다시 시도하지 않음. 홈페이지는 만들지 않습니다.")
+        with open("멈춤.txt", "w") as f:   # 깃허브가 이 글을 알림 PR #684에 올려 클로드에게 알림
+            f.write(f"자료수집_ 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: {e}\n요청 수: {R.N}\n")
+        R.summary("0. 사본 맞추기 (멈춤)", time.time() - t0)
         sys.exit(1)
-    print(f"[결측 {len(MISS)}개] 비워 두고 넘어간 것 (나중에 검토):", flush=True)
-    for m in MISS:
-        print(f"  - {m}", flush=True)
-    if WARN:
-        with open("경고.txt", "a") as f:
-            f.write(f"자료수집_ 출처 {len(WARN)}개 안 되어 비움 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + f"\n요청 수: {N}\n")
-    print(f"[끝] 요청 수 {N}, 걸린 시간 {time.time() - t0:.0f}초")
+    names = copy_names()
+    uni_p = os.path.join(COPY, "유니버스50.parquet")
+    if not os.path.exists(uni_p):
+        open("멈춤.txt", "w").write(f"자료수집_ 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: 사본에 유니버스50.parquet 없음\n")
+        sys.exit(1)
+    u = pd.read_parquet(uni_p)
+    allu = [(r["번호"], r["기업이름"], str(r["티커"]), r.get("시장", "")) for _, r in u.iterrows()]
+    kr = [x for x in allu if x[3] == "한국"]
+    kr_all = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]
+    us = [x for x in allu if x[3] != "한국"] + [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")]
+    us += [x for x in NEW if x[2] != "^KS11"]
+    lp = last_dates("", names)
+    kr_since, us_since = since_of(lp, [x[2] for x in kr_all]), since_of(lp, [x[2] for x in us])
+    print(f"[시작] 서울 {NOW:%Y-%m-%d %H:%M} · 사본 1_data {len(names)}개 · 한국 {kr_since}부터 · 미국 {us_since}부터 (그날은 덮어씀)", flush=True)
+
+    k = part("한투 토큰", Kis)
+    if k is not None:
+        part("한투 한국 가격", lambda: save("가격", "", prices(k, kr_all, kr_since), names))
+        part("한투 미국 가격", lambda: save("가격", "", prices(k, us, us_since), names))
+        lf = last_dates("수급_", names)   # 순매수: 누를 때 늘 묻고, 한투가 준 날짜 그대로 채움 (대표님 12/16 21:22)
+        part("한투 순매수", lambda: save("순매수", "수급_", flows(k, kr, since_of(lf, [x[2] for x in kr]) if lf else TODAY), names))
+    lm = last_dates("시장지표_", names)
+    part("시장 지표", lambda: save("시장", "시장지표_", market(lm), names))
+    lv = last_dates("move_배당_", names)
+    part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", move_rut(lv), names))
+    part("합치기", merge_all, names)
+    fix_manifest()
+    R.write_alerts("자료수집_", NOW)
+    print(f"[끝] 실패 {len(R.ALERTS)}개(알림), 요청 수 {R.N}, 걸린 시간 {time.time() - t0:.0f}초", flush=True)
+    R.summary("1. 자료 수집·합치기", time.time() - t0, f"실패 {len(R.ALERTS)}개는 알림 PR #684에")
 
 
 if __name__ == "__main__":

@@ -1,10 +1,11 @@
 name: 홈페이지
 # ★ 단추 하나 (대표님 12/16 21:13): 단추 1번 → 자료마다 드라이브 마지막 날부터 누른 날까지 받아 1_data에 올림 → 홈페이지 계산 → Pages에 올림
-#   1단계 모든 자료 수집 → 끝난 달·해 파일 합치기 → 2단계 모든 홈페이지 계산(다섯 센터 + 도지마 란) → 잠금 홈페이지
+#   1단계 모든 자료 수집 → 끝난 달·해 파일 합치기 → 2단계 모든 홈페이지 계산(다섯 센터, 차트 센터는 홈페이지/ChartCenter.py) → 잠금 홈페이지
 #   (https://seung-wook-lee.github.io/colloquium-collect/). 자동 실행 없음 — 대표님 단추(Run workflow 또는 대표님 지시로 클로드가 1번)만.
 # 물리적 길: 드라이브 1_data ⇄ 깃허브 작업 사본(사본/, Actions 캐시) 하나. 수집은 사본에 붙이고 바뀐 파일만 드라이브에 올림,
-#   계산은 사본만 읽음, 결과는 드라이브 everydaydata와 Pages에 올림.
-# 어느 단계든 멈추면 그 뒤는 하지 않고 알림 PR #684에 까닭을 올려 클로드에게 바로 알림. 단계마다 걸린 시간은 실행 기록에 남음.
+#   계산은 사본만 읽음, 결과는 드라이브 everydaydata(하루 파일)와 Pages에 올림.
+#   바깥 요청은 모두 공통/규칙.py 하나를 지남: 다시 묻지 않음, 안 된 것만 비우고 계속, 안 된 것은 모두 알림. 단계마다 시간·요청 수는 실행 요약 표에.
+# 전체가 멈추는 것은 드라이브 목록이 안 될 때·사본이 없을 때뿐. 멈추면 그 뒤는 하지 않고 알림 PR #684에 까닭을 올려 클로드에게 바로 알림. 단계마다 걸린 시간은 실행 기록에 남음.
 on:
   workflow_dispatch:
     inputs:
@@ -26,36 +27,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        id: py
         with:
           python-version: "3.12"
-      - run: |
+      # 실행 전 검사 (공통/규칙.py): 워크플로가 단추로만 도는지, 바깥 요청·기다림이 모두 규칙 파일을 지나는지. 안 맞으면 아무것도 안 돌림
+      - name: 0. 실행 전 검사
+        run: python -u 공통/규칙.py 검사
+      # 설치는 캐시에서 꺼냄 (requirements가 바뀔 때만 새로 설치 — 지난 실행 설치 151초)
+      - uses: actions/cache@v4
+        id: venv
+        with:
+          path: |
+            ~/venv
+            ~/.local/share/fonts
+          key: venv-${{ steps.py.outputs.python-version }}-${{ hashFiles('자료수집_/requirements.txt', '홈페이지/requirements.txt') }}
+      - name: 설치 (캐시에 없을 때만)
+        if: steps.venv.outputs.cache-hit != 'true'
+        run: |
+          python -m venv ~/venv
+          ~/venv/bin/pip install -q -r 자료수집_/requirements.txt -r 홈페이지/requirements.txt
           sudo apt-get install -y -q fonts-nanum > /dev/null
-          pip install -q pandas pyarrow requests matplotlib cryptography jumpmodels TA-Lib
+          mkdir -p ~/.local/share/fonts && cp -r /usr/share/fonts/truetype/nanum ~/.local/share/fonts/
+      - run: echo "$HOME/venv/bin" >> $GITHUB_PATH
       # 드라이브 1_data 사본: 지난 실행의 사본을 꺼내고, 끝나면 새 사본으로 보관 (10년치를 매번 받지 않음)
       - uses: actions/cache/restore@v4
         with:
           path: 사본
           key: data2-${{ github.run_id }}
           restore-keys: data2-
-      - name: 1_data 사본 맞추기 (바뀐 파일만 드라이브에서 받음)
+      - name: 1단계 사본 맞추기 + 모든 자료 수집 + 끝난 달·해 합치기 (사본에 붙이고 바뀐 파일만 드라이브에)
         env:
-          DRIVE_URL: ${{ secrets.DRIVE_URL }}
-          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
           FULL: ${{ github.event.inputs.full }}
-        run: python -u 홈페이지/build.py sync
-      - name: 1단계 모든 자료 수집 + 끝난 달·해 합치기 (사본에 붙이고 바뀐 파일만 드라이브에)
-        env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
         run: python -u 자료수집_/collect.py 사본
-      - name: 2단계 계산 — 도지마 란 (차트 분석)
-        env:
-          DRIVE_URL: ${{ secrets.DRIVE_URL }}
-          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
-        run: python -u 페르소나/차트분석/도지마란/run.py 사본 결과
-      - name: 2단계 계산 — 다섯 센터·홈페이지 묶음 잠금
+      - name: 2단계 계산 — 다섯 센터(차트 센터 포함)·홈페이지 묶음 잠금
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
@@ -76,7 +84,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [ -f 멈춤_도지마란.txt ] && cat 멈춤_도지마란.txt >> 멈춤.txt
           [ -f 멈춤.txt ] || echo "실패 (까닭 파일 없음, 실행 기록 확인 필요)" > 멈춤.txt
           echo "실행 기록: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> 멈춤.txt
           gh pr comment 684 --repo ${{ github.repository }} --body-file 멈춤.txt
