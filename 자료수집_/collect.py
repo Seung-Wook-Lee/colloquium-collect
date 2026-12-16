@@ -90,6 +90,9 @@ def part(name, fn, *a):
     except R.Fail as e:
         R.alert(CUR[0], name, str(e))
         out = None
+    except Exception as e:   # noqa: BLE001   코드·자료 모양 오류도 그 덩어리만 비우고 알림 (전체를 멈추지 않음)
+        R.alert(CUR[0], name, f"코드 오류 {type(e).__name__}: {str(e)[:200]}")
+        out = None
     print(f"[시간] {name} {time.time() - t:.1f}초", flush=True)
     return out
 

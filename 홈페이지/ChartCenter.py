@@ -499,9 +499,7 @@ def report(U, L):
     for m, t in IXT.items():
         if t not in fr or fr[t].empty:
             raise RanStop(f"지수 {t} 가격 자료 없음")
-    lost = [t for t in U["티커"] if t not in fr]
-    if lost:
-        raise RanStop(f"유니버스 종목 가격 자료가 아예 없음: {', '.join(lost)}")
+    lost = [t for t in U["티커"] if t not in fr]   # 가격이 아예 없는 종목은 그 종목만 비움 (대표님 12/16 21:36)
     IX = {m: fr[t]["c"] for m, t in IXT.items()}
     parts = []
     for _, r in U.iterrows():
@@ -517,16 +515,20 @@ def report(U, L):
     for no, (_, r) in enumerate(U.iterrows(), 1):
         t, mkt = r["티커"], r["시장"]
         base = {"no": no, "t": t, "n": r["기업이름"], "m": mkt, "e": r["구분"] == "ETF"}
-        if mkt not in IX:
-            raise RanStop(f"{t}: 모르는 시장 '{mkt}'")
+        if mkt not in IX or t in lost:   # 모르는 시장·가격 없음 → 그 종목만 비움
+            reps.append({**base, "none": 1})
+            miss.append(f"차트 센터: {t} " + ("가격 자료 없음" if t in lost else f"모르는 시장 '{mkt}'") + " (비워 둠)")
+            continue
         if len(fr[t]) < 30:   # 상장한 지 얼마 안 됨 → 비워 두고 넘어감 (대표님 12/14 01:15)
             reps.append({**base, "none": 1})
             miss.append(f"차트 센터: {t} 상장 뒤 {len(fr[t])}거래일뿐 (비워 둠)")
             continue
         try:
             rep = one(t, r["기업이름"], mkt, fr[t], IX[mkt], FALL, Z, rq)
-        except Exception as e:   # noqa: BLE001
-            raise RanStop(f"{t} 계산 오류 {type(e).__name__}: {str(e)[:200]}")
+        except Exception as e:   # noqa: BLE001   그 종목만 비우고 나머지는 계속
+            reps.append({**base, "none": 1})
+            miss.append(f"차트 센터: {t} 계산 오류 {type(e).__name__}: {str(e)[:200]} (비워 둠)")
+            continue
         # 닮은 장면 26주 경로 → 분포 띠
         pick = rep.pop("analog_pick", [])
         paths = []
@@ -552,8 +554,8 @@ def report(U, L):
             cr = pd.DataFrame({z: fr[z]["c"].iloc[-260:] for z in [t] + cand}).pct_change().corr()[t].drop(t).dropna()
             peers = list(cr.sort_values(ascending=False).index[:2])
             rep["S"] = summary(t, nm[t] if mkt == "한국" else t, mkt, fr[t], fr, peers, IXT[mkt])
-        except Exception as e:   # noqa: BLE001
-            raise RanStop(f"{t} 요약 오류 {type(e).__name__}: {str(e)[:200]}")
+        except Exception as e:   # noqa: BLE001   요약만 비우고 나머지 보고서는 그대로
+            miss.append(f"차트 센터: {t} 요약 오류 {type(e).__name__}: {str(e)[:200]} (요약 비워 둠)")
         rep.update(base)
         reps.append(rep)
     ok = [x for x in reps if "verdict" in x]

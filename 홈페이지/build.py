@@ -373,7 +373,7 @@ def section_chart(T, figs, lines, cc=None, rr=None):
             g += "<h4>2-1. 비교: S&P500 1994~2002 + CTM (닷컴 붕괴)</h4>" + P.img(figs.get("2-1"), "2-1")
         if i == 6:
             g += "<h4>4-1. 비교: S&P500 1999~2000 이동평균 묶음</h4>" + P.img(figs.get("4-1"), "4-1")
-    # 차트 센터 = 도지마 란 화면 내용 그대로 (계산 ChartCenter.py, 해석 글 없음) → 맨 아래 회의용 바닥 찾기 그래프 (대표님 12/16 21:48)
+    # 차트 센터 = 도지마 란 화면·계산 그대로 옮김, 이름만 Chart Center (ChartCenter.py, 해석 글·큰 그래프 포함) → 맨 아래 회의용 바닥 찾기 그래프 (대표님 12/16 21:51)
     if rr:
         js, summ = rr
         top = ("<div id='ran'><div class='rlist'></div><div class='rbody'></div></div>"
@@ -500,8 +500,9 @@ def quant_store(U, Cl, Vo, F):
     H = H[H["날짜"] == H.groupby("티커")["날짜"].transform("max")] if len(H) else H   # 종목마다 마지막 거래일
     MISS.extend(miss)
     cap = len(U) * len(QT.NAMES)   # 올릴 줄 수 한도: 종목 수 × 공식 수 (대표님 12/14 05:46 "또 70만줄 돌아가지 않게")
-    if len(H) > cap:
-        raise Stop(f"퀀트 하루 파일이 {len(H):,}줄로 한도 {cap:,}줄(종목 {len(U)} × 공식 {len(QT.NAMES)})을 넘음 → 올리지 않고 멈춤")
+    if len(H) > cap:   # 한도를 넘으면 올리지 않고 퀀트 칸만 비움, 알림 (나머지 센터는 만듦 — 대표님 12/16 21:36)
+        WARN.append(f"퀀트 하루 파일이 {len(H):,}줄로 한도 {cap:,}줄(종목 {len(U)} × 공식 {len(QT.NAMES)})을 넘음 → 올리지 않고 퀀트 칸 비움")
+        return None, None
     if name in have:
         print(f"[퀀트] {name} 이미 있음 → 올리지 않음", flush=True)
     else:
@@ -524,6 +525,7 @@ def chart_center(U, L):
         WARN.append(f"차트 센터 종목 보고서: {type(e).__name__}: {str(e)[:150]}")
         return None
     MISS.extend(miss)
+    WARN.extend(m for m in miss if "오류" in m or "가격 자료 없음" in m)   # 상장 직후 짧은 종목은 알림 아님
     return js, summ
 
 
@@ -551,13 +553,15 @@ def main():
         L, F, U = load()
         P.BASE = L.loc[L["티커"] == "^GSPC", "날짜"].max()
         # ---- 1 마켓 (everydaydata 저장)
-        out, val, lit, p10 = compute(market_wide(L))
+        mk = safe("마켓", lambda: compute(market_wide(L)))   # 안 되면 마켓 칸만 비움
+        out, val, lit, p10 = mk if mk else (None, pd.DataFrame(), pd.DataFrame(), None)
         # 그날 하루 줄만 올림 (10년치 통째로 다시 올리지 않음 — 대표님 12/16 21:27 깃허브 시간·전송 최소)
-        day_ = out["날짜"].max()
+        day_ = out["날짜"].max() if out is not None else None
         buf = io.BytesIO()
-        out[out["날짜"] == day_].to_parquet(buf, index=False, compression="zstd")
-        nm_ = f"MarketCenter_daily_{day_.replace('-', '')}.parquet"
-        if put_bytes(f"{OUT}/{nm_}", buf.getvalue()):
+        if out is not None:
+            out[out["날짜"] == day_].to_parquet(buf, index=False, compression="zstd")
+        nm_ = f"MarketCenter_daily_{str(day_).replace('-', '')}.parquet"
+        if out is not None and put_bytes(f"{OUT}/{nm_}", buf.getvalue()):
             print(f"[저장] everydaydata/{nm_} {int((out['날짜'] == day_).sum())}줄", flush=True)
         # ---- 공용 표
         Cl, Hi, Lo, Vo = (X.wide(L, it) for it in ("종가", "고가", "저가", "거래량"))
@@ -565,7 +569,7 @@ def main():
         DIV = {t: g.set_index("날짜")["값"].sort_index() for t, g in dv.groupby("티커")}
         sec, cards, pages = {}, [], []
         cards_v, cards_c = [], []
-        s1 = safe("마켓 화면", section_market, val, lit, p10, NOW)
+        s1 = safe("마켓 화면", section_market, val, lit, p10, NOW) if mk else None
         if s1:
             sec["1"], c1, pg = s1
             cards.append(c1)
@@ -587,7 +591,7 @@ def main():
                     MISS.append(f"바닥 찾기 그래프 {i}: {r}")
         for k, f in (("2-1", "비교_2-1_닷컴붕괴_1994-2002.png"), ("4-1", "비교_4-1_2000년_이평묶음.png")):
             figs[k] = base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "그림", f), "rb").read()).decode()
-        cc = None   # 종목 그래프 칸은 도지마 란 보고서 끝 큰 그래프로 옮김 (12/15 22:03)
+        cc = None   # 옛 종목 그래프 칸은 쓰지 않음: 차트 센터 종목 보고서 끝 큰 그래프가 대신함 (12/15 22:03)
         t = time.time()
         ranv = chart_center(U, L)
         print(f"[시간] 차트 센터 종목 보고서 {time.time() - t:.1f}초", flush=True)
@@ -611,13 +615,8 @@ def main():
             cards.append(c4)
             pages.append({"no": 2, "name": "Flow Analysis Center", "url": "", "pages": pg4})
         cards += cards_v + cards_c   # 수급 다음에 기업 가치·차트
-        try:
-            tabs, w = quant_store(U, Cl, Vo, F)
-        except Stop:
-            raise
-        except Exception as e:   # noqa: BLE001
-            raise Stop(f"퀀트 계산 실패: {type(e).__name__}: {str(e)[:200]}")
-        # 계산이 실패하면 safe로 넘기지 않고 바로 멈추고 보고 (대표님 12/14 04:45)
+        # 퀀트 계산이 안 되면 퀀트 칸만 비우고 까닭을 알림, 나머지 센터는 만듦 (대표님 12/16 21:36 "하나 안 된다고 나머지 멈추지 않음")
+        tabs, w = safe("퀀트", quant_store, U, Cl, Vo, F) or (None, None)
         s5 = safe("퀀트 화면", section_quant, tabs, w, U) if tabs else None
         if s5:
             sec["5"], c5 = s5
@@ -637,8 +636,9 @@ def main():
         json.dump(lock_bytes(raw, os.path.join(root, "site", "pubkey.pem")), open("_site/content.enc.json", "w"))
         open("_site/index.html", "wb").write(open(os.path.join(root, "site", "index.html"), "rb").read())
         print(f"[홈페이지] 센터 {sorted(sec)} · 묶음 {len(raw) / 1e6:.1f}MB(줄인 뒤) → _site/", flush=True)
-        last = val.dropna(how="all").index.max()
-        print(f"[마켓 마지막 날 {last:%Y-%m-%d}] 켜진 수 {int(lit.loc[last].sum())} / 자료 수 {int(lit.loc[last].notna().sum())}")
+        if mk:
+            last = val.dropna(how="all").index.max()
+            print(f"[마켓 마지막 날 {last:%Y-%m-%d}] 켜진 수 {int(lit.loc[last].sum())} / 자료 수 {int(lit.loc[last].notna().sum())}")
     except Stop as e:
         print(f"[멈춤] {e}\n[요청 수] {R.N} · 올린 양 {PUT[0] / 1e6:.2f}MB\n[실패로 끝냄]", flush=True)
         open("멈춤.txt", "w").write(f"홈페이지 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: {e}\n요청 수: {R.N}\n")

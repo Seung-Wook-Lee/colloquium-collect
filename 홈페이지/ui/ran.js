@@ -109,7 +109,7 @@ window.ranDraw = function (root, J) {
   function summ(r) {
     const S = r.S; if (!S) return '<p class="rmsg">자료가 짧아 요약을 만들지 않았습니다.</p>';
     return '<div class="sg">' + S.p.map((x, i) => `<div class="sk"><div class="skt">${x[0]}</div><div class="skg sg${i}" style="height:190px"></div><p>${fmt(x[2])}</p></div>`).join('') + '</div>'
-      + `<div class="sw"><div class="skt">지켜볼 것</div><p>${fmt(S.watch)}</p><div class="sig">— Chart Center</div></div>`;
+      + `<div class="sw"><div class="skt">지켜볼 것</div><p>${fmt(S.watch)}</p></div>`;
   }
   function summDraw(r, q) {
     const S = r.S; if (!S || !window.Plotly) return; const g = S.g, w = g.w, I = g.i, m = g.m, CF = {displayModeBar: false, responsive: true};
