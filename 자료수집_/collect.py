@@ -98,10 +98,11 @@ def part(name, fn, *a):
 
 
 def together(fns):
-    """한투 요청 여러 개를 함께 보냄. 한투 답 1번에 약 0.5초라 일꾼 12명이 있어야 초당 19건을 채움.
-    간격(0.055초)은 공통/규칙.pace가 지킴. 돌려주는 순서는 넣은 순서 그대로."""
+    """한투 요청을 공식 간격(0.1초)마다 하나씩 내보냄. 한투 답이 1번에 평균 0.58초(실행 49814296815: 74번 43초)라
+    답을 기다린 뒤 다음을 보내면 74번에 약 50초 → 답을 기다리는 동안 다음 요청을 0.1초 뒤에 내보냄(동시에 최대 6개).
+    간격은 공통/규칙.pace가 자물쇠로 지킴. 돌려주는 순서는 넣은 순서 그대로."""
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=12) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         return list(ex.map(lambda f: f(), fns))
 
 
@@ -196,7 +197,7 @@ def save(kind, prefix, new, names):
     new = new[COLS].copy()
     new["날짜"] = new["날짜"].astype(str).str[:10]
     new = new.drop_duplicates(["티커", "항목", "날짜"], keep="last")
-    total = 0
+    jobs = []   # (파일 이름, 파일 전체, 넣은 줄)
     for nm, part_ in new.groupby(new["날짜"].map(lambda d: file_for(prefix, d, names))):
         if nm in SKIP:
             R.alert("창구", f"{kind} {nm}", f"사본 맞추기에서 못 받은 파일이라 덮어쓰지 않음 → 받은 {len(part_)}줄 이번엔 못 올림")
@@ -206,15 +207,26 @@ def save(kind, prefix, new, names):
             key = set(zip(part_["티커"].astype(str), part_["항목"], part_["날짜"]))
             old = old[[k not in key for k in zip(old["티커"].astype(str), old["항목"], old["날짜"])]]
         out = pd.concat([old, part_]) if old is not None else part_
-        out = out.sort_values(["번호", "티커", "날짜", "항목"]).reset_index(drop=True)
+        jobs.append((nm, out.sort_values(["번호", "티커", "날짜", "항목"]).reset_index(drop=True), part_))
+
+    def up(job):
+        """파일 하나 올리기 (창구 1번 약 4초라 파일들을 동시에 보냄)"""
+        nm, out, part_ = job
         try:
             put_file(nm, out)
+            return True
         except R.Fail as e:
             R.alert("창구", f"{kind} {nm} 올리기", f"{e} → 받은 {len(part_)}줄 이번엔 못 올림")
-            continue
-        names.add(nm)
-        total += len(part_)
-        print(f"[{kind}] {nm} 올림: 넣은 줄 {len(part_)} (파일 전체 {len(out)}줄, 날짜 {part_['날짜'].min()}~{part_['날짜'].max()})", flush=True)
+            return False
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        oks = list(ex.map(up, jobs))
+    total = 0
+    for (nm, out, part_), ok in zip(jobs, oks):
+        if ok:
+            names.add(nm)
+            total += len(part_)
+            print(f"[{kind}] {nm} 올림: 넣은 줄 {len(part_)} (파일 전체 {len(out)}줄, 날짜 {part_['날짜'].min()}~{part_['날짜'].max()})", flush=True)
     print(f"[{kind}] 넣은 줄 합계 {total}", flush=True)
     return total
 
@@ -245,7 +257,10 @@ class Kis:
     def get(self, path, tr_id, params, what):
         """한투 요청 1번. 안 되면(접속·HTTP 오류·한투 거절) 그 종목만 비우고 알림, {}를 돌려줌."""
         CUR[0] = "한투"
-        h = {"authorization": f"Bearer {self.token}", "appkey": self.key, "appsecret": self.secret, "tr_id": tr_id, "custtype": "P"}
+        # 머리말은 한투 공식 open-trading-api examples_llm/kis_auth.py 그대로: _base_headers + _getBaseHeader + _url_fetch(tr_id·custtype·tr_cont)
+        h = {"Content-Type": "application/json", "Accept": "text/plain", "charset": "UTF-8", "User-Agent": UA["User-Agent"],
+             "authorization": f"Bearer {self.token}", "appkey": self.key, "appsecret": self.secret,
+             "tr_id": tr_id, "custtype": "P", "tr_cont": ""}
         try:
             j = R.once("한투", "GET", f"{KIS}{path}", headers=h, params=params).json()
         except (R.Fail, ValueError) as e:
@@ -656,8 +671,8 @@ def main():
 
     k = part("한투 토큰", Kis)
     if k is not None:
-        part("한투 한국 가격", lambda: save("가격", "", prices(k, kr_all, kr_since), names))
-        part("한투 미국 가격", lambda: save("가격", "", prices(k, us, us_since), names))
+        # 한국·미국 가격을 다 받은 뒤 한 번에 올림 (같은 날 파일을 두 번 올리지 않음)
+        part("한투 가격(한국·미국)", lambda: save("가격", "", pd.concat([prices(k, kr_all, kr_since), prices(k, us, us_since)]), names))
         lf = last_dates("수급_", names)   # 순매수: 누를 때 늘 묻고, 한투가 준 날짜 그대로 채움 (대표님 12/16 21:22)
         part("한투 순매수", lambda: save("순매수", "수급_", flows(k, kr, since_of(lf, [x[2] for x in kr]) if lf else TODAY), names))
     lm = last_dates("시장지표_", names)
