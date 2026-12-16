@@ -161,10 +161,10 @@ def rules(items):
 CSS = """
 .t tr.rw{cursor:pointer}.t tr.rw.op td{background:#f6f8fa}.t tr.dt>td{padding:4px 12px 14px;background:#f6f8fa;text-align:left}
 .t tr.dt .tw{margin:0;border-color:#e5e7eb}.t.sub{font-size:.75rem}.t.sub th{position:static}
-.ts-sec h3{font-size:1.5rem;margin:0 0 4px}.ts-sec .sub{color:#64748b;font-size:.85rem;margin:0 0 16px}
+.ts-sec h3{font-size:1.15rem;margin:0 0 4px}.ts-sec .sub{color:#64748b;font-size:.85rem;margin:0 0 16px}
 .ts-sec h4{font-size:1.05rem;margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--c,#334155)}
 .ts-big{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 8px}.ts-big .k{background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 10px rgba(15,23,42,.06)}
-.ts-big .k b{display:block;font-size:1.8rem}.ts-big .k span{font-size:.8rem;color:#64748b}
+.ts-big .k b{display:block;font-size:1.05rem;font-weight:800}.ts-big .k span{font-size:.8rem;color:#64748b}
 .ts-sec img.g{width:100%;max-width:860px;display:block;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(15,23,42,.06);margin:0 0 14px;padding:6px}
 .ts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px}.ts-grid img.g{margin:0}
 .tw{overflow-x:auto;margin:0 0 18px;background:#fff;border:1px solid #e5e7eb;display:inline-block;max-width:100%}.t{border-collapse:collapse;background:#fff;font-size:.8rem;font-variant-numeric:tabular-nums}
@@ -190,10 +190,10 @@ PERSONA = {"Chart Center": "#eab308", "News": "#c2410c"}
 # 카드·판·명함·단추는 다크 모드, 센터 카드는 카드 안 위에서 센터 색 등이 비춤(위쪽 일직선 빛 띠 없음), 바탕은 한지(ui.css), 간격 넉넉하게.
 HOME_CSS = """
 #home .root{max-width:1400px;margin:0 auto;padding:40px 48px 72px}
-#home .root>h1{font:700 2.1rem 'Libre Baskerville',Georgia,serif!important;color:#1c1917;margin:0 0 4px!important}
+#home .root>h1{font:700 1.6rem 'Libre Baskerville',Georgia,serif!important;color:#1c1917;margin:0 0 4px!important}
 #home .made{font-size:.74rem;color:#78716c;margin:0 0 8px}
 #home .hlab{display:flex;align-items:baseline;gap:10px;margin:56px 0 20px}
-#home .hlab b{font:700 1.3rem 'Libre Baskerville',Georgia,serif;color:#1c1917}#home .hlab span{font-size:.74rem;color:#78716c}
+#home .hlab b{font:700 1.1rem 'Libre Baskerville',Georgia,serif;color:#1c1917}#home .hlab span{font-size:.74rem;color:#78716c}
 #home .hcols,#home .hpeople{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px}
 #home .hc{position:relative;display:flex;flex-direction:column;border-radius:16px;padding:24px 24px 22px;color:#fff;cursor:pointer;
   background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--a) 45%,#111a2c) 0%,#111a2c 70%);border:1px solid rgba(255,255,255,.06);
@@ -201,8 +201,8 @@ HOME_CSS = """
 #home .hc:hover{transform:translateY(-3px);box-shadow:0 22px 40px -12px rgba(28,25,23,.6)}
 #home .hc .n{font:600 .68rem Inter,sans-serif;letter-spacing:.08em;color:var(--a2)}
 #home .hc .w{font:700 1rem 'Libre Baskerville',Georgia,serif;margin-top:4px;line-height:1.35}
-#home .hc .big{font:800 2.7rem Inter,'Noto Sans KR',sans-serif;margin-top:18px;line-height:1;letter-spacing:-.02em}
-#home .hc .big small{font:600 .9rem Inter,'Noto Sans KR',sans-serif;color:#94a3b8;margin-left:5px;letter-spacing:0}
+#home .hc .big{font:800 1.05rem Inter,'Noto Sans KR',sans-serif;margin-top:22px;line-height:1.4;letter-spacing:0;color:#f8fafc}
+#home .hc .big small{font:500 .76rem Inter,'Noto Sans KR',sans-serif;color:#94a3b8;margin-left:4px;letter-spacing:0}
 #home .hc .s{font-size:.76rem;color:#cbd5e1;margin-top:10px;line-height:1.5}
 #home .hc .k{font-size:.68rem;color:#64748b;margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
 #home .hc .v{font-size:.84rem;font-weight:700;margin-top:6px;line-height:1.6}
@@ -215,12 +215,12 @@ HOME_CSS = """
 #home .pp.go{cursor:pointer}#home .pp.go:hover{transform:translateY(-3px)}
 #home .pp .mono{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 27px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#fff;box-shadow:0 0 0 2px #111a2c,0 0 0 4px var(--pc)}
 #home .pp .tag{display:inline-block;margin-top:16px;font-size:.68rem;font-weight:700;color:var(--pc);border:1px solid color-mix(in srgb,var(--pc) 45%,transparent);border-radius:99px;padding:3px 10px}
-#home .pp .nm{font:700 1.15rem 'Noto Serif CJK JP','Noto Serif JP',serif;margin-top:10px}#home .pp .en{font:.74rem Georgia,serif;color:#94a3b8}
+#home .pp .nm{font:700 1rem 'Noto Serif CJK JP','Noto Serif JP',serif;margin-top:10px}#home .pp .en{font:.74rem Georgia,serif;color:#94a3b8}
 #home .pp .today{font-size:.8rem;font-weight:700;margin-top:10px;line-height:1.5}#home .pp .today span{display:block;font-size:.68rem;font-weight:500;color:#64748b}
 #home .pp .op{position:absolute;right:20px;top:22px;font-size:.72rem;font-weight:600;color:var(--pc)}
 #home .pp.muted .nm,#home .pp.muted .today{color:#94a3b8}
 @media(max-width:1100px){#home .hcols,#home .hpeople{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}}
-@media(max-width:760px){#home .root{padding:26px 18px 48px}#home .root>h1{font-size:1.6rem!important}#home .pp .op{display:none}#home .hlab{margin:40px 0 16px}
+@media(max-width:760px){#home .root{padding:26px 18px 48px}#home .root>h1{font-size:1.35rem!important}#home .pp .op{display:none}#home .hlab{margin:40px 0 16px}
   #home .hcols{grid-template-columns:1fr;gap:18px}#home .hpeople{grid-template-columns:1fr 1fr;gap:14px}#home .hroom{padding:18px 20px}#home .hroom .rs b{display:block;margin:4px 0 0}}
 """
 

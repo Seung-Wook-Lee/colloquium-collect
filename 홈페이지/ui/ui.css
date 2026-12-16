@@ -61,8 +61,8 @@ html { font-size:120%; }
 .lw .tip{position:absolute;display:none;pointer-events:none;background:rgba(15,23,42,.92);color:#e2e8f0;font-size:.78rem;line-height:1.5;border-radius:8px;padding:6px 8px;z-index:3;white-space:nowrap}
 .lwrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin:10px 0}
 .ts-big .k small{display:block;color:#64748b;font-size:.85rem;margin-top:2px}
-h4.en{font-size:1.3rem;font-weight:800;letter-spacing:-.01em;color:#0f172a;border-left:4px solid #0f172a;padding-left:10px;margin:22px 0 10px}
-h4.en.sm{font-size:1.1rem;border-left-width:3px}
+h4.en{font-size:1.1rem;font-weight:800;letter-spacing:-.01em;color:#0f172a;border-left:4px solid #0f172a;padding-left:10px;margin:22px 0 10px}
+h4.en.sm{font-size:1rem;border-left-width:3px}
 /* 순매수 막대 (page.bars): 플러스 초록 · 마이너스 분홍 */
 .bx{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:12px 14px}
 .bx .lwh{display:flex;justify-content:space-between;font-weight:700;color:#0f172a;margin-bottom:6px}.bx .lwh span{font-weight:500;color:#64748b;font-size:.8rem}
@@ -72,7 +72,7 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 .bz{width:100%;border-top:1px solid #111827}.bv{font-size:.78rem;font-weight:700;white-space:nowrap}.bv.p{color:#0b5a35}.bv.m{color:#db2777}.bv.na{color:#cbd5e1}
 .bl{font-size:.82rem;color:#334155;margin-top:4px}.bn{font-size:.75rem;color:#94a3b8;margin-top:6px}
 .bxrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:10px 0}
-.lw .lwb{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}.lw .lwb b{display:block;font-size:1.8rem;font-weight:800;color:#0f172a;line-height:1.15}
+.lw .lwb{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}.lw .lwb b{display:block;font-size:1.05rem;font-weight:800;color:#0f172a;line-height:1.15}
 .lw .lwb span{font-size:.8rem;color:#64748b}.lw .lwb small{display:block;font-size:.8rem;color:#64748b}
 .lwrow{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 /* Dojima Ran 화면 (ran.js, 대표님 12/14 19:17): 리서치 보고서 형식. 오름 빨강·내림 파랑 */
@@ -91,13 +91,13 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #ran .rbody{background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow:hidden;padding:0 0 24px}
 #ran .rhd{background:#111;color:#fff;padding:26px 26px 20px}
 #ran .rhd .k{font-size:.72rem;letter-spacing:.03em;color:#bbb;font-weight:600}
-#ran .rhd h2{font-size:1.75rem;line-height:1.25;margin:8px 0 14px;font-weight:800;color:#fff}
+#ran .rhd h2{font-size:1.2rem;line-height:1.25;margin:8px 0 14px;font-weight:800;color:#fff}
 #ran .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));border-top:1px solid #444}
-#ran .kp div{padding:12px 12px 2px 0}#ran .kp b{display:block;font-size:1.6rem;font-weight:800;line-height:1.15}#ran .kp span{font-size:.72rem;color:#bbb}
+#ran .kp div{padding:12px 12px 2px 0}#ran .kp b{display:block;font-size:1.05rem;font-weight:800;line-height:1.15}#ran .kp span{font-size:.72rem;color:#bbb}
 #ran .rnav{position:sticky;top:0;z-index:4;background:#fff;border-bottom:1px solid #e4e4e4;display:flex;gap:16px;overflow-x:auto;padding:10px 26px;font-size:.8rem}
 #ran .rnav a{cursor:pointer;white-space:nowrap;color:#111}#ran .rnav a:hover{text-decoration:underline}
 #ran section{padding:0 26px}
-#ran section h3{font-size:1.35rem;font-weight:800;margin:26px 0 2px;padding-top:12px;border-top:4px solid #111}
+#ran section h3{font-size:1.1rem;font-weight:800;margin:26px 0 2px;padding-top:12px;border-top:4px solid #111}
 #ran section .sub{color:#666;font-size:.8rem;margin:0 0 12px}
 #ran section p{font-size:.92rem;line-height:1.75;margin:10px 0;max-width:900px}
 #ran .g2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.2fr);gap:16px}
@@ -287,7 +287,7 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 @media(max-width:700px){#ran .unig{grid-template-columns:minmax(0,1fr)}#ran .uni{padding:16px 12px}.ranhead{max-width:none}}
 #ran .uni button{grid-template-columns:minmax(64px,1fr) 62px}
 /* 1. 신호 기록부 = 결론 한 줄 + 그래프 2개 + 구간 목록 (대표님 12/16 04:16) */
-#ran .zhd{font-size:1.25rem;line-height:1.5;font-weight:500;color:#0f172a;margin:14px 0 4px}#ran .zhd b{font-weight:800;color:var(--up)}
+#ran .zhd{font-size:1rem;line-height:1.5;font-weight:500;color:#0f172a;margin:14px 0 4px}#ran .zhd b{font-weight:800;color:var(--up)}
 #ran .zsb{font-size:.82rem;color:#64748b;line-height:1.7;margin:0 0 14px}#ran .zsb b{color:#0f172a}
 #ran .zls{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
 @media(max-width:700px){#ran .zls{grid-template-columns:minmax(0,1fr)}}
@@ -357,9 +357,9 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 #center .vc .vpr .v{font-size:.82rem;text-align:right}#center .vc .vpr .v.p{color:#0b5a35}#center .vc .vpr .v.n{color:#be185d}
 #center .vc .vpr.e .tr i{opacity:.55}
 
-/* 바탕 = 한지 (대표님 12/16 06:19 "한지 배경으로, 다른 센터들의 배경도 이것으로"). 그림 파일 없이 화면 코드로 결을 그림 */
-body{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27700%27%20height%3D%27700%27%3E%3Cfilter%20id%3D%27f%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.01%200.1%27%20numOctaves%3D%274%27%20seed%3D%277%27%20stitchTiles%3D%27stitch%27%20result%3D%27t%27/%3E%3CfeDiffuseLighting%20in%3D%27t%27%20surfaceScale%3D%272.6%27%20diffuseConstant%3D%271.1%27%20lighting-color%3D%27%23fff%27%3E%3CfeDistantLight%20azimuth%3D%27225%27%20elevation%3D%2758%27/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url%28%23f%29%27/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27500%27%20height%3D%27500%27%3E%3Cfilter%20id%3D%27f%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.9%27%20numOctaves%3D%272%27%20seed%3D%273%27%20stitchTiles%3D%27stitch%27%20result%3D%27t%27/%3E%3CfeDiffuseLighting%20in%3D%27t%27%20surfaceScale%3D%271%27%20diffuseConstant%3D%271.1%27%20lighting-color%3D%27%23fff%27%3E%3CfeDistantLight%20azimuth%3D%27225%27%20elevation%3D%2764%27/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url%28%23f%29%27/%3E%3C/svg%3E")!important;background-color:#f5ecd8!important;background-blend-mode:multiply,multiply!important}
-#cc .tabs{background:#f5ecd8}
+/* 바탕 = 미색(아이보리) 종이 결 (대표님 12/16 21:47 "배경 이걸로 바꿔", 모든 센터 같은 바탕). 그림 파일 없이 화면 코드로 결을 그림 */
+body{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27500%27%20height%3D%27500%27%3E%3Cfilter%20id%3D%27f%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.65%27%20numOctaves%3D%273%27%20seed%3D%273%27%20stitchTiles%3D%27stitch%27%20result%3D%27t%27/%3E%3CfeDiffuseLighting%20in%3D%27t%27%20surfaceScale%3D%271.4%27%20diffuseConstant%3D%271.1%27%20lighting-color%3D%27%23fff%27%3E%3CfeDistantLight%20azimuth%3D%27225%27%20elevation%3D%2760%27/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url%28%23f%29%27/%3E%3C/svg%3E")!important;background-color:#f6eedc!important;background-blend-mode:multiply!important}
+#cc .tabs{background:#f6eedc}
 /* 상승 빨강·하락 파랑 (한국 관례) */
 #center .vc b.p{color:#e0313b!important}#center .vc b.n{color:#1f5fd6!important}
 #center .vc .vpr .tr i.p{background:#e0313b}#center .vc .vpr .tr i.n{background:#1f5fd6}#center .vc .vpr .v.p{color:#e0313b}#center .vc .vpr .v.n{color:#1f5fd6}
