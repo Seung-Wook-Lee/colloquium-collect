@@ -1,8 +1,8 @@
-// 차트 센터 화면 (도지마 란 화면을 그대로 옮김, 이름만 Chart Center — 대표님 12/16 21:51)
+// 차트 센터 종목 보고서 화면 (대표님 12/16 21:51)
 // 자료: 홈페이지/ChartCenter.py가 만든 J = {reps:[종목 50], rrg:{미국:{}, 한국:{}}}
 // 판정·사실 문장은 코드가 계산한 숫자만 넣는다. 의견은 의견/티커.md 가 있을 때만 '의견'으로.
 // 그래프: TradingView Lightweight Charts 4.2.3 + Plotly(첫 화면이 싣는 것). 색: 오름 빨강 #e0313b, 내림 파랑 #1f5fd6.
-window.ranDraw = function (root, J) {
+window.chartCenterDraw = function (root, J) {
   const UP = '#e0313b', DN = '#1f5fd6', INK = '#111', GRID = 'rgba(128,128,128,.15)';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const sg = (x, d = 1) => x == null ? '—' : (x > 0 ? '+' : '') + x.toFixed(d);

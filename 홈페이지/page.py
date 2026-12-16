@@ -271,7 +271,7 @@ def section(n, title, body):
 def ui():
     d = os.path.join(HERE, "ui")
     r = lambda f: open(os.path.join(d, f), encoding="utf-8").read()   # noqa: E731
-    return {"css": r("ui.css"), "js": r("ui.js"), "chart": r("chart.js"), "ran": r("ran.js"), "lwc": r("lightweight-charts.js")}
+    return {"css": r("ui.css"), "js": r("ui.js"), "chart": r("chart.js"), "chartcenter": r("chartcenter.js"), "lwc": r("lightweight-charts.js")}
 
 
 UI_HOOK = ("<style id='ui-css'>{css}</style>"

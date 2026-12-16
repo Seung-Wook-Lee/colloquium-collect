@@ -3,7 +3,7 @@
 (function () {
   if (window.__tsui) return;
   window.__tsui = 1;
-  const EN = {1: "Market Center", 2: "Flow Analysis Center", 3: "Value Center", 4: "Chart Center", 5: "Quant Center", 6: "堂島 蘭 Dojima Ran"};
+  const EN = {1: "Market Center", 2: "Flow Analysis Center", 3: "Value Center", 4: "Chart Center", 5: "Quant Center"};
   const onHome = () => document.getElementById("home").classList.contains("on");
   const win = (h, name) => { const w = window.open(location.pathname + h, name); if (w) w.focus(); };
   const oCenter = openCenter, oMeet = openMeet, oHome = home;
@@ -21,16 +21,16 @@
     if (cc && dd && !cc.dataset.on) { cc.dataset.on = 1; window.ccDraw(cc, JSON.parse(dd.textContent)); }
     if (window.lwDraw) document.querySelectorAll(".lw:not([data-on])").forEach(el => { el.dataset.on = 1; window.lwDraw(el); });
   };
-  // Dojima Ran (6번): 첫 화면 안의 옛 이름표(RedBricks)를 바꾸고, 그래프 라이브러리를 실은 뒤 ran.js로 그림 (12/14)
-  const ran = n => {
+  // 차트 센터 종목 보고서: 그래프 라이브러리를 실은 뒤 ui/chartcenter.js로 그림
+  const chartCenter = n => {
     // 센터 머리 번호를 새 순서로 (시장 → 수급 → 기업 가치 → 차트 → 퀀트, 대표님 12/15 21:51). 첫 화면 틀은 옛 이름을 갖고 있어 여기서 덮어씀
     const h = document.querySelector("#center h3"); if (h && EN[n]) h.textContent = `${n}. ${EN[n]}`;
-    if (n != 4) return;   // 도지마 란 화면은 차트 센터 안 (대표님 12/15 22:03)
-    const el = document.getElementById("ran"), dd = document.getElementById("randata");
-    if (!el || !dd || el.dataset.on || !D.ui.lwc || !D.ui.ran) return;
+    if (n != 4) return;   // 차트 센터(4번)에서만
+    const el = document.getElementById("chartcenter"), dd = document.getElementById("chartcenterdata");
+    if (!el || !dd || el.dataset.on || !D.ui.lwc || !D.ui.chartcenter) return;
     if (!window.LightweightCharts) { const s = document.createElement("script"); s.textContent = D.ui.lwc; document.head.appendChild(s); }
-    if (!window.ranDraw) new Function(D.ui.ran)();
-    el.dataset.on = 1; window.ranDraw(el, JSON.parse(dd.textContent));
+    if (!window.chartCenterDraw) new Function(D.ui.chartcenter)();
+    el.dataset.on = 1; window.chartCenterDraw(el, JSON.parse(dd.textContent));
   };
   // 표 정렬 (대표님 12/15 15:45 "솔팅이 되어야지"): 머리 칸을 누르면 큰 값부터, 한 번 더 누르면 작은 값부터. 빈 칸(—)은 늘 맨 아래
   const sortable = () => document.querySelectorAll("table.t:not([data-s])").forEach(t => {
@@ -83,7 +83,7 @@
   });
   openCenter = function (n) {             // 첫 화면에서 누르면 새 창, 그 창 안에서는 그대로
     if (onHome()) return win("#c" + n, "tomsoo_c" + n);
-    oCenter(n); title(); charts(); ran(n); sortable(); vcards(); vperf();
+    oCenter(n); title(); charts(); chartCenter(n); sortable(); vcards(); vperf();
   };
   // 회의 원고(센터별 발언·질문)를 Meeting Room의 그 센터 보고서 위에 (12/4 의장 "이건 미팅룸에 넣으시죠")
   const script = () => {
@@ -102,7 +102,7 @@
   };
   // 주소(#c3, #m0)로 바로 열린 창은 닫기 단추가 새 동작을 쓰도록 다시 그림
   const h = location.hash;
-  if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); ran(+h[2]); sortable(); vcards(); vperf(); }
+  if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); vcards(); vperf(); }
   else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
   else if (h === "#meet") { oMeet(0); script(); }
   title();

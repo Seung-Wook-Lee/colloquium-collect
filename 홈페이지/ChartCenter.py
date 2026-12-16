@@ -1,6 +1,8 @@
-"""차트 센터 계산 코드 — 도지마 란 이름으로 만든 ran.py를 그대로 옮김, 이름만 Chart Center (대표님 12/16 21:51 "카피 페이스트")
+"""Chart Center (블록 4) — 읽기: L(가격) → 계산: 차트 기준 표(chart) + 바닥 찾기 그래프 7장(turn_draw) + 종목 보고서(report) → 화면 조각
+들어가는 것: ctx(U, L, Cl, Hi, Lo, Vo)  나오는 것: {"key": "4", "section", "card", "pages"}
 
-하는 일: 유니버스 50종목마다 차트 보고서 자료를 만든다. 홈페이지 차트 센터(ui/ran.js)가 이 자료로 그린다.
+[종목 보고서]
+하는 일: 유니버스 50종목마다 차트 보고서 자료를 만든다. 홈페이지 차트 센터(ui/chartcenter.js)가 이 자료로 그린다.
   1. 판정  : 정의가 숫자로 정해진 것만 코드가 판정하고 출처를 붙인다 (Weinstein 단계, Wilder ADX 등).
   2. 사실  : 월봉 → 주봉 → 일봉 → 거래량 → 가격 지도 순서로 숫자를 문장에 넣는다 (해석 없이 숫자만).
   3. 기록부: 이 종목 10년에서 신호(지표 26개 + 캔들 61개, 매도 쪽 6개 + 캔들)가 난 뒤 1·3·6개월에 올랐는지 (절대 수익률).
@@ -10,19 +12,35 @@
 
 자료: 홈페이지 build.py가 읽은 긴 표 L(티커·날짜·항목·값)과 유니버스 U. 다른 곳에서 받지 않는다.
 대원칙: 자료가 짧거나 없으면 그 칸만 비우고(결측) 나머지는 만든다.
+
+[바닥 찾기 그래프]
+차트센터 바닥 찾기 그래프 (대표님 11/22~11/23 '변곡점 판' 그대로, 원본 app/block33/turning.py).
+대표님 12/14 00:52: 기존 차트 기준은 그대로 두고 캡처 그래프 7장 추가. 2-1(닷컴 붕괴)·4-1(2000년 이평 묶음)은 독자 기준이 아니라
+바로 위 그래프와 비교용 — 우리 DB가 2016년부터라 1994~2002년은 다시 그릴 수 없어, 그때 받은 그림(그림/비교_*.png)을 그대로 보여 준다.
+입력 D: 날짜 색인, 칸 SPX·SPX_HIGH·SPX_LOW·QQQ·RSP·QQQ_VOL·NVDA·NVDA_HIGH·NVDA_LOW·NVDA_VOL·SPYG·BIL·IWF·IWD·MGK·MGK_HIGH·MGK_LOW
+draw(D, out) → out/turn_N.png, 결과 {번호: '그림'|'결측: …'} (★대원칙: 자료가 없으면 그 그림만 비움)
 """
+import base64
 import json
 import os
+import time
 import warnings
 
-import numpy as np
-import pandas as pd
-import talib as ta
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import talib as ta  # noqa: E402
 
+import page as P  # noqa: E402
+from 공용 import MISS, PRICE, WARN, safe  # noqa: E402
+
+# ================= 종목 보고서
 warnings.filterwarnings("ignore")
 
 
-class RanStop(Exception):
+class ChartStop(Exception):
     """★안전장치 1번 (대표님 12/15 04:52): 자료가 없거나 오류가 나면 다시 시도하지 않고 멈추고, 까닭을 클로드에게 보낸다.
     (상장한 지 얼마 안 돼 자료가 짧은 종목만 비워 두고 넘어감 — 대표님 12/14 01:15)"""
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -498,7 +516,7 @@ def report(U, L):
     NAMES.update(nm)
     for m, t in IXT.items():
         if t not in fr or fr[t].empty:
-            raise RanStop(f"지수 {t} 가격 자료 없음")
+            raise ChartStop(f"지수 {t} 가격 자료 없음")
     lost = [t for t in U["티커"] if t not in fr]   # 가격이 아예 없는 종목은 그 종목만 비움 (대표님 12/16 21:36)
     IX = {m: fr[t]["c"] for m, t in IXT.items()}
     parts = []
@@ -905,3 +923,487 @@ def summary(t, name, mkt, d, fr, peers, ixt):
         P.append([nm_, k_i, tx])
     g["i"].update({"dm": ser(dm.iloc[-126:]), "ds": ser(dsg.iloc[-126:]), "dh": ser(dh.iloc[-126:])})
     return {"head": hd, "p": P, "watch": WATCH, "g": g}
+
+
+# ================= 차트 기준 표 (centers.py에서 옮김)
+# ---------------------------------------------------------------- 차트
+CHART = [("RSI(14일)", "30 이하 과매도 · 70 이상 과매수", "Wilder, 1978"),
+         ("MACD(12·26·9일)", "MACD선 − 신호선, 종가 대비 % (0 위 = 위로 뚫은 상태)", "Appel, 1979"),
+         ("볼린저 밴드 위치", "0 아래 = 아래 띠 아래 · 1 위 = 위 띠 위 (20일, 2표준편차)", "Bollinger, 2001"),
+         ("스토캐스틱(14·3일)", "20 이하 과매도 · 80 이상 과매수", "Lane, 1950년대"),
+         ("50일선 − 200일선", "50일선 ÷ 200일선 − 1, % (0 위 = 골든크로스 상태)", "Murphy, 1999"),
+         ("5개월선 대비", "종가 ÷ 월봉 5개월 평균 − 1, %", ""),
+         ("52주 최고가 대비", "종가 ÷ 52주 최고가 − 1, %", "George·Hwang, 2004"),
+         ("12개월 모멘텀", "최근 1개월 뺀 12개월 수익률, %", "Jegadeesh·Titman, 1993"),
+         ("OBV 20일 변화", "OBV 20일 변화 ÷ 20일 거래량, %", "Granville, 1963"),
+         ("장기선 대비 (미국 150일·한국 120일)", "종가 ÷ 장기 이동평균 − 1, %", "Weinstein, 1988"),
+         ("업종 안 순위", "같은 층 안 3달 수익률 순위 (1 = 가장 강함)", "Moskowitz·Grinblatt, 1999"),
+         ("200일선 대비", "종가 ÷ 200일선 − 1, %", "Murphy, 1999")]
+
+
+def _chart_rsi(c, n=14):
+    d = c.diff()
+    up, dn = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean(), (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
+    return 100 - 100 / (1 + up / dn)
+
+
+def _chart_one(c, h, l, v, kr):
+    c = c.dropna()
+    h, l, v = h.reindex(c.index).fillna(c), l.reindex(c.index).fillna(c), v.reindex(c.index)
+    if len(c) < 30:
+        return {}
+    o = {"RSI(14일)": _chart_rsi(c).iloc[-1]}
+    macd = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
+    o["MACD(12·26·9일)"] = (macd - macd.ewm(span=9, adjust=False).mean()).iloc[-1] / c.iloc[-1] * 100
+    m, s = c.rolling(20).mean(), c.rolling(20).std()
+    o["볼린저 밴드 위치"] = ((c - (m - 2 * s)) / (4 * s)).iloc[-1]
+    k = (c - l.rolling(14).min()) / (h.rolling(14).max() - l.rolling(14).min()) * 100
+    o["스토캐스틱(14·3일)"] = k.rolling(3).mean().iloc[-1]
+    o["50일선 − 200일선"] = (c.rolling(50).mean() / c.rolling(200).mean() - 1).iloc[-1] * 100 if len(c) >= 200 else np.nan
+    mo = c.resample("ME").last()
+    o["5개월선 대비"] = (c.iloc[-1] / mo.iloc[-5:].mean() - 1) * 100 if len(mo) >= 5 else np.nan
+    o["52주 최고가 대비"] = (c.iloc[-1] / c.iloc[-252:].max() - 1) * 100
+    o["12개월 모멘텀"] = (c.iloc[-22] / c.iloc[-253] - 1) * 100 if len(c) >= 253 else np.nan
+    obv = (np.sign(c.diff()).fillna(0) * v.fillna(0)).cumsum()
+    avg = v.iloc[-20:].mean()
+    o["OBV 20일 변화"] = (obv.iloc[-1] - obv.iloc[-21]) / (avg * 20) * 100 if avg and avg == avg and len(obv) > 21 else np.nan
+    n = 120 if kr else 150
+    o["장기선 대비 (미국 150일·한국 120일)"] = (c.iloc[-1] / c.iloc[-n:].mean() - 1) * 100 if len(c) >= n else np.nan
+    o["200일선 대비"] = (c.iloc[-1] / c.iloc[-200:].mean() - 1) * 100 if len(c) >= 200 else np.nan
+    o["3달"] = (c.iloc[-1] / c.iloc[-64] - 1) * 100 if len(c) > 64 else np.nan
+    o["기준일"] = c.index[-1].strftime("%Y-%m-%d")
+    return o
+
+
+def chart(uni, Cl, Hi, Lo, Vo):
+    rows = []
+    for _, u in uni.iterrows():
+        t = str(u["티커"])
+        r = {"티커": t, "이름": u["기업이름"], "시장": u["시장"], "구분": u["구분"], "층": str(u["번호"]).split("-")[0]}
+        if t in Cl:
+            r.update(_chart_one(Cl[t], Hi.get(t, Cl[t]), Lo.get(t, Cl[t]), Vo.get(t, pd.Series(dtype=float)), u["시장"] == "한국"))
+        rows.append(r)
+    T = pd.DataFrame(rows)
+    if "3달" in T:
+        T["업종 안 순위"] = T.groupby("층")["3달"].rank(ascending=False)
+        T["업종 안 수"] = T.groupby("층")["3달"].transform("count")
+    return T
+
+
+# ================= 바닥 찾기 그래프 7장 (turning.py에서 옮김)
+CTM_W = dict(BB=8, PC=0, RSI=3, BO=0)
+
+
+def ctm(D, k='SPX'):
+    c = D[k].dropna()
+    h = D[f'{k}_HIGH'].reindex(c.index).fillna(c) if f'{k}_HIGH' in D else c
+    l = D[f'{k}_LOW'].reindex(c.index).fillna(c) if f'{k}_LOW' in D else c
+    C, Hh, L = c.resample('W-FRI').last().dropna(), h.resample('W-FRI').max().dropna(), l.resample('W-FRI').min().dropna()
+    if len(C) < 110:
+        return pd.Series(dtype=float)
+    def pb(x, n):
+        m = C.rolling(n).mean(); s = C.rolling(n).std()
+        return ((x - (m - 2 * s)) / (4 * s)).clip(0, 1)
+    BB = pd.concat([pb(x, n) for n in (20, 50, 75, 100) for x in (Hh, L, C)], axis=1).mean(axis=1)
+    z = (C - C.shift(1)) / C.diff().rolling(100).std(); PC = ((z + 2) / 4).clip(0, 1)
+    d = C.diff(); up = d.clip(lower=0).ewm(alpha=1 / 14).mean(); dn = (-d.clip(upper=0)).ewm(alpha=1 / 14).mean(); RSI = up / (up + dn)
+    BO = pd.Series(np.where(C > Hh.shift(1).rolling(2).max(), 1.0, np.where(C < L.shift(1).rolling(2).min(), 0.0, 0.5)), index=C.index)
+    w = CTM_W; tw = sum(w.values())
+    return 100 * (w['BB'] * BB + w['PC'] * PC + w['RSI'] * RSI + w['BO'] * BO) / tw
+
+
+TURN_NAMES = ['QQQ:RSP 앵커드 VWAP', 'S&P 2023~2026 + CTM', 'S&P 1994~2002 + CTM', 'NVDA AVWAP·피보나치', 'S&P 1999~2000 이평 묶음',
+         'S&P 2026 이평 묶음', 'SPYG:BIL 일목', 'IWF:IWD 월봉 + 2016 추세선', 'MGK 주봉 + CTM-MGK']
+
+
+# 그림 2·3의 이평 19개(원본 범례 순서·색)
+MA19 = [(425, '#c0392b'), (235, '#8e1b3a'), (410, '#1e6b2e'), (225, '#7d7d7d'), (230, '#1c1f5c'), (125, '#a0a0a0'), (98, '#7b4a2b'), (159, '#d4a017'),
+        (190, '#9b8b6b'), (143, '#222222'), (208, '#5dade2'), (169, '#58d68d'), (137, '#2c3e50'), (100, '#8b0000'), (70, '#6c3483'), (121, '#9b59b6'),
+        (109, '#af7ac5'), (360, '#b9770e'), (64, '#c8a2c8')]
+
+
+TURN_THICK = {230: 1.6, 410: 1.4, 425: 1.4}
+
+
+def _real(r, s):
+    """주봉·월봉의 마지막 칸 이름을 실제 마지막 거래일로(11/26 의장 "27일이 오지 않았는데 27일 기준?").
+    W-FRI·ME로 묶으면 진행 중인 주(월)가 아직 오지 않은 금요일(말일) 날짜로 찍힘."""
+    if len(r) and len(s) and r.index[-1] > s.index[-1]:
+        r = r.rename(index={r.index[-1]: s.index[-1]})
+    return r
+
+
+def _wk(s, how='last'):
+    s = s.dropna()
+    return _real(getattr(s.resample('W-FRI'), how)().dropna(), s)
+
+
+def _raw(D, k):   # StockCharts 비율은 배당 고친 값(IWF:IWD 0.41·일목 값이 원본과 같음 확인) → 고친 값 그대로
+    return D[k]
+
+
+def _hlc(ax, C, H, L, color='#1c1f5c', w=2.0):
+    x = C.index
+    ax.vlines(x, L.reindex(x), H.reindex(x), color=color, lw=.7)
+    ax.hlines(C, x - pd.Timedelta(days=w), x + pd.Timedelta(days=w), color=color, lw=.7)
+
+
+CAL_A, CAL_B = 8.45, 0.935   # 11/22 원본 그림 16곳으로 맞춘 눈금(ctm_calib.py): 원본 ≈ 8.45 + 0.935 × 우리. 기준(30 등)은 우리 눈금 그대로(의장 승인).
+
+
+def _ctm_panel(ax, T, a, b, label):
+    for lo, hi, c in ((70, 100, '#d5f0d5'), (50, 70, '#e9f7e3'), (30, 50, '#fdfbe3'), (0, 30, '#fde4e4')):
+        ax.axhspan(lo, hi, color=c, lw=0)
+    for y in (30, 35, 40, 45, 50, 55):
+        ax.axhline(y, color='#555', lw=.5, ls=(0, (2, 2)))
+    z = T.loc[a:b]; ax.plot(z.index, z, color='k', lw=.9); ax.set_ylim(0, 100); ax.set_yticks([10, 30, 50, 70, 90])
+    ax.set_xlim(pd.Timestamp(a), pd.Timestamp(b) if b else z.index[-1] + pd.Timedelta(days=21)); ax.text(.005, .9, f'{label} {z.iloc[-1]:.2f}  (original-chart scale ~{CAL_A + CAL_B * z.iloc[-1]:.1f})', transform=ax.transAxes, fontsize=6.5)
+
+
+# 11/23 의장: 그림마다 밑에 "대상 값·기준선 값·닿음/돌파" 표 → 그림을 그리면서 같은 선으로 기록(TURN_ROWS), turn_draw()가 turn_lines.csv로 남김
+TURN_ROWS = []
+
+
+TOUCH = 1.0   # 선과 ±1% 안이면 '닿음'
+
+
+CROSS_N = 4   # 돌파는 돌파한 봉부터 4봉 동안(64·109주선 상태와 같은 규칙), 그 사이 같은 쪽에 있을 때
+
+
+def turn_state(P, S):
+    """대상 P와 기준선 S(같은 날짜 칸)로 상태: 상향 돌파 / 하향 돌파 / 위에서 닿음 / 아래에서 닿음 / 위 / 아래"""
+    x = pd.concat([P, S], axis=1, keys=['p', 's']).dropna()
+    if not len(x):
+        return None, None
+    up = x['p'] >= x['s']; gap = (x['p'].iloc[-1] / x['s'].iloc[-1] - 1) * 100
+    k = up.iloc[-(CROSS_N + 1):]
+    if len(k) > 1 and (k != k.iloc[-1]).any():
+        return ('상향 돌파' if up.iloc[-1] else '하향 돌파'), gap
+    if abs(gap) <= TOUCH:
+        return ('위에서 닿음' if up.iloc[-1] else '아래에서 닿음'), gap
+    return ('위' if up.iloc[-1] else '아래'), gap
+
+
+def _rec(n, who, P, line, S, fmt='{:,.2f}'):
+    """기준선 S는 Series(이평·VWAP 등) 또는 숫자(피보·CTM 30 등). CTM은 점수라 차이를 '점'으로."""
+    P = P.dropna()
+    if not isinstance(S, pd.Series):
+        S = pd.Series(float(S), index=P.index)
+    st_, gap = turn_state(P, S)
+    sv = S.reindex(P.index).dropna()
+    if who.startswith('CTM'):
+        gap_s = f'{P.iloc[-1] - sv.iloc[-1]:+.1f}점' if len(sv) else ''
+    else:
+        gap_s = '' if gap is None else f'{gap:+.1f}%'
+    TURN_ROWS.append({'그림': n, '기준일': str(P.index[-1].date()), '대상': who, '대상 값': fmt.format(P.iloc[-1]), '기준선': line,
+                 '선 값': fmt.format(sv.iloc[-1]) if len(sv) else '', '차이': gap_s, '상태': st_})
+
+
+def _avwap(P, V, a):
+    return ((P * V).loc[a:].cumsum() / V.loc[a:].cumsum())
+
+
+def _save(fig, out, n):
+    fig.savefig(f'{out}/turn_{n}.png', dpi=110, bbox_inches='tight'); plt.close(fig)
+
+
+# 1 ── QQQ:RSP 일봉 + 앵커드 VWAP 7개(원본 범례 순서·색). 앵커는 원본 선이 시작하는 자리(비율의 저점·고점).
+QR_ANCHORS = [('2020-09-01', '#1f3a93'), ('2022-12-28', '#8b0000'), ('2023-05-31', '#29a9e0'), ('2023-08-11', '#f07f1a'),
+              ('2019-01-29', '#7d3c98'), ('2021-11-30', '#5b2c6f'), ('2023-01-05', '#e0306e')]
+
+
+def fig1(D, out):
+    x = pd.concat([_raw(D, 'QQQ'), _raw(D, 'RSP'), D['QQQ_VOL']], axis=1, keys=['q', 'r', 'v']).dropna()
+    R = x['q'] / x['r']; z = R.loc['2017-01-01':]
+    fig, ax = plt.subplots(figsize=(11, 5.6)); ax.plot(z.index, z, color='k', lw=.8, label=f'QQQ:RSP (Daily) {R.iloc[-1]:.2f}')
+    for a, c in QR_ANCHORS:
+        t = R.loc[a:].index[0]; s = _avwap(R, x['v'], t); ax.plot(s.index, s, color=c, lw=1.1, label=f'Anchored VWAP {s.iloc[-1]:.2f}')
+        _rec(1, 'QQQ:RSP', R, f'앵커드 VWAP({t:%Y-%m-%d})', s.reindex(R.index), '{:.3f}')
+    pk = R.loc['2020-06':'2021-06'].max(); _rec(1, 'QQQ:RSP', R, '2021 고점선', pk, '{:.3f}'); ax.axhline(pk, color='#1f5fbf', lw=1.6, ls=(0, (6, 3))); ax.text(z.index[-1], pk, f' {pk:.2f}', va='bottom', fontsize=6.5)
+    ax.set_yscale('log'); ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:.2f}')); ax.yaxis.set_minor_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:.2f}')); ax.yaxis.tick_right()
+    ax.set_title(f'QQQ:RSP - Invesco QQQ Trust/Invesco S&P 500 Equal Weight ETF   {R.index[-1]:%d-%b-%Y}', loc='left', fontsize=8)
+    ax.legend(loc='upper left', fontsize=6, framealpha=.9); ax.text(.45, .06, 'NASDAQ 100 vs. EQ-WT S&P 500', transform=ax.transAxes, color='#1f5fbf', fontsize=12, weight='bold')
+    _save(fig, out, 1)
+
+
+def _ma_ctm(D, out, n, a, b, title, sub, notes=()):
+    c, h, l = D['SPX'], D.get('SPX_HIGH', D['SPX']), D.get('SPX_LOW', D['SPX'])
+    C, H, L = _wk(c), _wk(h.fillna(c), 'max'), _wk(l.fillna(c), 'min'); T = ctm(D, 'SPX')
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(11, 6.2), gridspec_kw={'height_ratios': [3.3, 1]}, sharex=True)
+    z = slice(a, b); _hlc(ax, C.loc[z], H.loc[z], L.loc[z])
+    for p, col in MA19:
+        m = C.rolling(p).mean().loc[z]; ax.plot(m.index, m, color=col, lw=TURN_THICK.get(p, .6), ls='-' if p in TURN_THICK else (0, (1, 1.2)), label=f'MA({p}) {m.iloc[-1]:.2f}')
+        _rec(n, 'S&P 주봉', C.loc[z], f'{p}주선', C.rolling(p).mean().loc[z])
+    for y in (30, 50):
+        _rec(n, 'CTM-$SPX', T.loc[a:b], f'CTM {y}', y)
+    if n == 3: ax.set_yscale('log')
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:,.0f}')); ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter()); ax.yaxis.tick_right()
+    lo = min(L.loc[z].min(), C.rolling(230).mean().loc[z].min()) * .97; ax.set_ylim(lo, H.loc[z].max() * 1.03)
+    ax.legend(loc='upper left', fontsize=5, ncol=1, framealpha=.85, handlelength=1.5)
+    ax.text(.12, .9, title, transform=ax.transAxes, fontsize=13, weight='bold'); ax.text(.12, .84, sub, transform=ax.transAxes, fontsize=8, weight='bold')
+    for t, y, s, col in notes:
+        ax.annotate(s, (pd.Timestamp(t), y), fontsize=7, color=col, weight='bold', bbox=dict(fc='w', ec='#888', lw=.5))
+    ax.set_title(f'$SPX S&P 500 Large Cap Index (Weekly) {C.loc[z].iloc[-1]:.2f}   {C.loc[z].index[-1]:%d-%b-%Y}', loc='left', fontsize=8)
+    _ctm_panel(bx, T, a, b, 'CTM-$SPX'); fig.tight_layout(h_pad=.2); _save(fig, out, n)
+
+
+def fig2(D, out):
+    _ma_ctm(D, out, 2, '2023-01-01', None, 'S&P 500 2023-2026', 'COMPARE TO 1994-2002 PERIOD')
+
+
+# 4 ── NVDA 주봉 + 앵커드 VWAP 7개(원본 값과 맞춘 앵커, 대표가격 (H+L+C)/3) + 피보나치(2022 저점 → 이번 고점)
+NV_ANCHORS = [('2021-11-04', '#1f3a93', '-'), ('2022-09-15', '#8b0000', '-'), ('2023-08-25', '#29a9e0', '-'), ('2023-08-03', '#f07f1a', '-'),
+              ('2023-10-20', '#5b2c6f', '-'), ('2025-01-06', '#7d3c98', ':'), ('2025-03-26', '#e0306e', ':')]
+
+
+def fig4(D, out):
+    x = D[['NVDA', 'NVDA_VOL', 'NVDA_HIGH', 'NVDA_LOW']].dropna(); x = x[x['NVDA_VOL'] > 0]
+    P = (x['NVDA_HIGH'] + x['NVDA_LOW'] + x['NVDA']) / 3; C = _wk(x['NVDA']); z = C.loc['2021-01-01':]
+    fig, ax = plt.subplots(figsize=(11, 5.4)); ax.plot(z.index, z, color='k', lw=.9, label=f'NVDA (Weekly) {C.iloc[-1]:.2f}')
+    for a, c, ls in NV_ANCHORS:
+        s = _wk(_avwap(P, x['NVDA_VOL'], a)); ax.plot(s.index, s, color=c, lw=1.2 if ls == '-' else .8, ls=ls, label=f'Anchored VWAP {s.iloc[-1]:.2f}')
+        _rec(4, 'NVDA 주봉', C, f'앵커드 VWAP({a})', s.reindex(C.index))
+    lo, lt = C.loc['2022-06':'2023-01'].min(), C.loc['2022-06':'2023-01'].idxmin(); hi = C.loc['2023':].max()   # 원본 피보는 주봉 종가
+    ax.axvspan(pd.Timestamp('2022-07-01'), lt, color='#ddd', alpha=.6)
+    for r in (0, .382, .5, .618, 1):
+        y = hi - (hi - lo) * r; ax.hlines(y, pd.Timestamp('2022-07-01'), lt, color='k', lw=.8); ax.text(lt, y, f'{r * 100:.2f}%', fontsize=6, ha='right', va='bottom')
+        _rec(4, 'NVDA 주봉', C, f'피보 {r * 100:.1f}%', y)
+        if r in (.5, .618):
+            ax.axhline(y, color='#1f5fbf', lw=1.8, ls=(0, (5, 3))); ax.text(z.index[-1] + pd.Timedelta(days=30), y, f'{y:.2f}', fontsize=7, va='bottom')
+    ax.set_yscale('log'); ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:.0f}')); ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter()); ax.yaxis.tick_right()
+    ax.set_xlim(pd.Timestamp('2021-01-01'), z.index[-1] + pd.Timedelta(days=160))
+    ax.legend(loc='upper left', fontsize=6, framealpha=.9); ax.text(.6, .12, 'NVDA 2021-2026\nWEEKLY AWAPS & FIBS', transform=ax.transAxes, fontsize=13, weight='bold')
+    ax.set_title(f'NVDA - NVIDIA Corp.   {C.index[-1]:%d-%b-%Y}', loc='left', fontsize=8); _save(fig, out, 4)
+
+
+CL6 = [(50, '#1f3a93'), (55, '#a93226'), (60, '#0b5a35'), (65, '#d63384'), (70, '#9b59b6'), (75, '#e67e22')]
+
+
+def _cluster(D, out, n, a, b, title, notes=(), fib=None):
+    C = _wk(D['SPX']); z = C.loc[a:b]
+    fig, ax = plt.subplots(figsize=(11, 5.2)); ax.plot(z.index, z, color='k', lw=1, label=f'$SPX (Weekly) {z.iloc[-1]:.2f}')
+    for p, c in CL6:
+        m = C.rolling(p).mean().loc[a:b]; ax.plot(m.index, m, color=c, lw=1.1, label=f'MA({p}) {m.iloc[-1]:.2f}')
+        _rec(n, 'S&P 주봉', z, f'{p}주선', C.rolling(p).mean().loc[a:b])
+    _rec(n, 'S&P 주봉', z, '110주선', C.rolling(110).mean().loc[a:b])
+    m = C.rolling(110).mean().loc[a:b]; ax.plot(m.index, m, color='#8b0000', lw=1.1, ls=(0, (1, 1.5)), label=f'MA(110) {m.iloc[-1]:.2f}')
+    if fib:
+        lo, hi = fib
+        for r in (0, .382, .5, .618, 1):
+            y = hi - (hi - lo) * r; _rec(n, 'S&P 주봉', z, f'피보 {r * 100:.1f}%', y); ax.axhline(y, color='#777', lw=.6, ls=(0, (2, 2)), xmin=.82); ax.text(z.index[int(len(z) * .83)], y, f'{r * 100:.1f}%: {y:.2f}', fontsize=6, color='#555')
+    for t, y, s, col in notes:
+        ax.annotate(s, (pd.Timestamp(t), y), fontsize=8, color=col, weight='bold', bbox=dict(fc='w', ec='#888', lw=.5))
+    ax.yaxis.tick_right(); ax.legend(loc='upper left', fontsize=6, framealpha=.9)
+    ax.text(.03 if not fib else .2, .06 if not fib else .86, title, transform=ax.transAxes, fontsize=14, weight='bold')
+    ax.set_title(f'$SPX S&P 500 Large Cap Index   {z.index[-1]:%d-%b-%Y}', loc='left', fontsize=8); _save(fig, out, n)
+
+
+def fig6(D, out):
+    C = _wk(D['SPX']); lo = C.loc['2026-02':'2026-05'].min(); hi = C.loc['2026-03':].max()   # 주봉 종가
+    _cluster(D, out, 6, '2023-11-24', None, 'S&P 500 SAME CHART TODAY', fib=(lo, hi))
+
+
+def _turn_ichi(C, H, L):
+    mid = lambda n: (H.rolling(n).max() + L.rolling(n).min()) / 2
+    return mid(9), mid(26), ((mid(9) + mid(26)) / 2).shift(26), mid(52).shift(26)
+
+
+def _cloud(ax, C, H, L, a, b, freq):
+    ten, kij, A, B = _turn_ichi(C, H, L)
+    ext = pd.date_range(C.index[-1], periods=27, freq=freq)[1:]   # 구름은 26칸 앞까지
+    mid = lambda n: (H.rolling(n).max() + L.rolling(n).min()) / 2
+    fA = ((mid(9) + mid(26)) / 2).iloc[-26:]; fB = mid(52).iloc[-26:]; fA.index = ext[:26]; fB.index = ext[:26]
+    A2, B2 = pd.concat([A, fA]).loc[a:b], pd.concat([B, fB]).loc[a:b]
+    ax.fill_between(A2.index, A2, B2, where=A2 >= B2, color='#9fd89f', alpha=.55, lw=0, interpolate=True)
+    ax.fill_between(A2.index, A2, B2, where=A2 < B2, color='#f4a6a6', alpha=.55, lw=0, interpolate=True)
+    lag = C.shift(-26).loc[a:b]
+    ax.plot(ten.loc[a:b].index, ten.loc[a:b], color='#1f3a93', lw=.8); ax.plot(kij.loc[a:b].index, kij.loc[a:b], color='#8b0000', lw=.8)
+    ax.plot(lag.index, lag, color='#0b5a35', lw=.7)
+    return ten, kij, A2, B2
+
+
+def fig7(D, out):
+    g = _raw(D, 'SPYG').dropna(); b = _raw(D, 'BIL').reindex(g.index).ffill(); R = (g / b).dropna()
+    C, H, L = _wk(R), _wk(R, 'max'), _wk(R, 'min'); a, e = '2021-05-01', C.index[-1] + pd.Timedelta(days=200)
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(11, 6), gridspec_kw={'height_ratios': [3, 1.1]}, sharex=True)
+    ten, kij, A2, B2 = _cloud(ax, C, H, L, a, e, 'W-FRI'); z = C.loc[a:]
+    for nm_, L_ in (('전환선', ten), ('기준선', kij), ('구름 위끝', pd.concat([A2, B2], axis=1).max(axis=1)), ('구름 아래끝', pd.concat([A2, B2], axis=1).min(axis=1))):
+        _rec(7, 'SPYG:BIL 주봉', z, f'일목 {nm_}', L_.reindex(z.index), '{:.3f}')
+    ax.plot(z.index, z, color='k', lw=1.1, label=f'SPYG:BIL (Weekly) {C.iloc[-1]:.3f}')
+    ax.plot([], [], color='#0b5a35', label=f'ICHIMOKU(9,26,52) {ten.iloc[-1]:.3f}, {kij.iloc[-1]:.3f}, {A2.dropna().iloc[-1]:.3f}, {B2.dropna().iloc[-1]:.3f}')
+    ax.yaxis.tick_right(); ax.legend(loc='upper left', fontsize=6); ax.text(.45, .9, 'LC GROWTH vs. 1-3 MONTH T-BILLS', transform=ax.transAxes, fontsize=13, weight='bold')
+    ax.set_title(f'SPYG:BIL SPDR S&P 500 Growth ETF/SPDR Bloomberg 1-3 Month T-Bill ETF   {C.index[-1]:%d-%b-%Y}  (inverted BIL:SPYG = {1 / C.iloc[-1]:.3f})', loc='left', fontsize=8)
+    s = _wk(D['SPX']).loc[a:]; bx.plot(s.index, s, color='k', lw=.9); bx.yaxis.tick_right(); bx.text(.005, .85, f'$SPX {s.iloc[-1]:.2f}', transform=bx.transAxes, fontsize=6.5)
+    bx.set_xlim(pd.Timestamp(a), e); fig.tight_layout(h_pad=.2); _save(fig, out, 7)
+
+
+def fig8(D, out):
+    R = (_raw(D, 'IWF') / _raw(D, 'IWD')).dropna()
+    C, H, L = (_real(getattr(R.resample('ME'), f)(), R.dropna()) for f in ('last', 'max', 'min'))
+    a, e = '2014-01-01', '2029-06-30'
+    fig, ax = plt.subplots(figsize=(11, 5.4)); ten, kij, A2, B2 = _cloud(ax, C, H, L, a, e, 'ME')
+    z = slice(a, None); up = C >= C.shift(1)
+    for m, col in ((up, 'k'), (~up, '#c0392b')):
+        cc = C.loc[z][m.loc[z]]; _hlc(ax, cc, H.reindex(cc.index), L.reindex(cc.index), color=col, w=9)
+    t1, t2 = L.loc['2015-01':'2016-12'].idxmin(), L.loc['2022-01':'2023-12'].idxmin(); k = (L[t2] - L[t1]) / (t2 - t1).days
+    xs = pd.date_range(t1, e, freq='ME'); ax.plot(xs, L[t1] + k * (xs - t1).days, color='#1f3cd1', lw=2)
+    cz = C.loc[z]
+    for nm_, L_ in (('전환선', ten), ('기준선', kij), ('구름 위끝', pd.concat([A2, B2], axis=1).max(axis=1)), ('구름 아래끝', pd.concat([A2, B2], axis=1).min(axis=1))):
+        _rec(8, 'IWF:IWD 월봉', cz, f'일목 {nm_}', L_.reindex(cz.index), '{:.3f}')
+    _rec(8, 'IWF:IWD 월봉', cz, '2016 추세선', pd.Series(L[t1] + k * (cz.index - t1).days, index=cz.index), '{:.3f}')
+    ax.annotate('BEAR MARKET ENDS', (t2, L[t2]), xytext=(pd.Timestamp('2024-06-01'), L[t2] * .82), fontsize=12, color='#1f3cd1', weight='bold',
+                bbox=dict(fc='w', ec='#888'), arrowprops=dict(arrowstyle='-', color='#888'))
+    ax.text(.03, .85, 'GROWTH vs. VALUE\nMONTHLY', transform=ax.transAxes, fontsize=14, color='#1f3cd1', weight='bold'); ax.yaxis.tick_right()
+    ax.set_xlim(pd.Timestamp(a), pd.Timestamp(e))
+    ax.set_title(f'IWF:IWD iShares Russell 1000 Growth ETF/iShares Russell 1000 Value ETF (Monthly) {C.iloc[-1]:.2f}   ICHIMOKU(9,26,52) '
+                 f'{ten.iloc[-1]:.2f}, {kij.iloc[-1]:.2f}, {A2.dropna().iloc[-1]:.2f}, {B2.dropna().iloc[-1]:.2f}   {R.index[-1]:%d-%b-%Y}', loc='left', fontsize=8)
+    _save(fig, out, 8)
+
+
+MGK_MA = [(80, '#a93226', '-'), (90, '#a93226', ':'), (100, '#0b5a35', '-'), (110, '#0b5a35', ':'), (120, '#1c1f5c', '-'), (130, '#1c1f5c', ':')]
+
+
+def fig9(D, out):
+    c = D['MGK'].dropna(); C = _wk(c); T = ctm(D, 'MGK'); a = '2017-01-01'
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(11, 6.2), gridspec_kw={'height_ratios': [3.3, 1]}, sharex=True)
+    z = C.loc[a:]; ax.plot(z.index, z, color='#1c1f5c', lw=1, label=f'MGK (Weekly) {C.iloc[-1]:.2f}')
+    for p, col, ls in MGK_MA:
+        m = C.rolling(p).mean().loc[a:]; ax.plot(m.index, m, color=col, lw=.9, ls=ls, label=f'MA({p}) {m.iloc[-1]:.2f}')
+        _rec(9, 'MGK 주봉', z, f'{p}주선', C.rolling(p).mean().loc[a:])
+    t1, t2 = C.loc['2022-06':'2023-03'].idxmin(), C.loc['2025-03':'2025-05'].idxmin(); k = (C[t2] - C[t1]) / (t2 - t1).days
+    xs = pd.date_range(t1, z.index[-1] + pd.Timedelta(days=60), freq='W-FRI'); ax.plot(xs, C[t1] + k * (xs - t1).days, color='#1f3cd1', lw=2.2)
+    _rec(9, 'MGK 주봉', z, '2022~2025 저점 추세선', pd.Series(C[t1] + k * (z.index - t1).days, index=z.index).where(z.index >= t1))
+    for (l0, l1), (h0, h1), x0 in ((('2020-02', '2020-04'), ('2021-06', '2022-01'), '2020-03-01'), (('2022-09', '2023-01'), ('2024-06', '2025-03'), '2022-12-01'),
+                                   (('2025-03', '2025-05'), ('2025-06', None), '2025-04-01')):
+        lo, hi = C.loc[l0:l1].min(), C.loc[h0:h1].max()   # 원본 피보는 주봉 종가
+        for r in (0, .382, .5, .618, 1):
+            y = hi - (hi - lo) * r; ax.hlines(y, pd.Timestamp(x0), pd.Timestamp(x0) + pd.Timedelta(days=640), color='#1c1f5c', lw=.8)
+            if x0 == '2025-04-01':
+                _rec(9, 'MGK 주봉', z, f'피보(2025) {r * 100:.1f}%', y)
+            ax.text(pd.Timestamp(x0) + pd.Timedelta(days=640), y, f'{r * 100:.1f}%: {y:.2f}', fontsize=5.5, ha='right', va='bottom', color='#444')
+    ax.set_yscale('log'); ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:.0f}')); ax.yaxis.set_minor_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:.0f}' if v in (15, 25, 35, 45, 55, 65, 75, 85) else '')); ax.yaxis.tick_right()
+    ax.legend(loc='upper left', fontsize=6, framealpha=.9); ax.text(.1, .62, 'MGK (HEAVY MAG 7)\nWEEKLY 2017-2026', transform=ax.transAxes, fontsize=13, weight='bold')
+    ax.set_title(f'MGK Vanguard Mega Cap Growth ETF   {C.index[-1]:%d-%b-%Y}', loc='left', fontsize=8)
+    for y in (30, 50):
+        _rec(9, 'CTM-MGK', T.loc[a:], f'CTM {y}', y)
+    _ctm_panel(bx, T, a, None, 'CTM-MGK'); bx.set_xlim(pd.Timestamp(a), z.index[-1] + pd.Timedelta(days=60)); fig.tight_layout(h_pad=.2); _save(fig, out, 9)
+
+
+TURN_FIGS = {1: fig1, 2: fig2, 4: fig4, 6: fig6, 7: fig7, 8: fig8, 9: fig9}   # 3·5는 1994~2002년(우리 DB 밖) → 비교 그림
+
+
+def turn_draw(D, out):
+    """그림 7개. 하나가 실패(자료 결측)해도 나머지는 그린다."""
+    os.makedirs(out, exist_ok=True); D = D.sort_index(); res = {}; TURN_ROWS.clear()
+    for i, f in TURN_FIGS.items():
+        try:
+            f(D, out); res[i] = '그림'
+        except Exception as e:   # noqa: BLE001
+            plt.close('all'); res[i] = f'결측: {str(e)[:120]}'
+    return res, pd.DataFrame(TURN_ROWS)
+
+
+# ================= 화면 조각·블록 실행
+def turning_input(L):
+    """바닥 찾기 그래프 입력 (바닥 찾기 그래프가 쓰는 칸 이름)"""
+    W = L[L["항목"].isin(PRICE)].pivot_table(index="날짜", columns=["티커", "항목"], values="값", aggfunc="last").sort_index()
+    D = pd.DataFrame(index=W.index)
+    for t, k in (("^GSPC", "SPX"), ("QQQ", "QQQ"), ("RSP", "RSP"), ("NVDA", "NVDA"), ("SPYG", "SPYG"), ("BIL", "BIL"),
+                 ("IWF", "IWF"), ("IWD", "IWD"), ("MGK", "MGK")):
+        for it, suf in (("종가", ""), ("고가", "_HIGH"), ("저가", "_LOW"), ("거래량", "_VOL")):
+            if (t, it) in W:
+                D[k + suf] = W[(t, it)]
+    return D
+
+
+def section_chart(T, figs, lines, cc=None, rr=None):
+    cols = ["이름", "티커"] + [n for n, *_ in CHART]
+    up5 = int((T.get("5개월선 대비", pd.Series(dtype=float)) > 0).sum())
+    have5 = int(T.get("5개월선 대비", pd.Series(dtype=float)).notna().sum())
+
+    def hi(c, x):
+        if c == "RSI(14일)":
+            return "up" if x <= 30 else ("dn" if x >= 70 else "")
+        if c == "스토캐스틱(14·3일)":
+            return "up" if x <= 20 else ("dn" if x >= 80 else "")
+        if c == "볼린저 밴드 위치":
+            return "up" if x < 0 else ("dn" if x > 1 else "")
+        if c in ("MACD(12·26·9일)", "50일선 − 200일선", "5개월선 대비", "OBV 20일 변화", "장기선 대비 (미국 150일·한국 120일)", "200일선 대비"):
+            return "up" if x > 0 else "dn"
+        return ""
+    fmt = {"볼린저 밴드 위치": "{:.2f}", "업종 안 순위": "{:.0f}", "MACD(12·26·9일)": "{:.2f}"}
+    TITLE = {1: "1. QQQ:RSP 앵커드 VWAP", 2: "2. S&P500 2023~2026 + CTM", 4: "3. NVDA 앵커드 VWAP·피보나치", 6: "4. S&P500 이동평균 묶음 (지금)",
+             7: "5. SPYG:BIL 일목", 8: "6. IWF:IWD 월봉 + 2016 추세선", 9: "7. MGK 주봉 + CTM-MGK"}
+    def near(z):
+        """11/23 대표님 "너무 복잡하지 않게": 돌파·닿은 선 + 바로 위·아래 선만 (대상마다)"""
+        out = []
+        for _, g_ in z.groupby("대상", sort=False):
+            gap = pd.to_numeric(g_["차이"].astype(str).str.replace("%", "").str.replace("점", ""), errors="coerce")
+            keep = g_["상태"].astype(str).str.contains("돌파|닿음")
+            up, dn = gap[gap > 0], gap[gap < 0]
+            if len(up):
+                keep |= g_.index == up.idxmin()
+            if len(dn):
+                keep |= g_.index == dn.idxmax()
+            out.append(g_[keep])
+        return pd.concat(out) if out else z.iloc[:0]
+    g = ""
+    for i in (1, 2, 4, 6, 7, 8, 9):
+        g += f"<h4>{TITLE[i]}</h4>" + (P.img(figs[i], TITLE[i]) if figs.get(i) else "<div class='ts-note'>결측: 이 그래프에 쓸 자료가 비어 그리지 못했습니다.</div>")
+        if lines is not None and len(lines):
+            z = near(lines[lines["그림"] == i])
+            if len(z):
+                g += P.table(z, ["대상", "대상 값", "기준선", "선 값", "차이", "상태", "기준일"], hi=None)
+        if i == 2:
+            g += "<h4>2-1. 비교: S&P500 1994~2002 + CTM (닷컴 붕괴)</h4>" + P.img(figs.get("2-1"), "2-1")
+        if i == 6:
+            g += "<h4>4-1. 비교: S&P500 1999~2000 이동평균 묶음</h4>" + P.img(figs.get("4-1"), "4-1")
+    # 차트 센터 = 종목 보고서 (ChartCenter.py·ui/chartcenter.js, 해석 글·큰 그래프 포함) → 맨 아래 회의용 바닥 찾기 그래프 (대표님 12/16 21:51)
+    if rr:
+        js, summ = rr
+        top = ("<div id='chartcenter'><div class='rlist'></div><div class='rbody'></div></div>"
+               f"<script type='application/json' id='chartcenterdata'>{js}</script>")
+    else:
+        top = "<div class='ts-note'>결측: 오늘 차트 센터 종목 보고서 계산이 안 되어 싣지 못했습니다. 클로드에게 알림이 갔습니다.</div>"
+    body = (top + "<h4 style='font-size:1.25rem;margin-top:40px'>회의용 · 바닥 찾기 그래프 7장</h4>"
+            + "<div class='ts-note'>2-1·4-1은 혼자 보는 기준이 아니라 바로 위 그래프와 비교하는 그림입니다. "
+              "우리 DB가 2016년부터라 1994~2002년은 다시 그릴 수 없어 그때 받은 그림을 그대로 둡니다.</div>" + g)
+    card = P.card(4, "Chart Center", f"{up5}", f"/{have5}", "5개월선 위 종목 수 (미국·한국)",
+                  [("바닥 찾기 그래프", f"{sum(1 for i in (1, 2, 4, 6, 7, 8, 9) if figs.get(i))} / 7장 그림")])
+    return P.section(4, "Chart Center", body), card
+
+
+def chart_center(U, L):
+    """차트 센터 종목 보고서 (ChartCenter.py). 안 되면 None — 그 칸만 비우고 알림"""
+    try:
+        js, summ, miss = report(U, L)
+    except Exception as e:   # noqa: BLE001
+        MISS.append(f"차트 센터 종목 보고서: 계산 못 함 ({type(e).__name__}: {str(e)[:150]})")
+        WARN.append(f"차트 센터 종목 보고서: {type(e).__name__}: {str(e)[:150]}")
+        return None
+    MISS.extend(miss)
+    WARN.extend(m for m in miss if "오류" in m or "가격 자료 없음" in m)   # 상장 직후 짧은 종목은 알림 아님
+    return js, summ
+
+
+def run(ctx):
+    U, L = ctx["U"], ctx["L"]
+    T = chart(U, ctx["Cl"], ctx["Hi"], ctx["Lo"], ctx["Vo"])
+    tb = safe("바닥 찾기 그래프", turn_draw, turning_input(L), "그림_오늘")
+    figs, lines = {}, None
+    if tb:
+        res, lines = tb
+        for i, r in res.items():
+            if r == "그림":
+                figs[i] = base64.b64encode(open(f"그림_오늘/turn_{i}.png", "rb").read()).decode()
+            else:
+                MISS.append(f"바닥 찾기 그래프 {i}: {r}")
+    here = os.path.dirname(os.path.abspath(__file__))
+    for k, f in (("2-1", "비교_2-1_닷컴붕괴_1994-2002.png"), ("4-1", "비교_4-1_2000년_이평묶음.png")):
+        figs[k] = base64.b64encode(open(os.path.join(here, "그림", f), "rb").read()).decode()
+    t = time.time()
+    ccv = chart_center(U, L)   # 종목 보고서: 안 되면 그 칸만 비움
+    print(f"[시간] 차트 센터 종목 보고서 {time.time() - t:.1f}초", flush=True)
+    section, card = section_chart(T, figs, lines, None, ccv)
+    return {"key": "4", "section": section, "card": card,
+            "pages": {"no": 4, "name": "Chart Center", "url": "", "pages": [figs[i] for i in (1, 2, "2-1", 4, 6, "4-1", 7, 8, 9) if figs.get(i)]}}

@@ -75,181 +75,181 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
 .lw .lwb{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}.lw .lwb b{display:block;font-size:1.8rem;font-weight:800;color:#0f172a;line-height:1.15}
 .lw .lwb span{font-size:.8rem;color:#64748b}.lw .lwb small{display:block;font-size:.8rem;color:#64748b}
 .lwrow{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
-/* Dojima Ran 화면 (ran.js, 대표님 12/14 19:17): 리서치 보고서 형식. 오름 빨강·내림 파랑 */
-#ran{--up:#e0313b;--dn:#1f5fd6;color:#111}
-#ran .rlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:0 0 18px}
-#ran .rg{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-#ran .rgt{font-weight:800;font-size:.85rem;margin-bottom:6px}
-#ran .rgb{display:flex;flex-wrap:wrap;gap:6px}
-#ran .rgb button{border:1px solid #e2e6ec;background:#fff;border-radius:8px;padding:5px 8px;font-size:.78rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
-#ran .rgb button.on{background:#111;color:#fff;border-color:#111}
-#ran .rgb button.x{color:#cbd5e1}
-#ran .rgb .no{font-size:.68rem;color:#94a3b8}
-#ran .rgb i{font-style:normal;font-size:.65rem;border-radius:4px;padding:1px 4px;background:#eef0f3;color:#475569}
-#ran .rgb i.s2{background:#fde2e4;color:#b91c1c}#ran .rgb i.s4{background:#dbe7fb;color:#1d4ed8}
-#ran .rgb b.op{font-size:.62rem;background:#111;color:#fff;border-radius:4px;padding:1px 4px}
-#ran .rbody{background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow:hidden;padding:0 0 24px}
-#ran .rhd{background:#111;color:#fff;padding:26px 26px 20px}
-#ran .rhd .k{font-size:.72rem;letter-spacing:.03em;color:#bbb;font-weight:600}
-#ran .rhd h2{font-size:1.75rem;line-height:1.25;margin:8px 0 14px;font-weight:800;color:#fff}
-#ran .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));border-top:1px solid #444}
-#ran .kp div{padding:12px 12px 2px 0}#ran .kp b{display:block;font-size:1.6rem;font-weight:800;line-height:1.15}#ran .kp span{font-size:.72rem;color:#bbb}
-#ran .rnav{position:sticky;top:0;z-index:4;background:#fff;border-bottom:1px solid #e4e4e4;display:flex;gap:16px;overflow-x:auto;padding:10px 26px;font-size:.8rem}
-#ran .rnav a{cursor:pointer;white-space:nowrap;color:#111}#ran .rnav a:hover{text-decoration:underline}
-#ran section{padding:0 26px}
-#ran section h3{font-size:1.35rem;font-weight:800;margin:26px 0 2px;padding-top:12px;border-top:4px solid #111}
-#ran section .sub{color:#666;font-size:.8rem;margin:0 0 12px}
-#ran section p{font-size:.92rem;line-height:1.75;margin:10px 0;max-width:900px}
-#ran .g2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.2fr);gap:16px}
-#ran .g2e{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
-@media(max-width:900px){#ran .g2,#ran .g2e{grid-template-columns:minmax(0,1fr)}}
-#ran .rc{background:#fbfbfd;border:1px solid #e4e4e4;padding:10px 10px 6px}
-#ran .ct{font-weight:700;font-size:.82rem;margin-bottom:6px}#ran .cn{color:#666;font-size:.75rem;margin-top:6px;line-height:1.55}
-#ran .btns{display:flex;gap:6px;margin:0 0 8px}#ran .btns button{font-size:.75rem;border:1px solid #e4e4e4;background:#fff;padding:5px 11px;cursor:pointer}#ran .btns button.on{background:#111;color:#fff}
-#ran .verd{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));border-top:1px solid #e4e4e4;border-left:1px solid #e4e4e4}
-#ran .v{border-right:1px solid #e4e4e4;border-bottom:1px solid #e4e4e4;padding:10px 12px}
-#ran .v .l{font-size:.72rem;color:#666}#ran .v .s{font-size:1.1rem;font-weight:800;margin:2px 0}#ran .v .r{font-size:.72rem;line-height:1.5;color:#333}
-#ran .v .s.up{color:var(--up)}#ran .v .s.dn{color:var(--dn)}#ran .v .s.nt{color:#666}
-#ran .op{border-left:5px solid #111;padding:4px 0 4px 16px;margin:16px 0}#ran .op .h{font-weight:800}#ran .op .mt{font-size:.75rem;color:#666;margin:2px 0 4px}
-#ran .lim{border-left:5px solid #e4002b;padding:4px 0 4px 16px;margin:12px 0}#ran .lim p{font-size:.88rem}
-#ran .scroll{overflow-x:auto}#ran table{border-collapse:collapse;width:100%;font-size:.78rem;background:#fff}
-#ran th,#ran td{border-bottom:1px solid #eee;padding:6px 8px;text-align:right;white-space:nowrap}#ran th{color:#666;font-weight:600}
-#ran th:first-child,#ran td:first-child,#ran td.l{text-align:left}
-#ran .pos{color:var(--up)}#ran .neg{color:var(--dn)}
-#ran .rmsg{padding:20px 26px;color:#475569}
-/* 堂島 蘭 화면 다듬기 (대표님 12/15 04:12~04:17: 글자 작게, 숫자 나열 빼고, 강조 구절·지표 색 꼬리표, 목록은 이름만) */
-#ran{font-family:Pretendard,'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif;font-size:13.5px;letter-spacing:-.01em}
-#ran .rlist{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
-#ran .rg{box-shadow:none;border:1px solid #e6e8ec;border-radius:10px;padding:8px 10px}
-#ran .rgt{font-size:.7rem;font-weight:600;color:#8a8f98;letter-spacing:.04em;margin-bottom:4px}
-#ran .rgb{gap:2px}
-#ran .rgb button{border:0;background:none;border-radius:6px;padding:3px 7px;font-size:.8rem;color:#1a1d23}
-#ran .rgb button:hover{background:#f0f2f5}#ran .rgb button.on{background:#1a1d23;color:#fff}#ran .rgb button.x{color:#c3c7cf}
-#ran .rbody{box-shadow:none;border:1px solid #e6e8ec;border-radius:12px}
-#ran .rhd2{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:18px 24px 12px;border-bottom:1px solid #eef0f3}
-#ran .rhd2 .rn{font-size:1.15rem;font-weight:700;margin-right:8px}#ran .rhd2 .rt{font-size:.75rem;color:#8a8f98}
-#ran .rhd2 .rp b{font-size:1.15rem;font-weight:700}#ran .rhd2 .rp span{font-size:.82rem;margin-left:4px}#ran .rhd2 .rd{display:block;text-align:right;color:#8a8f98!important;font-size:.72rem!important}
-#ran .rnav{font-size:.75rem;padding:8px 24px;gap:14px}
-#ran section{padding:0 24px}
-#ran section h3{font-size:1rem;font-weight:700;margin:20px 0 4px;padding-top:10px;border-top:2px solid #1a1d23;font-family:inherit}
-#ran section .sub{font-size:.72rem;color:#8a8f98}
-#ran section p{font-size:.86rem;line-height:1.85;color:#2b2f36}
-#ran .sp{margin:14px 0 18px}#ran .sp h5{font-size:.82rem;font-weight:700;margin:0 0 4px;color:#1a1d23}
-#ran .sp p{margin:0 0 8px}#ran .sp b{color:#0b5a35;font-weight:700;background:linear-gradient(transparent 62%,rgba(11,90,53,.12) 0)}
-#ran .tg{display:inline-block;font-size:.72rem;font-weight:700;border-radius:4px;padding:1px 7px;margin:2px 0;color:#fff}
-#ran .tg.ma{background:#1a1d23}#ran .tg.ic{background:#0e7490}#ran .tg.mc{background:#0b5a35}#ran .tg.bb{background:#7c3aed}#ran .tg.st{background:#c2410c}#ran .tg.dm{background:#1f5fd6}#ran .tg.ob{background:#a16207}
-#ran .mi{border:1px solid #eef0f3;border-radius:8px;padding:8px 10px}#ran .mi p{font-size:.8rem;margin:0 0 4px}
-#ran .sig{text-align:right;color:#8a8f98;font-size:.8rem;margin:6px 0 4px}
-#ran .rc{border-radius:8px;border-color:#eef0f3;background:#fff}#ran .ct{font-size:.75rem}#ran .cn{font-size:.7rem;color:#8a8f98}
-#ran table{font-size:.74rem}
-@media(max-width:900px){#ran .rlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 차트 센터 종목 보고서 (ui/chartcenter.js): 리서치 보고서 형식. 오름 빨강·내림 파랑 */
+#chartcenter{--up:#e0313b;--dn:#1f5fd6;color:#111}
+#chartcenter .rlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:0 0 18px}
+#chartcenter .rg{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+#chartcenter .rgt{font-weight:800;font-size:.85rem;margin-bottom:6px}
+#chartcenter .rgb{display:flex;flex-wrap:wrap;gap:6px}
+#chartcenter .rgb button{border:1px solid #e2e6ec;background:#fff;border-radius:8px;padding:5px 8px;font-size:.78rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+#chartcenter .rgb button.on{background:#111;color:#fff;border-color:#111}
+#chartcenter .rgb button.x{color:#cbd5e1}
+#chartcenter .rgb .no{font-size:.68rem;color:#94a3b8}
+#chartcenter .rgb i{font-style:normal;font-size:.65rem;border-radius:4px;padding:1px 4px;background:#eef0f3;color:#475569}
+#chartcenter .rgb i.s2{background:#fde2e4;color:#b91c1c}#chartcenter .rgb i.s4{background:#dbe7fb;color:#1d4ed8}
+#chartcenter .rgb b.op{font-size:.62rem;background:#111;color:#fff;border-radius:4px;padding:1px 4px}
+#chartcenter .rbody{background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow:hidden;padding:0 0 24px}
+#chartcenter .rhd{background:#111;color:#fff;padding:26px 26px 20px}
+#chartcenter .rhd .k{font-size:.72rem;letter-spacing:.03em;color:#bbb;font-weight:600}
+#chartcenter .rhd h2{font-size:1.75rem;line-height:1.25;margin:8px 0 14px;font-weight:800;color:#fff}
+#chartcenter .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));border-top:1px solid #444}
+#chartcenter .kp div{padding:12px 12px 2px 0}#chartcenter .kp b{display:block;font-size:1.6rem;font-weight:800;line-height:1.15}#chartcenter .kp span{font-size:.72rem;color:#bbb}
+#chartcenter .rnav{position:sticky;top:0;z-index:4;background:#fff;border-bottom:1px solid #e4e4e4;display:flex;gap:16px;overflow-x:auto;padding:10px 26px;font-size:.8rem}
+#chartcenter .rnav a{cursor:pointer;white-space:nowrap;color:#111}#chartcenter .rnav a:hover{text-decoration:underline}
+#chartcenter section{padding:0 26px}
+#chartcenter section h3{font-size:1.35rem;font-weight:800;margin:26px 0 2px;padding-top:12px;border-top:4px solid #111}
+#chartcenter section .sub{color:#666;font-size:.8rem;margin:0 0 12px}
+#chartcenter section p{font-size:.92rem;line-height:1.75;margin:10px 0;max-width:900px}
+#chartcenter .g2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.2fr);gap:16px}
+#chartcenter .g2e{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){#chartcenter .g2,#chartcenter .g2e{grid-template-columns:minmax(0,1fr)}}
+#chartcenter .rc{background:#fbfbfd;border:1px solid #e4e4e4;padding:10px 10px 6px}
+#chartcenter .ct{font-weight:700;font-size:.82rem;margin-bottom:6px}#chartcenter .cn{color:#666;font-size:.75rem;margin-top:6px;line-height:1.55}
+#chartcenter .btns{display:flex;gap:6px;margin:0 0 8px}#chartcenter .btns button{font-size:.75rem;border:1px solid #e4e4e4;background:#fff;padding:5px 11px;cursor:pointer}#chartcenter .btns button.on{background:#111;color:#fff}
+#chartcenter .verd{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));border-top:1px solid #e4e4e4;border-left:1px solid #e4e4e4}
+#chartcenter .v{border-right:1px solid #e4e4e4;border-bottom:1px solid #e4e4e4;padding:10px 12px}
+#chartcenter .v .l{font-size:.72rem;color:#666}#chartcenter .v .s{font-size:1.1rem;font-weight:800;margin:2px 0}#chartcenter .v .r{font-size:.72rem;line-height:1.5;color:#333}
+#chartcenter .v .s.up{color:var(--up)}#chartcenter .v .s.dn{color:var(--dn)}#chartcenter .v .s.nt{color:#666}
+#chartcenter .op{border-left:5px solid #111;padding:4px 0 4px 16px;margin:16px 0}#chartcenter .op .h{font-weight:800}#chartcenter .op .mt{font-size:.75rem;color:#666;margin:2px 0 4px}
+#chartcenter .lim{border-left:5px solid #e4002b;padding:4px 0 4px 16px;margin:12px 0}#chartcenter .lim p{font-size:.88rem}
+#chartcenter .scroll{overflow-x:auto}#chartcenter table{border-collapse:collapse;width:100%;font-size:.78rem;background:#fff}
+#chartcenter th,#chartcenter td{border-bottom:1px solid #eee;padding:6px 8px;text-align:right;white-space:nowrap}#chartcenter th{color:#666;font-weight:600}
+#chartcenter th:first-child,#chartcenter td:first-child,#chartcenter td.l{text-align:left}
+#chartcenter .pos{color:var(--up)}#chartcenter .neg{color:var(--dn)}
+#chartcenter .rmsg{padding:20px 26px;color:#475569}
+/* 차트 센터 종목 보고서 다듬기 (대표님 12/15 04:12~04:17: 글자 작게, 숫자 나열 빼고, 강조 구절·지표 색 꼬리표, 목록은 이름만) */
+#chartcenter{font-family:Pretendard,'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif;font-size:13.5px;letter-spacing:-.01em}
+#chartcenter .rlist{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+#chartcenter .rg{box-shadow:none;border:1px solid #e6e8ec;border-radius:10px;padding:8px 10px}
+#chartcenter .rgt{font-size:.7rem;font-weight:600;color:#8a8f98;letter-spacing:.04em;margin-bottom:4px}
+#chartcenter .rgb{gap:2px}
+#chartcenter .rgb button{border:0;background:none;border-radius:6px;padding:3px 7px;font-size:.8rem;color:#1a1d23}
+#chartcenter .rgb button:hover{background:#f0f2f5}#chartcenter .rgb button.on{background:#1a1d23;color:#fff}#chartcenter .rgb button.x{color:#c3c7cf}
+#chartcenter .rbody{box-shadow:none;border:1px solid #e6e8ec;border-radius:12px}
+#chartcenter .rhd2{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:18px 24px 12px;border-bottom:1px solid #eef0f3}
+#chartcenter .rhd2 .rn{font-size:1.15rem;font-weight:700;margin-right:8px}#chartcenter .rhd2 .rt{font-size:.75rem;color:#8a8f98}
+#chartcenter .rhd2 .rp b{font-size:1.15rem;font-weight:700}#chartcenter .rhd2 .rp span{font-size:.82rem;margin-left:4px}#chartcenter .rhd2 .rd{display:block;text-align:right;color:#8a8f98!important;font-size:.72rem!important}
+#chartcenter .rnav{font-size:.75rem;padding:8px 24px;gap:14px}
+#chartcenter section{padding:0 24px}
+#chartcenter section h3{font-size:1rem;font-weight:700;margin:20px 0 4px;padding-top:10px;border-top:2px solid #1a1d23;font-family:inherit}
+#chartcenter section .sub{font-size:.72rem;color:#8a8f98}
+#chartcenter section p{font-size:.86rem;line-height:1.85;color:#2b2f36}
+#chartcenter .sp{margin:14px 0 18px}#chartcenter .sp h5{font-size:.82rem;font-weight:700;margin:0 0 4px;color:#1a1d23}
+#chartcenter .sp p{margin:0 0 8px}#chartcenter .sp b{color:#0b5a35;font-weight:700;background:linear-gradient(transparent 62%,rgba(11,90,53,.12) 0)}
+#chartcenter .tg{display:inline-block;font-size:.72rem;font-weight:700;border-radius:4px;padding:1px 7px;margin:2px 0;color:#fff}
+#chartcenter .tg.ma{background:#1a1d23}#chartcenter .tg.ic{background:#0e7490}#chartcenter .tg.mc{background:#0b5a35}#chartcenter .tg.bb{background:#7c3aed}#chartcenter .tg.st{background:#c2410c}#chartcenter .tg.dm{background:#1f5fd6}#chartcenter .tg.ob{background:#a16207}
+#chartcenter .mi{border:1px solid #eef0f3;border-radius:8px;padding:8px 10px}#chartcenter .mi p{font-size:.8rem;margin:0 0 4px}
+#chartcenter .sig{text-align:right;color:#8a8f98;font-size:.8rem;margin:6px 0 4px}
+#chartcenter .rc{border-radius:8px;border-color:#eef0f3;background:#fff}#chartcenter .ct{font-size:.75rem}#chartcenter .cn{font-size:.7rem;color:#8a8f98}
+#chartcenter table{font-size:.74rem}
+@media(max-width:900px){#chartcenter .rlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* 04:19 대표님: 강조는 머리 한 줄만, 색·글자체 차분하게 */
-#ran{font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif}
-#ran .rhd2 .rh1{font-size:1.12rem;font-weight:700;color:#111;margin-bottom:2px}#ran .rhd2 .rh1 span{color:#9aa0a8;font-weight:400;margin:0 2px}
-#ran .sp b{color:inherit;font-weight:500;background:none}
-#ran .tg{background:none!important;color:#111!important;border:0;border-left:3px solid #9aa0a8;border-radius:0;padding:0 0 0 6px;font-size:.78rem;font-weight:700}
-#ran .tg.ic,#ran .tg.mc,#ran .tg.ma{border-left-color:#111}
-#ran .sp h5{font-size:.78rem;color:#6b7280;font-weight:600;letter-spacing:.02em}
+#chartcenter{font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif}
+#chartcenter .rhd2 .rh1{font-size:1.12rem;font-weight:700;color:#111;margin-bottom:2px}#chartcenter .rhd2 .rh1 span{color:#9aa0a8;font-weight:400;margin:0 2px}
+#chartcenter .sp b{color:inherit;font-weight:500;background:none}
+#chartcenter .tg{background:none!important;color:#111!important;border:0;border-left:3px solid #9aa0a8;border-radius:0;padding:0 0 0 6px;font-size:.78rem;font-weight:700}
+#chartcenter .tg.ic,#chartcenter .tg.mc,#chartcenter .tg.ma{border-left-color:#111}
+#chartcenter .sp h5{font-size:.78rem;color:#6b7280;font-weight:600;letter-spacing:.02em}
 /* 04:23 목록: 탭 한 줄 + 이름 한 줄 */
-#ran .rlist{display:block;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:0 18px;margin:0 0 12px}
-#ran .rtabs{display:flex;gap:22px;border-bottom:1px solid #eef0f3;font-size:.8rem}
-#ran .rtabs a{cursor:pointer;color:#8a8f98;padding:11px 0 9px;border-bottom:2px solid transparent;margin-bottom:-1px}
-#ran .rtabs a.on{color:#111;font-weight:700;border-bottom-color:#111}
-#ran .rchips{display:flex;flex-wrap:wrap;gap:2px 4px;padding:10px 0 12px}
-#ran .rchips button{border:0;background:none;border-radius:999px;padding:4px 11px;font:inherit;font-size:.8rem;color:#374151;cursor:pointer}
-#ran .rchips button:hover{background:#f1f3f5}#ran .rchips button.on{background:#111;color:#fff}#ran .rchips button.x{color:#c9cdd3;cursor:default}
+#chartcenter .rlist{display:block;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:0 18px;margin:0 0 12px}
+#chartcenter .rtabs{display:flex;gap:22px;border-bottom:1px solid #eef0f3;font-size:.8rem}
+#chartcenter .rtabs a{cursor:pointer;color:#8a8f98;padding:11px 0 9px;border-bottom:2px solid transparent;margin-bottom:-1px}
+#chartcenter .rtabs a.on{color:#111;font-weight:700;border-bottom-color:#111}
+#chartcenter .rchips{display:flex;flex-wrap:wrap;gap:2px 4px;padding:10px 0 12px}
+#chartcenter .rchips button{border:0;background:none;border-radius:999px;padding:4px 11px;font:inherit;font-size:.8rem;color:#374151;cursor:pointer}
+#chartcenter .rchips button:hover{background:#f1f3f5}#chartcenter .rchips button.on{background:#111;color:#fff}#chartcenter .rchips button.x{color:#c9cdd3;cursor:default}
 /* 04:24 요약 = 그래프 한 장 + 설명 한두 줄 칸을 바둑판처럼 */
-#ran .sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
-#ran .sk{border:1px solid #eef0f3;border-radius:10px;padding:10px 12px 8px;background:#fff}
-#ran .skt{font-size:.78rem;font-weight:700;color:#111;margin:0 0 4px}
-#ran .sk p{font-size:.8rem;line-height:1.65;color:#374151;margin:6px 0 0}
-#ran .sw{border-top:1px solid #eef0f3;padding:12px 0 0;margin-top:4px}#ran .sw p{font-size:.86rem;margin:2px 0}
-@media(max-width:1000px){#ran .sg{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){#ran .sg{grid-template-columns:minmax(0,1fr)}}
-#ran p.intro{font-size:.82rem;color:#374151;background:#f7f8fa;border-radius:8px;padding:10px 14px;margin:8px 0 12px;max-width:none}
-#ran p.intro b{font-weight:700}
+#chartcenter .sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+#chartcenter .sk{border:1px solid #eef0f3;border-radius:10px;padding:10px 12px 8px;background:#fff}
+#chartcenter .skt{font-size:.78rem;font-weight:700;color:#111;margin:0 0 4px}
+#chartcenter .sk p{font-size:.8rem;line-height:1.65;color:#374151;margin:6px 0 0}
+#chartcenter .sw{border-top:1px solid #eef0f3;padding:12px 0 0;margin-top:4px}#chartcenter .sw p{font-size:.86rem;margin:2px 0}
+@media(max-width:1000px){#chartcenter .sg{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){#chartcenter .sg{grid-template-columns:minmax(0,1fr)}}
+#chartcenter p.intro{font-size:.82rem;color:#374151;background:#f7f8fa;border-radius:8px;padding:10px 14px;margin:8px 0 12px;max-width:none}
+#chartcenter p.intro b{font-weight:700}
 /* 04:30 목차는 눌리는 단추처럼, 절 제목 번호+한글 풀이, 서명은 낙관 */
-#ran .rnav{align-items:center;gap:6px}#ran .rnav .go{font-size:.7rem;color:#9aa0a8;margin-right:4px;white-space:nowrap}
-#ran .rnav a{border:1px solid #e5e7eb;border-radius:999px;padding:4px 10px;font-size:.74rem;color:#374151;background:#fff}
-#ran .rnav a:hover{background:#111;color:#fff;border-color:#111;text-decoration:none}
-#ran section h3 .no{display:inline-block;min-width:1.4em;height:1.4em;line-height:1.4em;text-align:center;border-radius:50%;background:#111;color:#fff;font-size:.72rem;margin-right:8px;vertical-align:2px}
-#ran section h3 small{font-size:.78rem;font-weight:500;color:#8a8f98;margin-left:8px}
-#ran .sig{text-align:right;margin:10px 0 4px}
-#ran .seal{display:inline-block;writing-mode:horizontal-tb;font-family:'Noto Serif CJK JP','Noto Serif JP','Hiragino Mincho ProN','Yu Mincho',serif;font-weight:900;font-size:15px;line-height:1.05;letter-spacing:.06em;
+#chartcenter .rnav{align-items:center;gap:6px}#chartcenter .rnav .go{font-size:.7rem;color:#9aa0a8;margin-right:4px;white-space:nowrap}
+#chartcenter .rnav a{border:1px solid #e5e7eb;border-radius:999px;padding:4px 10px;font-size:.74rem;color:#374151;background:#fff}
+#chartcenter .rnav a:hover{background:#111;color:#fff;border-color:#111;text-decoration:none}
+#chartcenter section h3 .no{display:inline-block;min-width:1.4em;height:1.4em;line-height:1.4em;text-align:center;border-radius:50%;background:#111;color:#fff;font-size:.72rem;margin-right:8px;vertical-align:2px}
+#chartcenter section h3 small{font-size:.78rem;font-weight:500;color:#8a8f98;margin-left:8px}
+#chartcenter .sig{text-align:right;margin:10px 0 4px}
+#chartcenter .seal{display:inline-block;writing-mode:horizontal-tb;font-family:'Noto Serif CJK JP','Noto Serif JP','Hiragino Mincho ProN','Yu Mincho',serif;font-weight:900;font-size:15px;line-height:1.05;letter-spacing:.06em;
   color:#b3261e;border:2.5px solid #b3261e;border-radius:3px;padding:5px 6px 4px;transform:rotate(-4deg);opacity:.88;text-align:center;
   box-shadow:inset 0 0 0 1px rgba(179,38,30,.35);filter:contrast(1.1)}
 /* 04:30 종목 타일 */
-#ran .rchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;padding:12px 0 14px}
-#ran .rchips button.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid #eef0f3;border-radius:10px;padding:8px 10px 7px;background:#fff;text-align:left;transition:border-color .15s,box-shadow .15s}
-#ran .rchips button.tile:hover{border-color:#cfd4da;box-shadow:0 2px 8px rgba(15,23,42,.06);background:#fff}
-#ran .rchips button.tile.on{border-color:#111;box-shadow:0 0 0 1px #111 inset;background:#fff;color:#111}
-#ran .rchips .tn{font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-#ran .rchips svg{width:100%;height:26px;display:block;margin:2px 0}
-#ran .rchips .tc{font-size:.68rem;color:#9aa0a8}#ran .rchips .tc.pos{color:#e0313b}#ran .rchips .tc.neg{color:#1f5fd6}
-#ran .rchips button.tile.x{opacity:.45}
+#chartcenter .rchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;padding:12px 0 14px}
+#chartcenter .rchips button.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid #eef0f3;border-radius:10px;padding:8px 10px 7px;background:#fff;text-align:left;transition:border-color .15s,box-shadow .15s}
+#chartcenter .rchips button.tile:hover{border-color:#cfd4da;box-shadow:0 2px 8px rgba(15,23,42,.06);background:#fff}
+#chartcenter .rchips button.tile.on{border-color:#111;box-shadow:0 0 0 1px #111 inset;background:#fff;color:#111}
+#chartcenter .rchips .tn{font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#chartcenter .rchips svg{width:100%;height:26px;display:block;margin:2px 0}
+#chartcenter .rchips .tc{font-size:.68rem;color:#9aa0a8}#chartcenter .rchips .tc.pos{color:#e0313b}#chartcenter .rchips .tc.neg{color:#1f5fd6}
+#chartcenter .rchips button.tile.x{opacity:.45}
 /* 04:31~04:32 노란 줄 공책 목록 + 별자리 지도 */
-#ran .rlist{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;background:none;border:0;padding:0;margin:0 0 14px}
-#ran .pad{background:#fff9c9;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 16px rgba(120,100,0,.08);height:520px;overflow-y:auto;position:relative;
+#chartcenter .rlist{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;background:none;border:0;padding:0;margin:0 0 14px}
+#chartcenter .pad{background:#fff9c9;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 16px rgba(120,100,0,.08);height:520px;overflow-y:auto;position:relative;
   background-image:linear-gradient(90deg,transparent 30px,rgba(220,80,80,.45) 30px,rgba(220,80,80,.45) 31px,transparent 31px),repeating-linear-gradient(#fff9c9 0 25px,#bcd3ea 25px 26px);background-attachment:local;padding:0 10px 10px 40px}
-#ran .padh{font:italic 700 15px Georgia,serif;color:#1d3f8f;height:26px;line-height:30px}
-#ran .padg{font-size:.7rem;font-weight:700;color:#b3261e;height:26px;line-height:32px;letter-spacing:.04em}
-#ran .pad button{display:flex;justify-content:space-between;align-items:center;width:100%;height:26px;border:0;background:none;padding:0 4px;font:inherit;font-size:.8rem;color:#1f2937;cursor:pointer;text-align:left}
-#ran .pad button:hover{background:rgba(255,230,80,.45)}#ran .pad button.on{background:rgba(255,214,0,.55);font-weight:700}
-#ran .pad button i{font-style:normal;font-size:.72rem;color:#6b7280}#ran .pad button i.pos{color:#e0313b}#ran .pad button i.neg{color:#1f5fd6}#ran .pad button.x{color:#b8bcc4}
-#ran .net{background:#0f1729;border-radius:12px;padding:12px 14px;height:520px;display:flex;flex-direction:column;
+#chartcenter .padh{font:italic 700 15px Georgia,serif;color:#1d3f8f;height:26px;line-height:30px}
+#chartcenter .padg{font-size:.7rem;font-weight:700;color:#b3261e;height:26px;line-height:32px;letter-spacing:.04em}
+#chartcenter .pad button{display:flex;justify-content:space-between;align-items:center;width:100%;height:26px;border:0;background:none;padding:0 4px;font:inherit;font-size:.8rem;color:#1f2937;cursor:pointer;text-align:left}
+#chartcenter .pad button:hover{background:rgba(255,230,80,.45)}#chartcenter .pad button.on{background:rgba(255,214,0,.55);font-weight:700}
+#chartcenter .pad button i{font-style:normal;font-size:.72rem;color:#6b7280}#chartcenter .pad button i.pos{color:#e0313b}#chartcenter .pad button i.neg{color:#1f5fd6}#chartcenter .pad button.x{color:#b8bcc4}
+#chartcenter .net{background:#0f1729;border-radius:12px;padding:12px 14px;height:520px;display:flex;flex-direction:column;
   background-image:radial-gradient(circle at 20% 30%,rgba(255,255,255,.06) 0 1px,transparent 2px),radial-gradient(circle at 70% 60%,rgba(255,255,255,.05) 0 1px,transparent 2px);background-size:60px 60px,90px 90px}
-#ran .neth{font-size:.82rem;font-weight:700;color:#e5e7eb}#ran .neth small{display:block;font-weight:400;color:#9aa3b5;font-size:.7rem;margin-top:2px}
-#ran .netg{flex:1;min-height:0}
-@media(max-width:900px){#ran .rlist{grid-template-columns:minmax(0,1fr)}}
+#chartcenter .neth{font-size:.82rem;font-weight:700;color:#e5e7eb}#chartcenter .neth small{display:block;font-weight:400;color:#9aa3b5;font-size:.7rem;margin-top:2px}
+#chartcenter .netg{flex:1;min-height:0}
+@media(max-width:900px){#chartcenter .rlist{grid-template-columns:minmax(0,1fr)}}
 /* 12/15 04:43 목록 = 한눈에 보이는 표, 목차 = 인덱스 */
-#ran .rlist{display:block;background:none;border:0;padding:0;margin:0 0 16px}
-#ran .utab{background:#fff;border:1px solid #e3e6ea;border-radius:10px;padding:12px 16px 10px}
-#ran .uth{display:flex;align-items:baseline;gap:12px;border-bottom:2px solid #1f2937;padding-bottom:6px;margin-bottom:4px}
-#ran .uth b{font:700 .95rem 'Libre Baskerville',Georgia,serif;color:#111}#ran .uth span{font-size:.72rem;color:#8a9099}
-#ran .ucols{columns:5 200px;column-gap:22px;column-rule:1px solid #eef0f3}
-#ran .ug{break-after:avoid;font-size:.68rem;font-weight:700;color:#0b5a35;letter-spacing:.05em;padding:8px 0 3px;border-bottom:1px solid #cfd5dc}
-#ran .utab button{break-inside:avoid;display:grid;grid-template-columns:minmax(0,1fr) auto 52px;gap:6px;align-items:center;width:100%;height:23px;border:0;border-bottom:1px solid #f1f3f5;
+#chartcenter .rlist{display:block;background:none;border:0;padding:0;margin:0 0 16px}
+#chartcenter .utab{background:#fff;border:1px solid #e3e6ea;border-radius:10px;padding:12px 16px 10px}
+#chartcenter .uth{display:flex;align-items:baseline;gap:12px;border-bottom:2px solid #1f2937;padding-bottom:6px;margin-bottom:4px}
+#chartcenter .uth b{font:700 .95rem 'Libre Baskerville',Georgia,serif;color:#111}#chartcenter .uth span{font-size:.72rem;color:#8a9099}
+#chartcenter .ucols{columns:5 200px;column-gap:22px;column-rule:1px solid #eef0f3}
+#chartcenter .ug{break-after:avoid;font-size:.68rem;font-weight:700;color:#0b5a35;letter-spacing:.05em;padding:8px 0 3px;border-bottom:1px solid #cfd5dc}
+#chartcenter .utab button{break-inside:avoid;display:grid;grid-template-columns:minmax(0,1fr) auto 52px;gap:6px;align-items:center;width:100%;height:23px;border:0;border-bottom:1px solid #f1f3f5;
   background:none;padding:0 4px;font:inherit;font-size:.78rem;color:#1f2937;cursor:pointer;text-align:left}
-#ran .utab .un{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ran .utab .uc{font-size:.72rem;color:#6b7280;font-variant-numeric:tabular-nums}
-#ran .utab .uk{font-size:.72rem;text-align:right;font-variant-numeric:tabular-nums}#ran .utab .uk.pos{color:#e0313b}#ran .utab .uk.neg{color:#1f5fd6}
-#ran .utab button:hover{background:#f4f6f8}#ran .utab button.on{background:#0b5a35;color:#fff}#ran .utab button.on .uc,#ran .utab button.on .uk{color:#fff}
-#ran .utab button.x{color:#b8bcc4}
-#ran .rnav{display:block;background:#fafbfc;border:1px solid #e6e8ec;border-left:3px solid #0b5a35;border-radius:6px;padding:10px 16px 8px;margin:10px 0 18px}
-#ran .rnav .rnh{font:700 .8rem 'Libre Baskerville',Georgia,serif;color:#111;margin-bottom:4px}
-#ran .rnav ol{list-style:none;margin:0;padding:0;columns:3 220px;column-gap:24px}
-#ran .rnav li{break-inside:avoid}
-#ran .rnav a{display:flex;align-items:baseline;gap:8px;padding:3px 0;font-size:.8rem;color:#1f2937;cursor:pointer;text-decoration:none;border:0;background:none;border-radius:0}
-#ran .rnav a em{font-style:normal;width:14px;color:#0b5a35;font-weight:700;font-size:.75rem}
-#ran .rnav a small{color:#8a9099;font-size:.7rem}
-#ran .rnav a:hover{color:#0b5a35;text-decoration:underline}
-#ran .utab button{grid-template-columns:minmax(0,1fr) 54px;height:24px;font-size:.8rem}
+#chartcenter .utab .un{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chartcenter .utab .uc{font-size:.72rem;color:#6b7280;font-variant-numeric:tabular-nums}
+#chartcenter .utab .uk{font-size:.72rem;text-align:right;font-variant-numeric:tabular-nums}#chartcenter .utab .uk.pos{color:#e0313b}#chartcenter .utab .uk.neg{color:#1f5fd6}
+#chartcenter .utab button:hover{background:#f4f6f8}#chartcenter .utab button.on{background:#0b5a35;color:#fff}#chartcenter .utab button.on .uc,#chartcenter .utab button.on .uk{color:#fff}
+#chartcenter .utab button.x{color:#b8bcc4}
+#chartcenter .rnav{display:block;background:#fafbfc;border:1px solid #e6e8ec;border-left:3px solid #0b5a35;border-radius:6px;padding:10px 16px 8px;margin:10px 0 18px}
+#chartcenter .rnav .rnh{font:700 .8rem 'Libre Baskerville',Georgia,serif;color:#111;margin-bottom:4px}
+#chartcenter .rnav ol{list-style:none;margin:0;padding:0;columns:3 220px;column-gap:24px}
+#chartcenter .rnav li{break-inside:avoid}
+#chartcenter .rnav a{display:flex;align-items:baseline;gap:8px;padding:3px 0;font-size:.8rem;color:#1f2937;cursor:pointer;text-decoration:none;border:0;background:none;border-radius:0}
+#chartcenter .rnav a em{font-style:normal;width:14px;color:#0b5a35;font-weight:700;font-size:.75rem}
+#chartcenter .rnav a small{color:#8a9099;font-size:.7rem}
+#chartcenter .rnav a:hover{color:#0b5a35;text-decoration:underline}
+#chartcenter .utab button{grid-template-columns:minmax(0,1fr) 54px;height:24px;font-size:.8rem}
 /* 12/15 04:48 목록 다시: 넓게, 묶음 카드, 작은 선 그래프 */
-#ran .uni{background:#fff;border-radius:16px;padding:22px 26px 18px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 28px rgba(15,23,42,.06)}
-#ran .unih{display:flex;align-items:baseline;gap:14px;margin-bottom:16px}
-#ran .unih b{font:700 1.05rem 'Libre Baskerville',Georgia,serif;color:#0f172a;letter-spacing:.01em}#ran .unih span{font-size:.74rem;color:#94a3b8}
-#ran .unig{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:18px}
-#ran .ugc{background:#f8fafb;border-radius:12px;padding:12px 12px 8px}
-#ran .ugh{display:flex;align-items:center;gap:8px;font-size:.72rem;font-weight:700;color:#0b5a35;letter-spacing:.08em;padding:0 6px 8px}
-#ran .ugh i{font-style:normal;font-weight:600;color:#fff;background:#0b5a35;border-radius:9px;padding:0 7px;font-size:.66rem;line-height:16px}
-#ran .ugc.wide .ugl{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
-#ran .uni button{display:grid;grid-template-columns:minmax(0,1fr) 64px 50px;gap:8px;align-items:center;width:100%;height:34px;border:0;border-radius:8px;background:none;padding:0 8px;
+#chartcenter .uni{background:#fff;border-radius:16px;padding:22px 26px 18px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 28px rgba(15,23,42,.06)}
+#chartcenter .unih{display:flex;align-items:baseline;gap:14px;margin-bottom:16px}
+#chartcenter .unih b{font:700 1.05rem 'Libre Baskerville',Georgia,serif;color:#0f172a;letter-spacing:.01em}#chartcenter .unih span{font-size:.74rem;color:#94a3b8}
+#chartcenter .unig{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:18px}
+#chartcenter .ugc{background:#f8fafb;border-radius:12px;padding:12px 12px 8px}
+#chartcenter .ugh{display:flex;align-items:center;gap:8px;font-size:.72rem;font-weight:700;color:#0b5a35;letter-spacing:.08em;padding:0 6px 8px}
+#chartcenter .ugh i{font-style:normal;font-weight:600;color:#fff;background:#0b5a35;border-radius:9px;padding:0 7px;font-size:.66rem;line-height:16px}
+#chartcenter .ugc.wide .ugl{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+#chartcenter .uni button{display:grid;grid-template-columns:minmax(0,1fr) 64px 50px;gap:8px;align-items:center;width:100%;height:34px;border:0;border-radius:8px;background:none;padding:0 8px;
   font:inherit;font-size:.82rem;color:#1e293b;cursor:pointer;text-align:left;transition:background .12s}
-#ran .uni .un{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ran .uni .sp{width:64px;height:20px}
-#ran .uni .uk{font-size:.74rem;text-align:right;font-variant-numeric:tabular-nums}#ran .uni .uk.pos{color:#e0313b}#ran .uni .uk.neg{color:#1f5fd6}
-#ran .uni button:hover{background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.08)}
-#ran .uni button.on{background:#0b5a35;color:#fff;box-shadow:0 2px 8px rgba(11,90,53,.25)}#ran .uni button.on .uk{color:#fff}#ran .uni button.on polyline{stroke:#fff}
-#ran .uni button.x{color:#c0c6ce;cursor:default}
-@media(max-width:1100px){#ran .unig{grid-template-columns:1fr 1fr}}
-#ran .unig{grid-template-columns:1.75fr .75fr 1fr 1.35fr;gap:14px}
-#ran .uni button{grid-template-columns:minmax(0,1fr) 46px 48px;gap:6px;padding:0 6px}
-#ran .uni .sp{width:46px}
-#ran .ugc{padding:12px 8px 8px}
-#ran .unig{grid-template-columns:1.65fr .95fr 1fr 1.3fr}
-#ran .sk p,#ran .sw p{line-height:1.75}#ran .sk p b,#ran .sw p b{font-weight:700;color:#0f172a}
+#chartcenter .uni .un{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chartcenter .uni .sp{width:64px;height:20px}
+#chartcenter .uni .uk{font-size:.74rem;text-align:right;font-variant-numeric:tabular-nums}#chartcenter .uni .uk.pos{color:#e0313b}#chartcenter .uni .uk.neg{color:#1f5fd6}
+#chartcenter .uni button:hover{background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.08)}
+#chartcenter .uni button.on{background:#0b5a35;color:#fff;box-shadow:0 2px 8px rgba(11,90,53,.25)}#chartcenter .uni button.on .uk{color:#fff}#chartcenter .uni button.on polyline{stroke:#fff}
+#chartcenter .uni button.x{color:#c0c6ce;cursor:default}
+@media(max-width:1100px){#chartcenter .unig{grid-template-columns:1fr 1fr}}
+#chartcenter .unig{grid-template-columns:1.75fr .75fr 1fr 1.35fr;gap:14px}
+#chartcenter .uni button{grid-template-columns:minmax(0,1fr) 46px 48px;gap:6px;padding:0 6px}
+#chartcenter .uni .sp{width:46px}
+#chartcenter .ugc{padding:12px 8px 8px}
+#chartcenter .unig{grid-template-columns:1.65fr .95fr 1fr 1.3fr}
+#chartcenter .sk p,#chartcenter .sw p{line-height:1.75}#chartcenter .sk p b,#chartcenter .sw p b{font-weight:700;color:#0f172a}
 /* 12/15 05:03 각진 상자, 그래프 없음 */
-#ran .uni button{grid-template-columns:minmax(0,1fr) 62px;border-radius:0}
-#ran .uni button:hover{border-radius:0}#ran .uni button.on{border-radius:0}
+#chartcenter .uni button{grid-template-columns:minmax(0,1fr) 62px;border-radius:0}
+#chartcenter .uni button:hover{border-radius:0}#chartcenter .uni button.on{border-radius:0}
 
 /* 대표님 12/15 15:45~15:46 "촌스러운 디자인, 솔팅, 색깔 촌스럽다, 티커 영어 글자체 안 이쁘다, 이쁜 게 제일 중요" :
    센터 표·그래프 숫자와 영어는 Inter(숫자 폭 같은 글꼴), 한글은 Noto Sans KR. 색은 먹색·짙은 녹색·짙은 분홍만 */
@@ -265,36 +265,31 @@ h4.en.sm{font-size:1.1rem;border-left-width:3px}
   padding-bottom:6px; border-bottom:1px solid #0f172a; display:inline-block; min-width:240px }
 #center .lw .lwb b { font-family:'Inter','Noto Sans KR',sans-serif; font-weight:600; letter-spacing:-.02em }
 
-/* 12/15 22:03 도지마 란의 해석은 맨 끝, 오른쪽에 큰 그래프를 붙여 읽으며 확인 */
-#ran section.view{border-top:2px solid #111;padding-top:18px}
-#ran .vw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}
-#ran .vw .sg{grid-template-columns:repeat(2,minmax(0,1fr))}
-#ran .vch{position:sticky;top:12px;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:12px 14px 10px}
-#ran .vhd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px;font-size:.8rem}
-#ran .vhd b{font-family:Inter,'Noto Sans KR',sans-serif;font-size:1rem}
-#ran .vlg{color:#475569;font-family:Inter,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}#ran .vlg em{font-style:normal;color:#94a3b8;margin-right:6px}
-#ran .vhd .btns{margin-left:auto}
-#ran .vkey i{display:inline-block;width:14px;height:3px;border-radius:2px;margin:0 4px 2px 6px;vertical-align:middle}
-@media(max-width:1100px){#ran .vw{grid-template-columns:minmax(0,1fr)}#ran .vch{position:static}}
-/* 차트 센터 머리의 도지마 란 명함 */
-.ranhead{display:flex;gap:16px;align-items:center;background:#fff;border-radius:16px;box-shadow:0 2px 10px rgba(15,23,42,.07);padding:16px 20px;margin:0 0 16px;max-width:560px}
-.ranhead .mono{flex:none;width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 38px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#fff;background:linear-gradient(135deg,#111111,#4b5563)}
-.ranhead .nm{font:700 22px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#0f172a}.ranhead .en{font:400 13px Georgia,serif;color:#475569}
-.ranhead .role{font-size:12px;color:#64748b;margin-top:4px}.ranhead .st{font-size:12px;margin-top:6px;background:#f8fafc;border-radius:8px;padding:5px 8px;color:#334155}
+/* 12/15 22:03 해석은 맨 끝, 오른쪽에 큰 그래프를 붙여 읽으며 확인 */
+#chartcenter section.view{border-top:2px solid #111;padding-top:18px}
+#chartcenter .vw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}
+#chartcenter .vw .sg{grid-template-columns:repeat(2,minmax(0,1fr))}
+#chartcenter .vch{position:sticky;top:12px;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:12px 14px 10px}
+#chartcenter .vhd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px;font-size:.8rem}
+#chartcenter .vhd b{font-family:Inter,'Noto Sans KR',sans-serif;font-size:1rem}
+#chartcenter .vlg{color:#475569;font-family:Inter,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}#chartcenter .vlg em{font-style:normal;color:#94a3b8;margin-right:6px}
+#chartcenter .vhd .btns{margin-left:auto}
+#chartcenter .vkey i{display:inline-block;width:14px;height:3px;border-radius:2px;margin:0 4px 2px 6px;vertical-align:middle}
+@media(max-width:1100px){#chartcenter .vw{grid-template-columns:minmax(0,1fr)}#chartcenter .vch{position:static}}
 
 /* 대표님 12/16 04:16 "차트센터 종목이 안 보임": 좁은 화면(휴대폰)에서 묶음 4칸이 눌려 종목 이름 칸이 0이 됐음 → 좁으면 2칸·1칸으로, 이름은 늘 보이게 */
-@media(max-width:1100px){#ran .unig{grid-template-columns:1fr 1fr}}
-@media(max-width:700px){#ran .unig{grid-template-columns:minmax(0,1fr)}#ran .uni{padding:16px 12px}.ranhead{max-width:none}}
-#ran .uni button{grid-template-columns:minmax(64px,1fr) 62px}
+@media(max-width:1100px){#chartcenter .unig{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){#chartcenter .unig{grid-template-columns:minmax(0,1fr)}#chartcenter .uni{padding:16px 12px}}
+#chartcenter .uni button{grid-template-columns:minmax(64px,1fr) 62px}
 /* 1. 신호 기록부 = 결론 한 줄 + 그래프 2개 + 구간 목록 (대표님 12/16 04:16) */
-#ran .zhd{font-size:1.25rem;line-height:1.5;font-weight:500;color:#0f172a;margin:14px 0 4px}#ran .zhd b{font-weight:800;color:var(--up)}
-#ran .zsb{font-size:.82rem;color:#64748b;line-height:1.7;margin:0 0 14px}#ran .zsb b{color:#0f172a}
-#ran .zls{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
-@media(max-width:700px){#ran .zls{grid-template-columns:minmax(0,1fr)}}
-#ran .zcol .zt{font-size:.75rem;font-weight:700;padding:0 0 6px;border-bottom:2px solid currentColor}#ran .zcol.up .zt{color:var(--up)}#ran .zcol.dn .zt{color:var(--dn)}
-#ran .zcol ul{list-style:none;margin:0;padding:0}#ran .zcol li{display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid #f1f3f5;font-size:.84rem}
-#ran .zcol li b{font-weight:700;color:#0f172a}#ran .zcol li small{color:#94a3b8;font-size:.7rem;white-space:nowrap}
-#ran .uni .uk{font-weight:700}#ran .uni .un{font-weight:700}
+#chartcenter .zhd{font-size:1.25rem;line-height:1.5;font-weight:500;color:#0f172a;margin:14px 0 4px}#chartcenter .zhd b{font-weight:800;color:var(--up)}
+#chartcenter .zsb{font-size:.82rem;color:#64748b;line-height:1.7;margin:0 0 14px}#chartcenter .zsb b{color:#0f172a}
+#chartcenter .zls{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+@media(max-width:700px){#chartcenter .zls{grid-template-columns:minmax(0,1fr)}}
+#chartcenter .zcol .zt{font-size:.75rem;font-weight:700;padding:0 0 6px;border-bottom:2px solid currentColor}#chartcenter .zcol.up .zt{color:var(--up)}#chartcenter .zcol.dn .zt{color:var(--dn)}
+#chartcenter .zcol ul{list-style:none;margin:0;padding:0}#chartcenter .zcol li{display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid #f1f3f5;font-size:.84rem}
+#chartcenter .zcol li b{font-weight:700;color:#0f172a}#chartcenter .zcol li small{color:#94a3b8;font-size:.7rem;white-space:nowrap}
+#chartcenter .uni .uk{font-weight:700}#chartcenter .uni .un{font-weight:700}
 /* 밸류 센터 다시 (대표님 12/16 04:16 "디자인이 구려"): 맨 위 상대 강도 막대 그래프, 묶음마다 흰 카드, 표는 카드 폭 가득 */
 #center .ts-sec h4 { display:table }
 #center .vc .vcard{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 28px rgba(15,23,42,.06);padding:18px 20px 12px;margin:0 0 18px}
