@@ -55,9 +55,6 @@ WANT = {"^GSPC", "^NDX", "^RUT", "^MOVE", "VIX", "VIX3M", "OVX", "CPCE", "DGS10"
 N = [0]
 GOT, PUT = [0], [0]   # 드라이브에서 받은 바이트, 올린 바이트
 LIMIT = 1_000_000      # 한 실행에서 드라이브에서 받는 양 한도: 넘으면 멈추고 대표님 허락 (대표님 12/14 05:09)
-# 12/16 넥스트에라·오라클·메리츠 재무를 채운 뒤 사본을 새로(data2-) 10년치 전부 다시 받음 → 대표님 12/16 05:5x "지금 ok 했으니 그냥 받어", 이날만 10MB (그 뒤 자동으로 1MB)
-if pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d") == "2026-12-16":
-    LIMIT = 10_000_000
 MISS = []   # 결측 목록 (대표님 12/14 01:37)
 WARN = []   # 코드 오류로 비운 칸: 홈페이지는 만들되 경고.txt로 클로드에게 바로 알림 (대표님 12/15 04:55 "바로 알리고")
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
@@ -706,7 +703,7 @@ def main():
     for m_ in MISS:
         print(f"  - {m_}")
     if WARN:
-        open("경고.txt", "w").write(f"홈페이지는 만들었으나 코드 오류로 비운 칸 {len(WARN)}개 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + "\n")
+        open("경고.txt", "a").write(f"홈페이지는 만들었으나 코드 오류로 비운 칸 {len(WARN)}개 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + "\n")
         print(f"[경고] 코드 오류로 비운 칸 {len(WARN)}개 → 경고.txt (클로드에게 알림)", flush=True)
     print(f"[끝] 드라이브 요청 수 {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 올린 양 {PUT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초")
 
