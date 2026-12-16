@@ -1,4 +1,7 @@
-"""퀀트센터: 공식 11개가 종목마다 날마다 의견(매수 1 · 중립 0 · 매도 −1)을 냄 (대표님 12/14 04:37~04:42)
+"""Quant Center (블록 5) — 읽기: 종가·거래량·재무 → 계산: 공식 11개 그날 의견 → 화면 조각 + everydaydata 퀀트 하루 파일
+들어가는 것: ctx(U, Cl, Vo, F)  나오는 것: {"key": "5", "section", "card"}
+
+퀀트센터: 공식 11개가 종목마다 날마다 의견(매수 1 · 중립 0 · 매도 −1)을 냄 (대표님 12/14 04:37~04:42)
 
 대원칙: 자료가 모자라거나 비면 그 칸만 결측(빈칸)으로 두고 넘어감. 다시 묻지 않음.
 1/3 나누기는 같은 날, 같은 시장(미국·한국) 안에서 함. 50종목 모두(지수 ETF 포함).
@@ -16,15 +19,25 @@
  11 Momentum Crashes         Daniel·Moskowitz 2016 JFE         지수 24개월 < 0 이고 6개월 변동성이 중앙값보다 높으면 공황: 12-1개월 패자 매수·승자 매도, 평상시 반대
  참고 Hierarchical Risk Parity López de Prado 2016 JPM          매수 의견이 많은 종목들 사이의 비중 (1년 상관)
 """
+import io
+
 import numpy as np
 import pandas as pd
+
+import page as P
+import 규칙 as R
+from 공용 import MISS, OUT, WARN, drive, put_bytes
 
 NAMES = {1: "Time-Series Momentum", 2: "Maximum Drawdown Momentum", 3: "Residual Momentum", 4: "150-Day Moving Average",
          5: "Frog-in-the-Pan", 6: "Return Seasonality", 7: "Trend Factor", 8: "High-Volume Return Premium",
          9: "Price Momentum and Trading Volume", 10: "Downside Beta", 11: "Momentum Crashes"}
+
+
 KO = {1: "시계열 모멘텀", 2: "최대 낙폭 모멘텀", 3: "잔차 모멘텀", 4: "150일 이동평균선", 5: "꾸준함 모멘텀", 6: "수익률 계절성",
       7: "추세 요인", 8: "거래량 급증 프리미엄", 9: "거래량 모멘텀",
       10: "하방 베타", 11: "공황 상태 전환"}
+
+
 RULES = [(f"{NAMES[i]} ({KO[i]})", r, s) for i, r, s in [
     (1, "12개월 수익률 > 0 매수, < 0 매도", "Moskowitz·Ooi·Pedersen (2012), Time Series Momentum, JFE"),
     (2, "12개월 최대 낙폭이 같은 시장 안 작은 1/3 매수, 큰 1/3 매도", "Choi (2021), Maximum Drawdown, Recovery, and Momentum, JRFM"),
@@ -38,8 +51,14 @@ RULES = [(f"{NAMES[i]} ({KO[i]})", r, s) for i, r, s in [
     (10, "지난 12개월 일별 수익률 중 지수(미국 S&P500·한국 코스피)가 그 기간 평균보다 떨어진 날만 모아 구한 베타, 같은 시장 안 상위 1/3 매수·하위 1/3 매도", "Ang·Chen·Xing (2006), Downside Risk, RFS"),
     (11, "지수 24개월 수익률 < 0 이고 6개월 변동성이 과거 중앙값보다 높으면 공황 상태: 12-1개월 패자 1/3 매수·승자 1/3 매도. 평상시는 승자 매수·패자 매도. '높음'의 선은 논문에 없어 과거 중앙값을 씀", "Daniel·Moskowitz (2016), Momentum Crashes, JFE"),
 ]]
+
+
 IDX = {"미국": "^GSPC", "한국": "^KS11"}
+
+
 TF_L = [3, 5, 10, 20, 50, 100, 200, 400, 600, 800, 1000]
+
+
 KEEP = 1300   # 하루 계산에 쓰는 거래일 수: 1000일선 + 12개월 계수 + 여유 (계절성은 이 안의 지난 해들만)
 
 
@@ -286,3 +305,77 @@ def hrp(Cl, picks, day):
         w[b] *= 1 - al
         stack += [a, b]
     return w.sort_values(ascending=False)
+
+
+def quant_store(U, Cl, Vo, F):
+    """당일 의견만 계산해 하루 파일 everydaydata/QuantCenter_daily_YYYYMMDD.parquet(약 600줄)로 올림.
+    큰 저장본은 읽지도 올리지도 않음. 이미 당일 파일이 있으면 계산·올리기 모두 안 함 (대표님 12/14 05:00~05:06)"""
+    day = Cl.dropna(how="all").index.max()
+    name = f"QuantCenter_daily_{day:%Y%m%d}.parquet"
+    try:
+        have = {f["name"] for f in drive("list", path=OUT).get("files", [])}
+    except R.Fail as e:
+        WARN.append(f"퀀트 하루 파일: everydaydata 목록 안 됨 ({e}) → 올리지 않음")
+        have = {name}
+    C = Cl.iloc[-KEEP:]   # 당일 계산에 필요한 기간만 (1000일선 + 12개월)
+    V = Vo.reindex(C.index)
+    H, miss = compute(U, C, V, F, since=C.index[-2])
+    H = H[H["날짜"] == H.groupby("티커")["날짜"].transform("max")] if len(H) else H   # 종목마다 마지막 거래일
+    MISS.extend(miss)
+    cap = len(U) * len(NAMES)   # 올릴 줄 수 한도: 종목 수 × 공식 수 (대표님 12/14 05:46 "또 70만줄 돌아가지 않게")
+    if len(H) > cap:   # 한도를 넘으면 올리지 않고 퀀트 칸만 비움, 알림 (나머지 센터는 만듦 — 대표님 12/16 21:36)
+        WARN.append(f"퀀트 하루 파일이 {len(H):,}줄로 한도 {cap:,}줄(종목 {len(U)} × 공식 {len(NAMES)})을 넘음 → 올리지 않고 퀀트 칸 비움")
+        return None, None
+    if name in have:
+        print(f"[퀀트] {name} 이미 있음 → 올리지 않음", flush=True)
+    else:
+        buf = io.BytesIO()
+        H.to_parquet(buf, index=False, compression="zstd")
+        if put_bytes(f"{OUT}/{name}", buf.getvalue()):
+            print(f"[저장] everydaydata/{name} {len(H)}줄", flush=True)
+    tabs = latest(H, U)
+    picks = [t for d, p in tabs.values() if d is not None for t in p.index[p["매수 수"] >= 5]]
+    w = hrp(Cl.iloc[-300:], picks, day) if len(picks) >= 2 else None
+    return tabs, w
+
+
+def section_quant(tabs, w, U):
+    cols = ["이름"] + [str(i) for i in NAMES] + ["매수 수", "매도 수"]
+    word = {1.0: "매수", -1.0: "매도", 0.0: "—"}
+    hi = lambda c, x: ""  # noqa: E731
+    body = ""
+    top = []
+    for mkt in ("미국", "한국"):
+        day, p = tabs.get(mkt, (None, pd.DataFrame()))
+        if day is None or not len(p):
+            body += f"<h4>{mkt}</h4><div class='ts-note'>자료 없음 (결측)</div>"
+            continue
+        t = p.copy()
+        t.columns = [str(c) for c in t.columns]
+        for i in NAMES:
+            t[str(i)] = t[str(i)].map(lambda x: word.get(x, ""))
+        html = P.table(t, cols, {"매수 수": "{:.0f}", "매도 수": "{:.0f}"}, hi)
+        html = html.replace("<td class=''>매수</td>", "<td class='qb'>매수</td>").replace("<td class=''>매도</td>", "<td class='qs'>매도</td>")
+        body += f"<h4>{mkt} — 기준일 {day:%Y-%m-%d}</h4>" + html
+        top += [f"{r['이름']} {int(r['매수 수'])}" for _, r in p.head(3).iterrows()]
+    if w is not None and len(w):
+        nm = dict(zip(U["티커"].astype(str), U["기업이름"]))
+        kr = set(U.loc[U["시장"] == "한국", "티커"].astype(str))
+        label = [nm.get(str(t), str(t)) if str(t) in kr else str(t) for t in w.index]   # 한국은 기업 이름, 미국은 티커 (대표님 12/15 00:07)
+        wt = pd.DataFrame({"이름": label, "비중(%)": (w.values * 100)})
+        body += ("<h4>참고 — Hierarchical Risk Parity (계층적 위험 균형)</h4>"
+                 f"<div class='ts-note'>공식 {len(NAMES)}개 중 매수 의견 5개 이상인 종목들 사이의 비중입니다 (1년 일별 수익률 상관, López de Prado 2016).</div>"
+                 + P.table(wt, ["이름", "비중(%)"], {"비중(%)": "{:.1f}"}))
+    body += "<h4>공식</h4>" + P.rules(RULES)
+    n_buy = sum(int((p["매수 수"] >= 5).sum()) for d, p in tabs.values() if d is not None and len(p))
+    card = P.card(5, "Quant Center", f"{n_buy}", "종목", f"공식 {len(NAMES)}개 중 매수 의견 5개 이상",
+                  [("가장 많은 매수", " · ".join(top[:3]) or "—")])
+    return P.section(5, "Quant Center", body), card
+
+
+def run(ctx):
+    tabs, w = quant_store(ctx["U"], ctx["Cl"], ctx["Vo"], ctx["F"])
+    if not tabs:
+        return None   # 한도 넘음 등: 퀀트 칸만 비움 (까닭은 WARN에)
+    section, card = section_quant(tabs, w, ctx["U"])
+    return {"key": "5", "section": section, "card": card}

@@ -1,0 +1,136 @@
+"""공통 규칙 — 모든 바깥 요청은 이 파일 하나를 지난다 (대표님 12/16 21:27 "기억은 모두 코딩으로", 21:36 고치는 원칙)
+
+규칙 (코드가 지킨다, 클로드의 기억에 맡기지 않는다)
+  1. 다시 요청하지 않는다. 바깥(한투·드라이브 창구·FRED·Cboe·CFTC·공포와 탐욕·야후)에 요청은 1번이다.
+  2. 하나가 안 되면 그것만 비우고(결측) 나머지는 계속한다. 실패는 출처·종목·까닭과 함께 모두 알린다(경고.txt → 알림 PR #684).
+  3. 받은 것은 올린다. 전체를 멈추는 것은 맨 처음 드라이브 목록이 안 될 때뿐이다(무엇이 있는지 모르면 덮어쓸 위험).
+  4. 횟수 한도: 한 실행에서 출처마다 요청 수 한도(LIMIT)를 넘으면 그 출처는 더 묻지 않는다(알림).
+  5. 받는 양 한도: 드라이브에서 한 실행에 1MB 넘게 받지 않는다(대표님 12/14 05:09). 대표님 허락(단추 입력 '예') 때만 늘린다.
+  6. 한투 요청 간격: 직전 요청 시각부터 0.05초(한투 공식 open-trading-api kis_auth.py, 실전 초당 20건).
+  7. 실행이 끝나면 단계마다 걸린 시간·요청 수·받은 양·실패 수를 깃허브 실행 요약 표(Job Summary)에 남긴다.
+
+실행 전 검사: python 공통/규칙.py 검사
+  - 워크플로가 단추(workflow_dispatch)로만 도는지 (schedule·push 등 자동 실행이 있으면 멈춤)
+  - 실행 순서에 든 코드(자료수집_·홈페이지)가 이 파일을 거치지 않고 바깥에 요청하거나(requests·urllib), 기다리는 코드(sleep)가 있는지
+"""
+import os
+import re
+import sys
+import threading
+import time
+
+import requests
+
+LIMIT = {"한투": 100, "창구": 60, "FRED": 4, "Cboe": 40, "CFTC": 2, "공포와 탐욕": 2, "야후": 4}   # 한 실행 출처별 요청 수 한도
+GET_LIMIT = [1_000_000]   # 드라이브에서 받는 양 한도 (바이트)
+KIS_GAP = 0.05
+N, T, GOT = {}, {}, [0]   # 출처별 요청 수, 출처별 걸린 시간, 드라이브에서 받은 바이트
+ALERTS = []               # 실패 (출처, 무엇, 까닭)
+S = requests.Session()
+_lock, _last = threading.Lock(), [0.0]
+
+
+class Fail(Exception):
+    """요청 1번이 안 됨 → 그 항목만 비우고 계속 (다시 묻지 않음)"""
+
+
+def alert(source, what, reason):
+    ALERTS.append((source, what, reason))
+    print(f"[알림] {source} · {what} · {reason} → 비워 두고 계속", flush=True)
+
+
+def pace():
+    """한투만: 직전 요청 시각부터 KIS_GAP이 안 지났으면 모자란 만큼만 기다림 (공식 _smartSleep 0.05초)"""
+    with _lock:
+        gap = KIS_GAP - (time.monotonic() - _last[0])
+        if gap > 0:
+            time.sleep(gap)
+        _last[0] = time.monotonic()
+
+
+def once(source, method, url, **kw):
+    """바깥 요청 1번. HTTP 200이 아니거나 접속이 안 되면 Fail (다시 묻지 않음)."""
+    if N.get(source, 0) >= LIMIT.get(source, 10):
+        raise Fail(f"{source} 요청 수 한도 {LIMIT.get(source, 10)}번에 닿음 → 더 묻지 않음")
+    if source == "한투":
+        pace()
+    N[source] = N.get(source, 0) + 1
+    kw.setdefault("timeout", (20, 120))
+    t = time.time()
+    try:
+        r = S.request(method, url, **kw)
+    except requests.RequestException as e:
+        raise Fail(f"접속 실패 {type(e).__name__}: {str(e)[:200]}")
+    finally:
+        T[source] = T.get(source, 0.0) + time.time() - t
+    if r.status_code != 200:
+        raise Fail(f"HTTP {r.status_code} {r.text[:200]!r}")
+    return r
+
+
+def count_get(nbytes, path):
+    """드라이브에서 받은 양을 더하고 한도를 넘으면 Fail"""
+    GOT[0] += nbytes
+    if GOT[0] > GET_LIMIT[0]:
+        raise Fail(f"드라이브에서 받은 양 {GOT[0] / 1e6:.2f}MB가 한도 {GET_LIMIT[0] / 1e6:.1f}MB를 넘음 ({path}) → 받지 않음")
+
+
+def write_alerts(step, now):
+    """실패가 있으면 경고.txt에 덧붙임 → 워크플로가 알림 PR #684에 올려 클로드에게 바로 알림"""
+    if not ALERTS:
+        return
+    with open("경고.txt", "a") as f:
+        f.write(f"{step}: 실패 {len(ALERTS)}개 비우고 계속함 ({now:%Y-%m-%d %H:%M} 서울)\n")
+        f.write("\n".join(f"- {s} · {w} · {r}" for s, w, r in ALERTS) + f"\n요청 수: {N}\n")
+
+
+def summary(step, seconds, extra=""):
+    """깃허브 실행 요약 표(Job Summary)에 한 줄: 단계 · 걸린 시간 · 출처별 요청 수(걸린 초) · 드라이브에서 받은 양 · 실패 수"""
+    p = os.environ.get("GITHUB_STEP_SUMMARY")
+    req = ", ".join(f"{k} {v}번({T.get(k, 0):.0f}초)" for k, v in N.items()) or "없음"
+    line = f"| {step} | {seconds:.0f}초 | {req} | {GOT[0] / 1e6:.2f}MB | {len(ALERTS)} | {extra} |\n"
+    print(f"[요약] {line.strip()}", flush=True)
+    if p:
+        new = not os.path.exists(p) or os.path.getsize(p) == 0
+        with open(p, "a") as f:
+            if new:
+                f.write("| 단계 | 걸린 시간 | 요청 수 (걸린 초) | 드라이브에서 받은 양 | 실패 | 비고 |\n|---|---|---|---|---|---|\n")
+            f.write(line)
+
+
+# ---------------- 실행 전 검사 ----------------
+RUN = ("자료수집_", "홈페이지")      # 단추 1번에 도는 코드 (페르소나는 지금 실행 순서에 없음)
+BAD = re.compile(r"\b(requests\.(get|post|request|Session)|urllib\.request|time\.sleep)\b")
+
+
+def check():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    bad = []
+    wf = os.path.join(root, ".github", "workflows")
+    for n in sorted(os.listdir(wf)):
+        txt = open(os.path.join(wf, n), encoding="utf-8").read()
+        on = txt.split("\non:", 1)[1].split("\npermissions:", 1)[0] if "\non:" in txt else ""
+        for k in ("schedule", "push", "pull_request", "workflow_run", "repository_dispatch"):
+            if re.search(rf"^\s+{k}\s*:", on, re.M):
+                bad.append(f"워크플로 {n}: 자동 실행 '{k}'가 있음 (단추로만 돌아야 함)")
+    for d in RUN:
+        for base, _, files in os.walk(os.path.join(root, d)):
+            for n in files:
+                if n.endswith(".py"):
+                    for i, line in enumerate(open(os.path.join(base, n), encoding="utf-8"), 1):
+                        if BAD.search(line.split("#", 1)[0]):
+                            bad.append(f"{os.path.relpath(os.path.join(base, n), root)}:{i} 규칙 파일을 거치지 않는 요청·기다림: {line.strip()[:80]}")
+    for b in bad:
+        print(f"[검사 안 맞음] {b}", flush=True)
+    if bad:
+        open("멈춤.txt", "w").write("실행 전 검사 안 맞음 → 아무것도 돌리지 않고 멈춤\n" + "\n".join(f"- {b}" for b in bad) + "\n")
+        sys.exit(1)
+    print("[검사] 워크플로는 단추로만 돌고, 바깥 요청·기다림은 모두 공통/규칙.py를 지남", flush=True)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["검사"]:
+        check()
+    else:
+        print("쓰는 법: python 공통/규칙.py 검사")
+        sys.exit(1)

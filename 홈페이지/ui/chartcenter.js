@@ -1,8 +1,8 @@
-// Dojima Ran 화면 (대표님 12/14 19:17 '홈페이지에 따로 새 메뉴'). ui.js가 Dojima Ran을 열 때 window.ranDraw(root, J)를 부름.
-// 자료: 페르소나/차트분석/도지마란/ran.py가 만든 J = {reps:[종목 50], rrg:{미국:{}, 한국:{}}}
-// 판정·사실 문장은 코드가 계산한 숫자만 넣는다. 의견은 의견/티커.md 가 있을 때만 '도지마 란의 의견'으로.
+// 차트 센터 종목 보고서 화면 (대표님 12/16 21:51)
+// 자료: 홈페이지/ChartCenter.py가 만든 J = {reps:[종목 50], rrg:{미국:{}, 한국:{}}}
+// 판정·사실 문장은 코드가 계산한 숫자만 넣는다. 의견은 의견/티커.md 가 있을 때만 '의견'으로.
 // 그래프: TradingView Lightweight Charts 4.2.3 + Plotly(첫 화면이 싣는 것). 색: 오름 빨강 #e0313b, 내림 파랑 #1f5fd6.
-window.ranDraw = function (root, J) {
+window.chartCenterDraw = function (root, J) {
   const UP = '#e0313b', DN = '#1f5fd6', INK = '#111', GRID = 'rgba(128,128,128,.15)';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const sg = (x, d = 1) => x == null ? '—' : (x > 0 ? '+' : '') + x.toFixed(d);
@@ -109,7 +109,7 @@ window.ranDraw = function (root, J) {
   function summ(r) {
     const S = r.S; if (!S) return '<p class="rmsg">자료가 짧아 요약을 만들지 않았습니다.</p>';
     return '<div class="sg">' + S.p.map((x, i) => `<div class="sk"><div class="skt">${x[0]}</div><div class="skg sg${i}" style="height:190px"></div><p>${fmt(x[2])}</p></div>`).join('') + '</div>'
-      + `<div class="sw"><div class="skt">지켜볼 것</div><p>${fmt(S.watch)}</p><div class="sig">— 堂島 蘭 Dojima Ran</div></div>`;
+      + `<div class="sw"><div class="skt">지켜볼 것</div><p>${fmt(S.watch)}</p></div>`;
   }
   function summDraw(r, q) {
     const S = r.S; if (!S || !window.Plotly) return; const g = S.g, w = g.w, I = g.i, m = g.m, CF = {displayModeBar: false, responsive: true};
@@ -163,7 +163,7 @@ window.ranDraw = function (root, J) {
     const on = r.rec.filter(x => x.on);
     box.innerHTML = `<div class="rhd2"><div><div class="rh1">${esc(nm(r))} 차트 분석 <span>:</span> ${esc(r.S ? r.S.head : '')}</div><span class="rt">${esc(r.n)} · ${esc(r.t)} · ${esc(r.m)}</span></div>
       <div class="rp"><b>${fx(r, c0)}</b> <span class="${r.chg >= 0 ? 'pos' : 'neg'}">${pc(r.chg, 2)}</span><span class="rd">자료 기준 ${esc(r.date)} 종가</span></div></div>
-      <div class="rnav"><div class="rnh">Contents</div><ol>${[['Signal Record','신호 기록부'],['Relative Rotation','상대 회전'],['Price Structure','가격 구조'],['Trend Stage','추세 단계'],['Momentum','모멘텀'],['Historical Analogs','닮은 과거 장면'],['Risk / Reward','위험과 보상'],['Limits','한계'],["Dojima Ran's View",'도지마 란의 해석']].map(([e, k], i) => `<li><a data-i="${i}"><em>${i < 8 ? i + 1 : '·'}</em>${e}<small>${k}</small></a></li>`).join('')}</ol></div>
+      <div class="rnav"><div class="rnh">Contents</div><ol>${[['Signal Record','신호 기록부'],['Relative Rotation','상대 회전'],['Price Structure','가격 구조'],['Trend Stage','추세 단계'],['Momentum','모멘텀'],['Historical Analogs','닮은 과거 장면'],['Risk / Reward','위험과 보상'],['Limits','한계'],["Chart Center View",'차트 센터의 해석']].map(([e, k], i) => `<li><a data-i="${i}"><em>${i < 8 ? i + 1 : '·'}</em>${e}<small>${k}</small></a></li>`).join('')}</ol></div>
       <section><h3><span class="no">1</span>Signal Record<small>신호 기록부</small></h3>${zoneHead(r)}
         <div class="g2e"><div class="rc"><div class="ct">지금 매수 구간과 매도 구간</div><div class="zbar" style="height:170px"></div></div>
           <div class="rc"><div class="ct">지난 1년 · 보조지표 매수 구간 수와 매도 구간 수 <small style="font-weight:400;color:#94a3b8">10거래일 평균</small></div><div class="zln" style="height:220px"></div></div></div>
@@ -190,14 +190,14 @@ window.ranDraw = function (root, J) {
         <div class="rc"><div class="rr" style="height:340px"></div><div class="cn">빨강 = 위쪽 가격대(저항), 파랑 = 아래쪽 가격대(지지). 스윙 고점·저점(앞뒤 10거래일), 이동평균, 피보나치(2년 저점→고점), POC, 메우지 않은 갭.</div></div>
         <p class="rrp"></p></section>
       <section><h3><span class="no">8</span>Limits<small>한계</small></h3><div class="lims"></div></section>
-      <section class="sum view"><h3><span class="no">·</span>Dojima Ran's View<small>도지마 란의 해석</small></h3>
+      <section class="sum view"><h3><span class="no">·</span>Chart Center View<small>차트 센터의 해석</small></h3>
         <div class="vw"><div class="vtx">${summ(r)}</div>
         <div class="vch"><div class="vhd"><b>${esc(nm(r))}</b><span class="vlg"></span><span class="btns vb"></span></div><div class="cBig" style="height:430px"></div><div class="cBv" style="height:80px"></div><div class="cBm" style="height:110px"></div><div class="cn vkey"></div></div></div></section>`;
 
     // ---- 그리기
     const q = s => box.querySelector(s);
     summDraw(r, q);
-    bigChart(r, q);   // 해석을 읽으며 확인하는 큰 그래프 (대표님 12/15 22:03 "도지마 란의 설명 때 확인해볼 수 있도록, 더 좋은 그래프로")
+    bigChart(r, q);   // 해석을 읽으며 확인하는 큰 그래프 (대표님 12/15 22:03 "설명 때 확인해볼 수 있도록, 더 좋은 그래프로")
     box.querySelectorAll('.rnav a').forEach(a => a.onclick = () => box.querySelectorAll('section')[+a.dataset.i].scrollIntoView({behavior: 'smooth', block: 'start'}));
     const d = r.daily, nd = r.m === '한국' ? 0 : 2, pf = {priceFormat: {type: 'price', precision: nd, minMove: nd ? 0.01 : 1}};
     const eD = q('.cD'), eV = q('.cV'), cD = base(eD, 420, {timeScale: {visible: false}}), cV = base(eV, 100);
