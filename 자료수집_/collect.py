@@ -97,6 +97,14 @@ def part(name, fn, *a):
     return out
 
 
+def together(fns):
+    """한투 요청 여러 개를 함께 보냄. 한투 답 1번에 약 0.5초라 일꾼 12명이 있어야 초당 19건을 채움.
+    간격(0.055초)은 공통/규칙.pace가 지킴. 돌려주는 순서는 넣은 순서 그대로."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=12) as ex:
+        return list(ex.map(lambda f: f(), fns))
+
+
 def need(cond, msg):
     """비어 있으면 알림(결측). 멈추지 않고, 다시 묻지 않는다."""
     if not cond:
@@ -310,7 +318,7 @@ def prices(k, uni, since):
         if kr:
             out += kr_today_multi(k, kr)
             uni = [x for x in uni if x[3] != "한국"]
-    for no, name, tick, mkt in uni:
+    def one(no, name, tick, mkt):
         if tick in ("^KS200", "^KS11"):
             data = kr_index(k, {"^KS200": "2001", "^KS11": "0001"}[tick], beg, end, tick)
         elif tick in ("^GSPC", "^NDX"):
@@ -330,10 +338,11 @@ def prices(k, uni, since):
         else:
             ex = mkt if mkt in ("NAS", "NYS", "AMS") else EXCH.get(tick)
             if not need(ex, f"{name}({tick}) 거래소를 모름 (EXCH에 없음)"):
-                continue
+                return []
             data = {d: v for d, v in us_daily(k, ex, tick).items() if d >= beg}
-        if need(data, f"{name}({tick}) {since}~ 가격"):
-            out += rows_of(no, name, tick, data)
+        return rows_of(no, name, tick, data) if need(data, f"{name}({tick}) {since}~ 가격") else []
+    for rows in together([lambda x=x: one(*x) for x in uni]):
+        out += rows
     return pd.DataFrame(out, columns=COLS)
 
 
@@ -371,13 +380,14 @@ def flows(k, kr, since):
         rows = flow_rows("시장", name, tick, j.get("output") or j.get("output1"), since)
         if need(rows, f"{name} 시장 순매수 {since}~"):
             out += rows
-    for no, name, tick, _ in kr:          # 종목마다 (FHPTJ04160001, 오늘부터 거슬러 여러 날)
+    def one(no, name, tick, _):          # 종목마다 (FHPTJ04160001, 오늘부터 거슬러 여러 날)
         j = k.get("/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily", "FHPTJ04160001", {
             "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": end,
             "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""}, f"{name}({tick}) 순매수")
         rows = flow_rows(no, name, tick, j.get("output2"), since)
-        if need(rows, f"{name}({tick}) 순매수 {since}~"):
-            out += rows
+        return rows if need(rows, f"{name}({tick}) 순매수 {since}~") else []
+    for rows in together([lambda x=x: one(*x) for x in kr]):
+        out += rows
     return pd.DataFrame(out, columns=COLS)
 
 
@@ -393,9 +403,11 @@ def m_fred(out, last):
         since = last.get(sid, TODAY)
 
         def one():
-            r = R.once("FRED", "GET", "https://fred.stlouisfed.org/graph/fredgraph.csv", headers=UA, params={"id": sid, "cosd": since})
-            d = pd.read_csv(io.StringIO(r.text))
-            rows = series_rows(name, sid, pd.Series(d.iloc[:, 1].values, index=d.iloc[:, 0].astype(str)), "값", since)
+            # 공식 API (api.stlouisfed.org, 깃허브 비밀 FRED_KEY). 그래프 CSV 주소는 깃허브 컴퓨터에서 120초 동안 답이 없었음 (실행 49808550590)
+            r = R.once("FRED", "GET", "https://api.stlouisfed.org/fred/series/observations", timeout=(10, 20),
+                       params={"series_id": sid, "api_key": os.environ["FRED_KEY"], "file_type": "json", "observation_start": since})
+            obs = r.json().get("observations") or []
+            rows = series_rows(name, sid, pd.Series([o.get("value") for o in obs], index=[o.get("date") for o in obs], dtype="object"), "값", since)
             if need(rows, f"{sid} {since}~"):
                 out.extend(rows)
         part(f"FRED {sid}", one)

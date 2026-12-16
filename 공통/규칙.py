@@ -22,7 +22,7 @@ import time
 
 LIMIT = {"한투": 100, "창구": 60, "FRED": 4, "Cboe": 40, "CFTC": 2, "공포와 탐욕": 2, "야후": 4}   # 한 실행 출처별 요청 수 한도
 GET_LIMIT = [1_000_000]   # 드라이브에서 받는 양 한도 (바이트)
-KIS_GAP = 0.05
+KIS_GAP = 0.055   # 한투 요청 시작 사이 0.055초 = 어느 1초 안에도 최대 19건 (한도 초당 20건). 95번이면 약 5.2초
 N, T, GOT = {}, {}, [0]   # 출처별 요청 수, 출처별 걸린 시간, 드라이브에서 받은 바이트
 ALERTS = []               # 실패 (출처, 무엇, 까닭)
 S = []                    # 요청 세션: 첫 요청 때 만듦 (검사 단계는 설치 전에 돌아 requests를 맨 위에서 불러오지 않음)
@@ -39,7 +39,7 @@ def alert(source, what, reason):
 
 
 def pace():
-    """한투만: 직전 요청 시각부터 KIS_GAP이 안 지났으면 모자란 만큼만 기다림 (공식 _smartSleep 0.05초)"""
+    """한투만: 직전 요청 시작 시각부터 KIS_GAP이 안 지났으면 모자란 만큼만 기다림. 여러 일꾼이 함께 물어도 자물쇠로 한 줄로 세움"""
     with _lock:
         gap = KIS_GAP - (time.monotonic() - _last[0])
         if gap > 0:
@@ -56,8 +56,9 @@ def once(source, method, url, **kw):
     N[source] = N.get(source, 0) + 1
     kw.setdefault("timeout", (20, 120))
     import requests
-    if not S:
-        S.append(requests.Session())
+    with _lock:
+        if not S:
+            S.append(requests.Session())
     t = time.time()
     try:
         r = S[0].request(method, url, **kw)

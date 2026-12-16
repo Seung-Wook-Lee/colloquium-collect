@@ -184,7 +184,7 @@ CSS = """
 # 파랑·빨강은 하락·상승에만 쓰므로 Value Center는 청록 (06:06).
 CENTER = {"Market Center": ("#16a34a", "#4ade80"), "Flow Analysis Center": ("#ef4444", "#f87171"),
           "Value Center": ("#0d9488", "#2dd4bf"), "Chart Center": ("#eab308", "#facc15"), "Quant Center": ("#a855f7", "#c084fc")}
-PERSONA = {"Chart Center": "#eab308", "News": "#c2410c"}
+PERSONA = {"Chart Center": "#eab308", "News": "#0e7490"}   # 이름 쪽에 빨간색 쓰지 않음 (대표님 12/16 21:49)
 
 # 첫 화면 (대표님 12/16 06:05~06:19): 회사 이름만, 세 제목(Analysis Centers·Meeting Room·Personas)은 같은 크기,
 # 카드·판·명함·단추는 다크 모드, 센터 카드는 카드 안 위에서 센터 색 등이 비춤(위쪽 일직선 빛 띠 없음), 바탕은 한지(ui.css), 간격 넉넉하게.
