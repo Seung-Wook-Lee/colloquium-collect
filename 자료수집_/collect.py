@@ -14,7 +14,7 @@
 한투 요청 (한투 공식 코드 open-trading-api kis_auth.py와 같은 논리)
   - 모든 한투 요청은 한 곳(Kis.get)을 지나고, 직전 요청 시각부터 0.05초가 안 지났으면 모자란 만큼만 기다린다 (실전 초당 20건).
   - 다시 묻지 않는다. 한 번 묻고 안 되면 그 자료는 멈춤·결측으로 알린다.
-  - 토큰은 드라이브에 저장해 24시간 다시 쓴다 (하루 1번 발급).
+  - 토큰은 단추를 누를 때마다 1번 받는다 (대표님 12/16 21:23: 누를 때마다 발급 문자로 대표님이 아심).
   - 미국은 종목마다 거래소를 적어 그 거래소에 1번만 묻는다.
 
 모든 코드의 기본: 실패하면 에러 내고 멈춤(다시 시도 없음, 드라이브·밖 접속만 1번 더), 없는 자료는 비워 둠(결측).
@@ -34,7 +34,6 @@ import requests
 
 ROOT = "콜로키움 수집데이터"
 FOLDER = f"{ROOT}/1_data"
-TOKEN_FILE = f"{ROOT}/한투토큰.json"   # ★ 이름은 대표님 허락 대기 (후보로 둔 이름)
 COPY = sys.argv[1] if len(sys.argv) > 1 else "사본"
 COLS = ["번호", "기업이름", "티커", "날짜", "항목", "값"]
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
@@ -233,9 +232,7 @@ class Kis:
     def __init__(self):
         self.key, self.secret = os.environ["KIS_APP_KEY"], os.environ["KIS_APP_SECRET"]
         self.lock, self.last = threading.Lock(), 0.0
-        self.token = self.saved_token()
-        if not self.token:
-            self.new_token()
+        self.new_token()   # 단추 누를 때마다 토큰 1번 (대표님 12/16 21:23 "매번 받어 … 들어갈 때마다 내가 알아야지")
 
     def wait(self):
         """공식 _url_fetch: 직전 요청 시각부터 GAP이 안 지났으면 모자란 만큼만 기다린다 (자물쇠로 하나씩)."""
@@ -244,18 +241,6 @@ class Kis:
             if gap > 0:
                 time.sleep(gap)
             self.last = time.monotonic()
-
-    def saved_token(self):
-        """드라이브에 저장한 토큰이 아직 10분 넘게 남았으면 다시 쓴다 (공식 read_token, 하루 1번 발급)."""
-        out = drive("get", path=TOKEN_FILE)
-        if not out.get("found"):
-            return None
-        j = json.loads(base64.b64decode(out["data"]).decode())
-        left = pd.Timestamp(j["expires"]) - NOW
-        if left > pd.Timedelta(minutes=10):
-            print(f"[한투] 저장한 토큰 다시 씀 (남은 시간 {left})", flush=True)
-            return j["token"]
-        return None
 
     def new_token(self):
         CUR[0] = "한투"
@@ -267,10 +252,7 @@ class Kis:
         if not j.get("access_token"):
             raise Stop(f"한투 토큰 못 받음 HTTP {r.status_code} {r.text[:200]!r}")
         self.token = j["access_token"]
-        exp = j.get("access_token_token_expired") or f"{NOW + pd.Timedelta(hours=23):%Y-%m-%d %H:%M:%S}"
-        blob = json.dumps({"token": self.token, "expires": exp}).encode()
-        drive("put", path=TOKEN_FILE, data=base64.b64encode(blob).decode())   # 공식 save_token
-        print(f"[한투] 새 토큰 받음 (만료 {exp}), 드라이브에 저장", flush=True)
+        print(f"[한투] 토큰 받음 (이번 단추 1번, 만료 {j.get('access_token_token_expired', '?')})", flush=True)
 
     def get(self, path, tr_id, params, what):
         """한투 요청 1번. 다시 묻지 않는다: HTTP 오류면 멈춤(그 자료 결측·경고), 한투 거절이면 그 종목만 결측."""
