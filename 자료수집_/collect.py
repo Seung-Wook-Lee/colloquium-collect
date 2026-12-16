@@ -79,7 +79,7 @@ class Stop(Exception):
 
 
 def ask(method, url, **kw):
-    """드라이브 창구·한투 밖 출처: 접속 1번, 안 되면 딱 1번만 더, 그래도 안 되면 멈춤 (대표님 12/14 01:13). 한투는 Kis.get."""
+    """드라이브 창구·한투 밖 출처: 접속 1번, 안 되면 1번만 더, 그래도 안 되면 멈춤 (대표님 12/14 01:13). 한투는 Kis.get."""
     kw.setdefault("timeout", (20, 120))
     err = ""
     for t in (1, 2):
