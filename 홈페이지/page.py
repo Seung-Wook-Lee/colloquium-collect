@@ -215,7 +215,7 @@ HOME_CSS = """
 #home .pp.go{cursor:pointer}#home .pp.go:hover{transform:translateY(-3px)}
 #home .pp .mono{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 27px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#fff;box-shadow:0 0 0 2px #111a2c,0 0 0 4px var(--pc)}
 #home .pp .tag{display:inline-block;margin-top:16px;font-size:.68rem;font-weight:700;color:var(--pc);border:1px solid color-mix(in srgb,var(--pc) 45%,transparent);border-radius:99px;padding:3px 10px}
-#home .pp .nm{font:700 1rem 'Noto Serif CJK JP','Noto Serif JP',serif;margin-top:10px}#home .pp .en{font:.74rem Georgia,serif;color:#94a3b8}
+#home .pp .nm{font:700 1.15rem 'Noto Serif CJK JP','Noto Serif JP',serif;margin-top:10px}#home .pp .en{font:.74rem Georgia,serif;color:#94a3b8}
 #home .pp .today{font-size:.8rem;font-weight:700;margin-top:10px;line-height:1.5}#home .pp .today span{display:block;font-size:.68rem;font-weight:500;color:#64748b}
 #home .pp .op{position:absolute;right:20px;top:22px;font-size:.72rem;font-weight:600;color:var(--pc)}
 #home .pp.muted .nm,#home .pp.muted .today{color:#94a3b8}
