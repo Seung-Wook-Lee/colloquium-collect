@@ -105,6 +105,11 @@ def sync():
     os.makedirs(COPY, exist_ok=True)
     man_p = os.path.join(COPY, "목록.json")
     man = json.load(open(man_p)) if os.path.exists(man_p) else {}
+    if not man:   # 사본이 없음(처음, 또는 깃허브 캐시가 7일 안 쓰여 지워짐) → 이번 1번만 전부 받기 허용하고 알림 (계획서 12/16)
+        global LIMIT
+        LIMIT = 20_000_000
+        WARN.append("작업 사본이 없어(처음 또는 캐시 7일 지나 지워짐) 1_data를 전부 받음 (이번 1번만 받기 한도 20MB)")
+        print("[사본] 사본 없음 → 1_data 전부 받기 (이번 1번만 한도 20MB, 경고로 알림)", flush=True)
     sig = lambda f: str(f.get("id") or "") + "|" + str(f.get("size") or "") + "|" + str(f.get("updated") or f.get("modified") or "")
     keep = {f["name"]: sig(f) for f in files if f["name"].endswith(".parquet")}
     got = 0
@@ -593,6 +598,8 @@ def main():
         if mode in ("sync", "all"):
             sync()
         if mode == "sync":
+            if WARN:
+                open("경고.txt", "a").write("\n".join(f"- {w}" for w in WARN) + "\n")
             print(f"[끝] 사본 맞춤 · 드라이브 요청 수 {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초", flush=True)
             return
         if not os.path.isdir(COPY):

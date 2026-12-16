@@ -322,11 +322,36 @@ def rows_of(no, name, tick, data):
     return [(no, name, tick, ymd(d), PRICE[i], v[i]) for d, v in data.items() for i in range(5)]
 
 
+def kr_today_multi(k, kr):
+    """한국 종목 오늘 하루치: 관심종목(멀티종목) 시세 FHKST11300006 — 한 번에 최대 30종목 (공식 examples_llm/domestic_stock/intstock_multprice)."""
+    out = []
+    for i in range(0, len(kr), 30):
+        grp = kr[i:i + 30]
+        params = {}
+        for n, (_, _, tick, _) in enumerate(grp, 1):
+            params[f"FID_COND_MRKT_DIV_CODE_{n}"] = "J"
+            params[f"FID_INPUT_ISCD_{n}"] = tick
+        j = k.get("/uapi/domestic-stock/v1/quotations/intstock-multprice", "FHKST11300006", params, f"한국 멀티 시세 {len(grp)}종목")
+        got = {str(x.get("inter_shrn_iscd")): x for x in j.get("output") or []}
+        ks = ("inter2_oprc", "inter2_hgpr", "inter2_lwpr", "inter2_prpr", "acml_vol")
+        for no, name, tick, _ in grp:
+            x = got.get(tick)
+            ok = x is not None and str(x.get("inter2_prpr")).strip() not in ("", "0") and str(x.get("inter2_oprc")).strip() not in ("", "0")
+            if need(ok, f"{name}({tick}) 멀티 시세 오늘 값 없음"):
+                out += rows_of(no, name, tick, {NOW.strftime("%Y%m%d"): [num(x[c]) for c in ks]})
+    return out
+
+
 def prices(k, uni, since):
     """가격: 종목마다 1번, since(드라이브 마지막 날)부터 오늘까지 한 번에. 한국 일봉·지수는 구간으로, 미국은 최근 100일 중 since부터."""
     beg, end = since.replace("-", ""), NOW.strftime("%Y%m%d")
     us_end = pd.Timestamp.now(tz="America/New_York").strftime("%Y%m%d")
     out = []
+    if since == TODAY and NOW.strftime("%H:%M") >= "09:00":   # 오늘 하루만 채우면 한국 종목은 멀티 시세 1번 (빈 날이 있으면 종목별 일봉)
+        kr = [x for x in uni if x[3] == "한국"]
+        if kr:
+            out += kr_today_multi(k, kr)
+            uni = [x for x in uni if x[3] != "한국"]
     for no, name, tick, mkt in uni:
         if tick in ("^KS200", "^KS11"):
             data = kr_index(k, {"^KS200": "2001", "^KS11": "0001"}[tick], beg, end, tick)
