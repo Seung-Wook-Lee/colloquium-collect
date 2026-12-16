@@ -1,18 +1,10 @@
 name: 자료수집_
-# 자동 실행 (대표님 12/14 08:11 "이것 2개만 자동"): 아침(화~토, 미국 장 하루) · 저녁(월~금, 한국 장 하루), 서울 시각.
-# 도는 시각 (대표님 12/14 23:58): 아침 7시 52분, 저녁 7시 52분.
-# ★ 깨우는 것 (대표님 12/16 04:05): 깃허브 예약(cron)은 쓰지 않음 — 12/16 01:17처럼 엉뚱한 시각에 깨움.
-#   클로드 쪽 예약이 정해진 시각에 이 워크플로를 1번 부름(mode = 아침/저녁). 깃허브는 하루 2번만 돎.
-# 실패하면 다시 시도하지 않고 실패로 끝남 → 알림 PR #684에 까닭을 올려 클로드에게 바로 알림. 홈페이지는 따로 8시 12분에 돎.
-# 그 밖에 PR 라벨 '수집 아침'·'수집 저녁' 또는 Run workflow 단추로도 1번.
+# ★ 모두 수동 (대표님 12/16 20:44 "코딩을 다시해..모든건 수동으로. 하루한번 한국미국주식을 한꺼번에"):
+#   Run workflow 단추(또는 대표님 지시로 클로드가 1번 부름)로만 돎. 자동으로 깨우는 것 없음(깃허브 예약·클로드 예약 모두 없음).
+#   한 번 누르면 미국 지난 정규장 하루 + 한국 끝난 장 하루를 한꺼번에, 1일치만 받음.
+# 실패하면 다시 시도하지 않고 실패로 끝남 → 알림 PR #684에 까닭을 올려 클로드에게 바로 알림.
 on:
   workflow_dispatch:
-    inputs:
-      mode:
-        description: "아침 / 저녁"
-        default: "아침"
-  pull_request:
-    types: [labeled]
 permissions:
   contents: read
   pull-requests: write
@@ -21,7 +13,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   collect:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.label.name, '수집 ')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -36,8 +27,7 @@ jobs:
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
-          MODE: ${{ github.event.inputs.mode || github.event.label.name }}
-        run: python -u 자료수집_/collect.py "${MODE#수집 }"
+        run: python -u 자료수집_/collect.py
       # ★ 알림 (대표님 12/15 04:55 "예약 실행이 멈추면 바로 알리고, 넌 그걸 바로 나에게 말하는 것"):
       #   어떤 실행이든(예약·단추·라벨) 멈추면 알림 PR #684에 까닭을 올림 → 클로드가 받아 대표님께 바로 보고
       - name: 멈추면 알림 PR에 까닭을 올려 클로드에게 알림

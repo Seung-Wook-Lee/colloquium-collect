@@ -1,9 +1,9 @@
 """자료 수집 → 구글 드라이브 '콜로키움 수집데이터/1_data'
 
-실행 (하루 2번, 대표님 12/14 01:30)
-  아침 8시: 밤사이 미국 장 하루 — 미국 가격, VIX·VIX3M·OVX·풋콜, 하이일드·10년물, CFTC, 공포와 탐욕, MOVE·러셀2000
-  저녁 8시: 그날 한국 장 하루 — 한국 종목·ETF 가격, 코스피200·코스피, 외국인·기관·개인 순매수(시장 전체 + 종목, 수급_ 파일)
-  조회는 주말·휴일을 넘기려 최근 며칠 구간으로 묻고, 자료마다 마지막 날 하루만 붙인다.
+실행 (하루 1번, 수동 — 대표님 12/16 20:44 "모든건 수동으로. 하루한번 한국미국주식을 한꺼번에")
+  한 번에: 미국 지난 정규장 하루(미국 가격, VIX·VIX3M·OVX·풋콜, 하이일드·10년물, CFTC, 공포와 탐욕, MOVE·러셀2000)
+         + 한국 끝난 장 하루(한국 종목·ETF 가격, 코스피200·코스피, 외국인·기관·개인 순매수)
+  조회는 주말·휴일을 넘기려 최근 며칠 구간으로 묻고, '끝난 장' 날짜 이하 중 마지막 날 하루만 붙인다.
   (DB 10년치 채우기 코드는 12/14 01:24 다 채운 뒤 지움 — 대표님 01:23)
 
 모든 코드의 기본 (대표님 12/13·12/14)
@@ -69,21 +69,29 @@ class Stop(Exception):
 
 
 def ask(method, url, **kw):
-    """접속 1번, 안 되면(접속 실패·HTTP 오류) 딱 1번만 더, 그래도 안 되면 멈춤 (대표님 12/14 01:13)."""
+    """접속 1번, 안 되면(접속 실패·HTTP 오류) 딱 1번만 더, 그래도 안 되면 멈춤 (대표님 12/14 01:13).
+    한투 '초당 거래건수 초과'(EGW00201)는 접속 실패가 아니라 '잠깐 천천히'라는 답 → 1초 쉬고 다시 묻는다(최대 3번).
+    한 달 넘게 잘 돈 옛 한투 코드(1795d93 source/stock/collect.py)와 같은 처리 (12/16 저녁 수집이 이 답 1번에 걸림)."""
     kw.setdefault("timeout", (20, 120))   # 접속 20초, 답 120초
-    err = ""
-    for t in (1, 2):
+    err, t, slow = "", 1, 0
+    while t <= 2:
         N[CUR[0]] = N.get(CUR[0], 0) + 1
         try:
             r = S.request(method, url, **kw)
             if r.status_code == 200:
                 return r
             err = f"HTTP {r.status_code} {r.text[:300]!r}"
+            if "EGW00201" in r.text and slow < 3:
+                slow += 1
+                print(f"[{CUR[0]}] 초당 거래건수 초과 → 1초 쉬고 다시 ({slow}/3)", flush=True)
+                time.sleep(1)
+                continue
         except requests.RequestException as e:
             err = f"접속 실패 {type(e).__name__}: {e}"
         print(f"[{CUR[0]}] {t}번째 접속 안 됨: {err}", flush=True)
         if t == 1:
             time.sleep(3)
+        t += 1
     raise Stop(f"{CUR[0]} 2번 접속 모두 안 됨: {err}")
 
 
@@ -260,9 +268,9 @@ def rows_of(no, name, tick, data):
     return [(no, name, tick, f"{d[:4]}-{d[4:6]}-{d[6:]}", PRICE[i], v[i]) for d, v in data.items() for i in range(5)]
 
 
-def recent_prices(k, uni):
-    """최근 DAYS일 가격 (유니버스 50 + 지수 3 + NEW 14)."""
-    beg, end = (NOW - pd.Timedelta(days=DAYS)).strftime("%Y%m%d"), NOW.strftime("%Y%m%d")
+def recent_prices(k, uni, day):
+    """그날(day, YYYY-MM-DD) 하루 가격만 묻는다 (대표님 12/16 20:45 "1일치만 받어"). 유니버스 + 지수 + NEW."""
+    beg = end = day.replace("-", "")
     out = []
     for no, name, tick, mkt in uni:
         if tick in ("^KS200", "^KS11"):
@@ -283,10 +291,10 @@ def recent_prices(k, uni):
                     if x.get("stck_bsop_date", "") >= beg and str(x.get(ks[3])).strip() not in ("", "0")}
         else:   # 미국: 거래소를 알면 그 거래소 1번, 모르면 나스닥 → 뉴욕 → 아멕스 (빈 답이면 다음 거래소)
             for ex in ([mkt] if mkt in ("NAS", "NYS", "AMS") else ["NAS", "NYS", "AMS"]):
-                data = {d: v for d, v in us_daily(k, ex, tick, "").items() if d >= beg}
+                data = {d: v for d, v in us_daily(k, ex, tick, beg).items() if d == beg}
                 if data:
                     break
-        if not need(data, f"{name}({tick}) 최근 {DAYS}일 가격"):
+        if not need(data, f"{name}({tick}) {day} 가격"):
             continue
         out += rows_of(no, name, tick, data)
     return pd.DataFrame(out, columns=COLS)
@@ -302,14 +310,37 @@ def already(day, ticks, names):
     return len(have) > 0
 
 
-def day_only(df):
-    """매일 수집은 그날 것만 (대표님 12/14 01:22): 자료마다(티커·항목) 가장 마지막 날 하루 줄만 남긴다."""
+def day_one(df, day):
+    """1일치만 (대표님 12/16 20:45): day(YYYY-MM-DD) 하루 줄만 남긴다. 다른 날 줄은 버린다
+    (예: 서울 낮에 한투가 주는 미국 오늘 주간거래 장중 줄 — 12/15 13:31·12/16 01:17 장중 값이 들어간 원인)."""
     if df.empty:
         return df
-    last = df.groupby(["티커", "항목"])["날짜"].transform("max")
-    out = df[df["날짜"] == last]
-    print(f"[그날 것만] {len(df)}줄 중 {len(out)}줄 (날짜: {', '.join(sorted(out['날짜'].unique()))})", flush=True)
+    out = df[df["날짜"] == day]
+    print(f"[1일치만] {day} {len(out)}줄 (다른 날 {len(df) - len(out)}줄 버림)", flush=True)
     return out
+
+
+def day_last(df, day):
+    """시장 지표용 1일치: 항목마다 day 이하 마지막 하루 줄 하나 (CFTC는 주 1번, FRED는 하루 늦게 나오는 것이 있어 그날 이하 최신 하루)."""
+    if df.empty:
+        return df
+    df = df[df["날짜"] <= day]
+    if df.empty:
+        return df
+    out = df[df["날짜"] == df.groupby(["티커", "항목"])["날짜"].transform("max")]
+    print(f"[1일치만] 시장 {len(out)}줄 (날짜: {', '.join(sorted(out['날짜'].unique()))})", flush=True)
+    return out
+
+
+def closed_days():
+    """끝난 장의 날짜: 미국 = 뉴욕 시각 16:15 지났으면 뉴욕 오늘, 아니면 뉴욕 어제 / 한국 = 서울 15:40 지났으면 오늘, 아니면 어제.
+    토·일이면 금요일로. 공휴일은 그날 자료가 없어 결측으로 비워 둠(대원칙)."""
+    def wk(d):
+        return d - pd.Timedelta(days=max(0, d.weekday() - 4))
+    ny = pd.Timestamp.now(tz="America/New_York").tz_localize(None)
+    us = ny.normalize() if (ny.hour, ny.minute) >= (16, 15) else ny.normalize() - pd.Timedelta(days=1)
+    kr = NOW.normalize() if (NOW.hour, NOW.minute) >= (15, 40) else NOW.normalize() - pd.Timedelta(days=1)
+    return f"{wk(us):%Y-%m-%d}", f"{wk(kr):%Y-%m-%d}"
 
 
 # ---------------- 시장 (센터 목록이 쓰는 것만) ----------------
@@ -412,39 +443,41 @@ def move_rut():
 
 
 def main():
-    mode = sys.argv[1] if len(sys.argv) > 1 else "아침"
+    """하루 1번, 수동 (대표님 12/16 20:44 "모든건 수동으로. 하루한번 한국미국주식을 한꺼번에").
+    누르는 시각과 상관없이 '끝난 장'만 받는다: 미국 지난 정규장 하루 + 한국 끝난 장 하루."""
+    mode = "하루"
     t0 = time.time()
     try:
         names = {f["name"] for f in drive("list", path=FOLDER)["files"]}
-        print(f"[창구] 정상, 1_data 파일 {len(names)}개, 실행 = {mode}", flush=True)
+        us_day, kr_day = closed_days()
+        print(f"[창구] 정상, 1_data 파일 {len(names)}개 · 받을 날: 미국 {us_day} · 한국 {kr_day} (서울 {NOW:%m-%d %H:%M})", flush=True)
         u = get_parquet("유니버스50.parquet")
         allu = [(r["번호"], r["기업이름"], str(r["티커"]), r.get("시장", "")) for _, r in u.iterrows()]
-        if mode == "아침":     # 밤사이 미국 장 하루
-            uni = [x for x in allu if x[3] != "한국"] + [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")]
-            uni += [x for x in NEW if x[2] != "^KS11"]
-            # ★ 맨 앞: 그날(미국 전날 장) 이미 받았으면 한투에 접속하지 않고 끝 (한 달 넘게 잘 돈 옛 코드의 once, 대표님 12/16 04:05)
-            us_day = f"{NOW - pd.Timedelta(days=1):%Y-%m-%d}"
-            if already(us_day, [x[2] for x in uni], names):
-                print(f"[이미 받음] 미국 {us_day} 가격이 드라이브에 있음 → 한투·다른 곳 접속 없이 끝", flush=True)
-                return
-            print(f"[대상] 미국 {len(uni)}개", flush=True)
-            part("한투 미국 가격", lambda: save("가격", "", day_only(recent_prices(Kis(), uni)), names))
-            part("시장 지표", lambda: save("시장", "시장지표_", day_only(market()), names))
-            part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", day_only(move_rut()), names))
-        elif mode == "저녁":   # 그날 한국 장 하루 (순매수는 한투가 15:40~24:00에만 줌)
-            kr = [x for x in allu if x[3] == "한국"]
-            uni = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]
-            # ★ 맨 앞: 오늘 한국 장 이미 받았으면 한투에 접속하지 않고 끝 (대표님 12/16 04:05)
-            if already(f"{NOW:%Y-%m-%d}", [x[2] for x in uni], names):
-                print(f"[이미 받음] 한국 {NOW:%Y-%m-%d} 가격이 드라이브에 있음 → 한투 접속 없이 끝", flush=True)
-                return
-            print(f"[대상] 한국 {len(uni)}개, 순매수 {len(kr)}개", flush=True)
-            k = part("한투 토큰", Kis)
-            if k is not None:
-                part("한투 한국 가격", lambda: save("가격", "", day_only(recent_prices(k, uni)), names))
-                part("한투 순매수", lambda: save("순매수", "수급_", day_only(flows(k, kr)), names))
-        else:
-            raise Stop(f"모르는 실행 이름: {mode}")
+        us = [x for x in allu if x[3] != "한국"] + [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")]
+        us += [x for x in NEW if x[2] != "^KS11"]
+        kr = [x for x in allu if x[3] == "한국"]
+        kr_all = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]
+        # ★ 맨 앞: 그날 이미 받았으면 그쪽은 접속하지 않음
+        us_have = already(us_day, [x[2] for x in us], names)
+        kr_have = already(kr_day, [x[2] for x in kr_all], names)
+        print(f"[이미 받음] 미국 {us_day}: {'예' if us_have else '아니오'} · 한국 {kr_day}: {'예' if kr_have else '아니오'}", flush=True)
+        if us_have and kr_have:
+            print("[끝] 둘 다 드라이브에 있음 → 한투·다른 곳 접속 없이 끝", flush=True)
+            return
+        k = part("한투 토큰", Kis)
+        if k is not None and not us_have:
+            print(f"[대상] 미국 {len(us)}개", flush=True)
+            part("한투 미국 가격", lambda: save("가격", "", day_one(recent_prices(k, us, us_day), us_day), names))
+        if k is not None and not kr_have:
+            print(f"[대상] 한국 {len(kr_all)}개, 순매수 {len(kr)}개", flush=True)
+            part("한투 한국 가격", lambda: save("가격", "", day_one(recent_prices(k, kr_all, kr_day), kr_day), names))
+            if NOW.strftime("%H:%M") >= "15:40":   # 한투 순매수는 서울 15:40~24:00에만 줌 (12/14 00:00 OPSQ2001)
+                part("한투 순매수", lambda: save("순매수", "수급_", day_one(flows(k, kr), kr_day), names))
+            else:
+                need(False, f"순매수: 서울 {NOW:%H:%M}은 한투가 주지 않는 시간(15:40~24:00만) → 비워 둠")
+        if not us_have:
+            part("시장 지표", lambda: save("시장", "시장지표_", day_last(market(), us_day), names))
+            part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", day_last(move_rut(), us_day), names))
     except Stop as e:
         print(f"[멈춤] {e}", flush=True)
         with open("멈춤.txt", "w") as f:   # 깃허브가 이 글을 PR에 올려 클로드에게 알림 (대표님 12/14 01:13)
