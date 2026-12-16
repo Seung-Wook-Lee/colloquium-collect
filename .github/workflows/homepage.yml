@@ -7,6 +7,10 @@ name: 홈페이지
 # 어느 단계든 멈추면 그 뒤는 하지 않고 알림 PR #684에 까닭을 올려 클로드에게 바로 알림. 단계마다 걸린 시간은 실행 기록에 남음.
 on:
   workflow_dispatch:
+    inputs:
+      full:
+        description: "사본 전부 받기 (작업 사본이 없을 때만, 대표님 허락 뒤 '예')"
+        default: "아니오"
 permissions:
   contents: read
   pull-requests: write
@@ -37,6 +41,7 @@ jobs:
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          FULL: ${{ github.event.inputs.full }}
         run: python -u 홈페이지/build.py sync
       - name: 1단계 모든 자료 수집 + 끝난 달·해 합치기 (사본에 붙이고 바뀐 파일만 드라이브에)
         env:

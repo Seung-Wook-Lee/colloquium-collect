@@ -3,7 +3,7 @@
 언제: 대표님이 단추를 누를 때만 (자동 실행 없음). 누를 때마다 한국·미국을 한꺼번에.
 무엇: 드라이브(= 작업 사본) 자료마다 마지막 날부터 오늘까지만 묻는다. 마지막 날은 새 값으로 덮어쓴다
       (그날 장 중에 눌렀으면 다음 누를 때 마감 값으로 바뀜). 이틀 만에 누르면 이틀치가 채워진다.
-  한투: 한국 종목·ETF 일봉, 코스피200·코스피, 미국 종목·ETF 일봉, S&P500·나스닥100, 투자자 순매수(서울 15:40~24:00만)
+  한투: 한국 종목·ETF 일봉, 코스피200·코스피, 미국 종목·ETF 일봉, S&P500·나스닥100, 투자자 순매수(한투가 준 날짜 그대로)
   밖: FRED(10년물·하이일드), Cboe(VIX·VIX3M·OVX·풋콜), CFTC, 공포와 탐욕, 야후(MOVE·러셀2000)
 
 어디서 읽고 어디에 올리나 (물리적 길 하나)
@@ -402,7 +402,8 @@ def flow_rows(no, name, tick, rows, since):
 
 
 def flows(k, kr, since):
-    """투자자별 순매수(외국인·기관·개인): 시장 전체(코스피·코스닥) + 한국 종목마다 1번, since부터 (한투 15:40~24:00에만 줌)"""
+    """투자자별 순매수(외국인·기관·개인): 시장 전체(코스피·코스닥) + 한국 종목마다 1번, since부터 한투가 준 날짜 그대로.
+    (한투가 시간 때문에 거절하면 — 12/14 00:00 실행 OPSQ2001 'TIME LIMIT 00:00 ~ 15:40' — 그 종목은 결측으로 두고 다음 단추 때 채움)"""
     beg, end = since.replace("-", ""), NOW.strftime("%Y%m%d")
     out = []
     for name, tick, iscd, m in MKT_FLOW:   # 시장 전체 (FHPTJ04040000)
@@ -610,11 +611,8 @@ def main():
         if k is not None:
             part("한투 한국 가격", lambda: save("가격", "", prices(k, kr_all, kr_since), names))
             part("한투 미국 가격", lambda: save("가격", "", prices(k, us, us_since), names))
-            if NOW.strftime("%H:%M") >= "15:40":   # 한투 순매수는 서울 15:40~24:00에만 줌 (12/14 00:00 OPSQ2001)
-                lf = last_dates("수급_", names)
-                part("한투 순매수", lambda: save("순매수", "수급_", flows(k, kr, since_of(lf, [x[2] for x in kr]) if lf else TODAY), names))
-            else:
-                need(False, f"순매수: 서울 {NOW:%H:%M}은 한투가 주지 않는 시간(15:40~24:00만) → 다음에 누를 때 채움")
+            lf = last_dates("수급_", names)   # 순매수: 누를 때 늘 묻고, 한투가 준 날짜 그대로 채움 (대표님 12/16 21:22)
+            part("한투 순매수", lambda: save("순매수", "수급_", flows(k, kr, since_of(lf, [x[2] for x in kr]) if lf else TODAY), names))
         lm = last_dates("시장지표_", names)
         part("시장 지표", lambda: save("시장", "시장지표_", market(lm), names))
         lv = last_dates("move_배당_", names)

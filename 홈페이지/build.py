@@ -105,11 +105,15 @@ def sync():
     os.makedirs(COPY, exist_ok=True)
     man_p = os.path.join(COPY, "목록.json")
     man = json.load(open(man_p)) if os.path.exists(man_p) else {}
-    if not man:   # 사본이 없음(처음, 또는 깃허브 캐시가 7일 안 쓰여 지워짐) → 이번 1번만 전부 받기 허용하고 알림 (계획서 12/16)
+    if not man:   # 사본이 없음(처음, 또는 깃허브 캐시가 7일 안 쓰여 지워짐) — 대표님 12/16 21:21 "알리고 허락 받은 뒤에 1번을 받습니다"
+        size = sum(int(f.get("size") or 0) for f in files if f["name"].endswith(".parquet"))
+        if os.environ.get("FULL") != "예":
+            raise Stop(f"작업 사본이 없어 1_data 전부({len(files)}개, {size / 1e6:.1f}MB) 받기가 필요합니다 → 받지 않고 멈춤. "
+                       "대표님 허락 뒤 단추 입력 '사본 전부 받기 = 예'로 1번만 받습니다")
         global LIMIT
-        LIMIT = 20_000_000
-        WARN.append("작업 사본이 없어(처음 또는 캐시 7일 지나 지워짐) 1_data를 전부 받음 (이번 1번만 받기 한도 20MB)")
-        print("[사본] 사본 없음 → 1_data 전부 받기 (이번 1번만 한도 20MB, 경고로 알림)", flush=True)
+        LIMIT = max(LIMIT, int(size * 1.2) + 1_000_000)
+        WARN.append(f"대표님 허락으로 1_data 전부 받음 ({len(files)}개, {size / 1e6:.1f}MB)")
+        print(f"[사본] 사본 없음 · 대표님 허락(입력 '예') → 1_data 전부 받기 {size / 1e6:.1f}MB", flush=True)
     sig = lambda f: str(f.get("id") or "") + "|" + str(f.get("size") or "") + "|" + str(f.get("updated") or f.get("modified") or "")
     keep = {f["name"]: sig(f) for f in files if f["name"].endswith(".parquet")}
     got = 0
