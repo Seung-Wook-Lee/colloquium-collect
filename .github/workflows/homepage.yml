@@ -1,17 +1,16 @@
 name: 홈페이지
-# 다섯 센터 계산 + 페르소나(도지마 란, 따로 돌고 결과 파일만 홈페이지가 읽음) → 예전 잠금 홈페이지(https://seung-wook-lee.github.io/colloquium-collect/)로 올림.
-# 자동 실행 (대표님 12/15 00:02): 서울 아침 8시 12분(화~토)·저녁 8시 12분(월~금), 수집(7시 52분)과 같은 요일. 다시 돌리기 없음.
-# ★ 깨우는 것 (대표님 12/16 04:05): 깃허브 예약(cron) 안 씀. 클로드 쪽 예약이 정해진 시각에 1번 부름.
-# 그 밖에 PR 라벨 '홈페이지 실행' 또는 Run workflow 단추로도 1번.
-# ★ 화면 코드(홈페이지/·페르소나/)가 main에 머지되면 바로 1번 (대표님 12/16 05:46 "언제나 들어가면 깔끔하게 완성이 되어 있어야지").
-# 멈추면 알림 PR #684에 까닭을 올려 클로드에게 바로 알림. 자료 결측은 멈추지 않고 비워 둠(대표님 12/14 01:37 대원칙).
+# ★ 단추 하나 (대표님 12/16 21:13): 단추 1번 → 자료마다 드라이브 마지막 날부터 누른 날까지 받아 1_data에 올림 → 홈페이지 계산 → Pages에 올림
+#   1단계 모든 자료 수집 → 끝난 달·해 파일 합치기 → 2단계 모든 홈페이지 계산(다섯 센터 + 도지마 란) → 잠금 홈페이지
+#   (https://seung-wook-lee.github.io/colloquium-collect/). 자동 실행 없음 — 대표님 단추(Run workflow 또는 대표님 지시로 클로드가 1번)만.
+# 물리적 길: 드라이브 1_data ⇄ 깃허브 작업 사본(사본/, Actions 캐시) 하나. 수집은 사본에 붙이고 바뀐 파일만 드라이브에 올림,
+#   계산은 사본만 읽음, 결과는 드라이브 everydaydata와 Pages에 올림.
+# 어느 단계든 멈추면 그 뒤는 하지 않고 알림 PR #684에 까닭을 올려 클로드에게 바로 알림. 단계마다 걸린 시간은 실행 기록에 남음.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["홈페이지/**", "페르소나/**"]
-  pull_request:
-    types: [labeled]
+    inputs:
+      full:
+        description: "사본 전부 받기 (작업 사본이 없을 때만, 대표님 허락 뒤 '예')"
+        default: "아니오"
 permissions:
   contents: read
   pull-requests: write
@@ -22,9 +21,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.label.name == '홈페이지 실행'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,25 +41,21 @@ jobs:
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+          FULL: ${{ github.event.inputs.full }}
         run: python -u 홈페이지/build.py sync
-      # 페르소나는 홈페이지와 따로 선다 (대표님 12/15 04:56): 자기 코드·자기 안전장치·자기 결과 파일(결과/).
-      # 페르소나가 멈추면 그 까닭만 알림 PR에 올리고, 홈페이지는 그 칸만 비우고 나머지를 만든다.
-      - name: 페르소나 — 도지마 란 (차트 분석)
-        id: ran
-        continue-on-error: true
+      - name: 1단계 모든 자료 수집 + 끝난 달·해 합치기 (사본에 붙이고 바뀐 파일만 드라이브에)
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          DRIVE_URL: ${{ secrets.DRIVE_URL }}
+          DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
+        run: python -u 자료수집_/collect.py 사본
+      - name: 2단계 계산 — 도지마 란 (차트 분석)
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
         run: python -u 페르소나/차트분석/도지마란/run.py 사본 결과
-      - name: 도지마 란이 멈추면 알림 PR에 까닭을 올림
-        if: steps.ran.outcome == 'failure'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [ -f 멈춤_도지마란.txt ] || echo "도지마 란 실패 (까닭 파일 없음, 실행 기록 확인 필요)" > 멈춤_도지마란.txt
-          echo "실행 기록: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> 멈춤_도지마란.txt
-          gh pr comment 684 --repo ${{ github.repository }} --body-file 멈춤_도지마란.txt
-      - name: 다섯 센터 계산·홈페이지 묶음 잠금 (페르소나는 결과 파일만 읽음)
+      - name: 2단계 계산 — 다섯 센터·홈페이지 묶음 잠금
         env:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
@@ -82,7 +76,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [ -f 멈춤.txt ] || echo "홈페이지 실패 (까닭 파일 없음, 실행 기록 확인 필요)" > 멈춤.txt
+          [ -f 멈춤_도지마란.txt ] && cat 멈춤_도지마란.txt >> 멈춤.txt
+          [ -f 멈춤.txt ] || echo "실패 (까닭 파일 없음, 실행 기록 확인 필요)" > 멈춤.txt
           echo "실행 기록: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> 멈춤.txt
           gh pr comment 684 --repo ${{ github.repository }} --body-file 멈춤.txt
       - name: 경고가 있으면 알림 PR에 올림 (실행은 끝났지만 비운 것이 있음)

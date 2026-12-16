@@ -1,7 +1,7 @@
 """홈페이지: 다섯 센터(마켓·밸류·차트·수급·퀀트)와 도지마 란(차트 분석 페르소나) 계산 → 예전 잠금 홈페이지(깃허브 페이지)로 올림 + 마켓센터 결과 드라이브 everydaydata 저장
 
 모든 코드의 기본 (대표님 12/13·12/14)
-  1. 드라이브 창구 접속이 안 되면(접속 실패·HTTP 오류) 딱 1번만 더 해 보고, 그래도 안 되면 멈춘다.
+  1. 드라이브 창구 접속이 안 되면(접속 실패·HTTP 오류) 1번만 더 해 보고, 그래도 안 되면 멈춘다.
   2. ★대원칙 (12/14 01:37): 자료가 비어 있거나 없으면 결측치로 비워 두고 넘어간다. 그 칸·그 그림만 비고 나머지는 다 만든다.
      다른 곳에서 받아 오지 않는다 (드라이브 자료만 씀). 결측 목록은 실행 기록 끝에 찍는다.
   3. 당일 값이 비면 전날 값을 쓴다(최대 3거래일). 상장 전처럼 처음부터 없는 날은 비워 둔다.
@@ -55,9 +55,6 @@ WANT = {"^GSPC", "^NDX", "^RUT", "^MOVE", "VIX", "VIX3M", "OVX", "CPCE", "DGS10"
 N = [0]
 GOT, PUT = [0], [0]   # 드라이브에서 받은 바이트, 올린 바이트
 LIMIT = 1_000_000      # 한 실행에서 드라이브에서 받는 양 한도: 넘으면 멈추고 대표님 허락 (대표님 12/14 05:09)
-# 12/16 넥스트에라·오라클·메리츠 재무를 채운 뒤 사본을 새로(data2-) 10년치 전부 다시 받음 → 대표님 12/16 05:5x "지금 ok 했으니 그냥 받어", 이날만 10MB (그 뒤 자동으로 1MB)
-if pd.Timestamp.now(tz="Asia/Seoul").strftime("%Y-%m-%d") == "2026-12-16":
-    LIMIT = 10_000_000
 MISS = []   # 결측 목록 (대표님 12/14 01:37)
 WARN = []   # 코드 오류로 비운 칸: 홈페이지는 만들되 경고.txt로 클로드에게 바로 알림 (대표님 12/15 04:55 "바로 알리고")
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
@@ -68,7 +65,7 @@ class Stop(Exception):
 
 
 def drive(action, **kw):
-    """창구 접속 1번, 안 되면 딱 1번만 더 (대표님 12/14 01:13)."""
+    """창구 접속 1번, 안 되면 1번만 더 (대표님 12/14 01:13)."""
     err = ""
     for t in (1, 2):
         N[0] += 1
@@ -108,6 +105,15 @@ def sync():
     os.makedirs(COPY, exist_ok=True)
     man_p = os.path.join(COPY, "목록.json")
     man = json.load(open(man_p)) if os.path.exists(man_p) else {}
+    if not man:   # 사본이 없음(처음, 또는 깃허브 캐시가 7일 안 쓰여 지워짐) — 대표님 12/16 21:21 "알리고 허락 받은 뒤에 1번을 받습니다"
+        size = sum(int(f.get("size") or 0) for f in files if f["name"].endswith(".parquet"))
+        if os.environ.get("FULL") != "예":
+            raise Stop(f"작업 사본이 없어 1_data 전부({len(files)}개, {size / 1e6:.1f}MB) 받기가 필요합니다 → 받지 않고 멈춤. "
+                       "대표님 허락 뒤 단추 입력 '사본 전부 받기 = 예'로 1번만 받습니다")
+        global LIMIT
+        LIMIT = max(LIMIT, int(size * 1.2) + 1_000_000)
+        WARN.append(f"대표님 허락으로 1_data 전부 받음 ({len(files)}개, {size / 1e6:.1f}MB)")
+        print(f"[사본] 사본 없음 · 대표님 허락(입력 '예') → 1_data 전부 받기 {size / 1e6:.1f}MB", flush=True)
     sig = lambda f: str(f.get("id") or "") + "|" + str(f.get("size") or "") + "|" + str(f.get("updated") or f.get("modified") or "")
     keep = {f["name"]: sig(f) for f in files if f["name"].endswith(".parquet")}
     got = 0
@@ -596,6 +602,8 @@ def main():
         if mode in ("sync", "all"):
             sync()
         if mode == "sync":
+            if WARN:
+                open("경고.txt", "a").write("\n".join(f"- {w}" for w in WARN) + "\n")
             print(f"[끝] 사본 맞춤 · 드라이브 요청 수 {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초", flush=True)
             return
         if not os.path.isdir(COPY):
@@ -706,7 +714,7 @@ def main():
     for m_ in MISS:
         print(f"  - {m_}")
     if WARN:
-        open("경고.txt", "w").write(f"홈페이지는 만들었으나 코드 오류로 비운 칸 {len(WARN)}개 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + "\n")
+        open("경고.txt", "a").write(f"홈페이지는 만들었으나 코드 오류로 비운 칸 {len(WARN)}개 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + "\n")
         print(f"[경고] 코드 오류로 비운 칸 {len(WARN)}개 → 경고.txt (클로드에게 알림)", flush=True)
     print(f"[끝] 드라이브 요청 수 {N[0]} · 받은 양 {GOT[0] / 1e6:.2f}MB · 올린 양 {PUT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초")
 
