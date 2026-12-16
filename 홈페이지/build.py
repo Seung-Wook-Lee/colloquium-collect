@@ -67,6 +67,45 @@ def meet_at(now):
     return f"{t:%Y-%m-%d} ({WEEK[t.weekday()]}) {t:%H:%M}"
 
 
+def _child(name, run, ctx):
+    """따로 떠 있는 작업(포크)에서 센터 1개를 계산하고, 결과와 함께 그 작업에서 생긴 결측·경고·요청 수·올린 양을 돌려줌"""
+    m0, w0, a0, n0, p0 = len(MISS), len(WARN), len(R.ALERTS), dict(R.N), PUT[0]
+    t = time.time()
+    r = safe(name, run, ctx)
+    dn = {k: v - n0.get(k, 0) for k, v in R.N.items() if v != n0.get(k, 0)}
+    return r, MISS[m0:], WARN[w0:], R.ALERTS[a0:], dn, PUT[0] - p0, time.time() - t
+
+
+def together(ctx):
+    """다섯 센터를 함께 계산 (실행 49808550590: 차례로 37초 = 마켓 8·수급 3·밸류 0·차트 18·퀀트 6).
+    수급은 마켓의 M10을 쓰므로 이 작업에서 마켓 → 수급 차례로, 밸류·차트·퀀트는 포크한 작업 3개에서 동시에.
+    가장 긴 차트(약 18초)만큼 걸림. 포크한 작업의 결측·경고·요청 수는 받아서 합침."""
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor
+    side = [(n, b) for n, b in BLOCKS if n not in ("마켓", "수급")]
+    with ProcessPoolExecutor(max_workers=len(side), mp_context=mp.get_context("fork")) as ex:
+        futs = {n: ex.submit(_child, n, b.run, ctx) for n, b in side}
+        for name, block in BLOCKS:
+            if name in futs:
+                continue
+            t = time.time()
+            ctx[name] = safe(name, block.run, ctx)   # 안 되면 None: 그 센터 칸만 비우고 WARN으로 알림
+            print(f"[시간] {name} 블록 {time.time() - t:.1f}초", flush=True)
+        for name, f in futs.items():
+            try:
+                r, miss, warn, alerts, dn, put, secs = f.result()
+            except Exception as e:   # noqa: BLE001   작업이 통째로 죽어도 그 센터만 비움
+                r, miss, warn, alerts, dn, put, secs = None, [], [f"{name}: 작업 실패 {type(e).__name__}: {str(e)[:150]}"], [], {}, 0, 0.0
+            ctx[name] = r
+            MISS.extend(miss)
+            WARN.extend(warn)
+            R.ALERTS.extend(alerts)
+            for k, v in dn.items():
+                R.N[k] = R.N.get(k, 0) + v
+            PUT[0] += put
+            print(f"[시간] {name} 블록 {secs:.1f}초 (함께)", flush=True)
+
+
 def main():
     """python build.py page → 사본만 읽음 → 센터 블록 5개를 차례로 부름(하나가 안 되면 그 칸만 비움) → 묶고 잠금 → _site"""
     if sys.argv[1:] != ["page"]:
@@ -83,11 +122,9 @@ def main():
         ctx = {"L": L, "F": F, "U": U, "Cl": Cl, "Hi": Hi, "Lo": Lo, "Vo": Vo,
                "DIV": {t: g.set_index("날짜")["값"].sort_index() for t, g in dv.groupby("티커")}}
         sec, cards, pages = {}, [], []
-        for name, block in BLOCKS:
-            t = time.time()
-            r = safe(name, block.run, ctx)   # 안 되면 None: 그 센터 칸만 비우고 WARN으로 알림
-            print(f"[시간] {name} 블록 {time.time() - t:.1f}초", flush=True)
-            ctx[name] = r
+        together(ctx)   # 다섯 센터를 함께 계산 (아래 together 설명)
+        for name, _ in BLOCKS:
+            r = ctx.get(name)
             if r:
                 sec[r["key"]] = r["section"]
                 cards.append(r["card"])

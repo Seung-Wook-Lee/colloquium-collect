@@ -24,6 +24,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Pages 올리기도 이 작업 안에서 (따로 작업을 하나 더 켜면 깃허브 컴퓨터를 한 번 더 켜느라 약 10초 더 걸림)
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,6 +62,7 @@ jobs:
       - name: 1단계 사본 맞추기 + 모든 자료 수집 + 끝난 달·해 합치기 (사본에 붙이고 바뀐 파일만 드라이브에)
         env:
           FULL: ${{ github.event.inputs.full }}
+          FRED_KEY: ${{ secrets.FRED_KEY }}
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
@@ -77,6 +82,9 @@ jobs:
         if: success()
         with:
           path: _site
+      - id: d
+        if: success()
+        uses: actions/deploy-pages@v4
       # ★ 알림 (대표님 12/15 04:55 "예약 실행이 멈추면 바로 알리고, 넌 그걸 바로 나에게 말하는 것"):
       #   어떤 실행이든(예약·단추·라벨) 멈추면 알림 PR #684에 까닭을 올림 → 클로드가 받아 대표님께 바로 보고
       - name: 멈추면 알림 PR에 까닭을 올려 클로드에게 알림
@@ -94,12 +102,3 @@ jobs:
         run: |
           echo "실행 기록: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> 경고.txt
           gh pr comment 684 --repo ${{ github.repository }} --body-file 경고.txt
-  pages:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.d.outputs.page_url }}
-    steps:
-      - id: d
-        uses: actions/deploy-pages@v4
