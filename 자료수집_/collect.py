@@ -50,12 +50,11 @@ DAILY = ("", "시장지표_", "move_배당_", "수급_")   # 매일 쌓는 자�
 
 # 미국 종목 거래소 (한투 해외 시세 EXCD: NAS 나스닥 · NYS 뉴욕 · AMS 아멕스/NYSE Arca) — 적힌 거래소에 1번만 묻는다 (찔러보기 없음)
 #   WMT: 2025-12-09 뉴욕 → 나스닥 이전. PLTR: 2024-11-26 나스닥 이전(SEC 8-K). SPYM: NYSE Arca(State Street) → AMS.
-#   DRAM: Cboe BZX 상장(Roundhill). 한투 코드는 NAS·NYS·AMS 셋뿐이라 12/16 01:17 실행의 한투 63번을 거꾸로 셈해 NYS로 적음(확인 전) —
-#         빈 답이면 다시 묻지 않고 'DRAM 거래소 확인 필요'로 알림.
+#   DRAM: Cboe BZX 상장(Roundhill), 한투에서는 AMS(아멕스) (대표님 12/16 21:58 "dram은 아맥스").
 EXCH = {"NVDA": "NAS", "AVGO": "NAS", "MRVL": "NAS", "MU": "NAS", "GOOGL": "NAS", "MSFT": "NAS", "META": "NAS",
         "AAPL": "NAS", "AMZN": "NAS", "TSLA": "NAS", "PLTR": "NAS", "QQQM": "NAS", "SOXQ": "NAS", "WMT": "NAS",
         "SPCX": "NAS", "ANT": "NAS", "ORCL": "NYS", "TSM": "NYS", "JPM": "NYS", "BLK": "NYS", "MA": "NYS", "CB": "NYS",
-        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NYS", "CCL": "NYS", "SNOW": "NYS", "NEE": "NYS", "DRAM": "NYS",
+        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NYS", "CCL": "NYS", "SNOW": "NYS", "NEE": "NYS", "DRAM": "AMS",
         "SPYM": "AMS"}
 
 # 비교·업종 ETF와 코스피 (12/14 센터 목록 때문에 더함, 10년치는 12/14 01:20에 채움)
@@ -330,9 +329,6 @@ def prices(k, uni, since):
             if not need(ex, f"{name}({tick}) 거래소를 모름 (EXCH에 없음)"):
                 continue
             data = {d: v for d, v in us_daily(k, ex, tick).items() if d >= beg}
-            if tick == "DRAM" and not data:
-                R.alert("한투", "DRAM", f"{ex}에 물어 빈 답 → DRAM 거래소 확인 필요 (다시 묻지 않음)")
-                continue
         if need(data, f"{name}({tick}) {since}~ 가격"):
             out += rows_of(no, name, tick, data)
     return pd.DataFrame(out, columns=COLS)
