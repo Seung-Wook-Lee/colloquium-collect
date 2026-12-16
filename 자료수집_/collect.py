@@ -385,7 +385,7 @@ def flow_rows(no, name, tick, rows, since):
 
 def flows(k, kr, since):
     """투자자별 순매수(외국인·기관·개인): 시장 전체(코스피·코스닥) + 한국 종목마다 1번, since부터 한투가 준 날짜 그대로.
-    (한투가 시간 때문에 거절하면 — 12/14 00:00 실행 OPSQ2001 'TIME LIMIT 00:00 ~ 15:40' — 그 종목은 결측으로 두고 다음 단추 때 채움)"""
+    (한투가 거절하거나 빈 답이면 그 종목은 결측으로 두고 다음 단추 때 채움)"""
     beg, end = since.replace("-", ""), NOW.strftime("%Y%m%d")
     out = []
     for name, tick, iscd, m in MKT_FLOW:   # 시장 전체 (FHPTJ04040000)
