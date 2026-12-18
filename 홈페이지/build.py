@@ -31,6 +31,7 @@ import 규칙 as R  # noqa: E402
 import ChartCenter  # noqa: E402
 import FlowCenter  # noqa: E402
 import MarketCenter  # noqa: E402
+import Portfolio  # noqa: E402
 import QuantCenter  # noqa: E402
 import ValueCenter  # noqa: E402
 from 공용 import COPY, MISS, NOW, PUT, WARN, load, safe, wide  # noqa: E402
@@ -130,6 +131,7 @@ def main():
                 cards.append(r["card"])
                 if r.get("pages"):
                     pages.append(r["pages"])
+        pf = safe("포트폴리오", Portfolio.run, ctx)   # 첫 화면 Portfolio 판 (안 되면 그 판만 비움)
         # 첫 화면 페르소나 칸: 명함만 두고 내용 줄은 비움, 누르는 곳 없음 (대표님 12/16 22:42 "명함은 있어야지, 내용만 지우라고")
         staff = [P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center", "", "#111111,#4b5563"),
                  P.person("孫", "손기자님", "Reporter Son", "News", "", "#0f3d4a,#0e7490")]
@@ -137,7 +139,7 @@ def main():
         ui = P.ui()
         made = f"{NOW:%Y-%m-%d %H:%M}"
         payload = {"made": made,
-                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(sorted(cards, key=lambda c: (c.split("data-open='") + ["9"])[1][:1]), staff, meet_at(NOW)), "sections": sec, "figs": [],
+                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(sorted(cards, key=lambda c: (c.split("data-open='") + ["9"])[1][:1]), staff, meet_at(NOW), (pf or {}).get("home", "")), "sections": sec, "figs": [],
                                "bong": [], "script": {}, "error": ""},
                    "reports": {"when": f"{NOW:%Y-%m-%d} {'아침' if NOW.hour < 15 else '저녁'}", "made": made, "centers": pages},
                    "ui": ui}

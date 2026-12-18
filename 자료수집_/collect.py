@@ -54,10 +54,11 @@ DAILY = ("", "시장지표_", "move_배당_", "수급_")   # 매일 쌓는 자�
 EXCH = {"NVDA": "NAS", "AVGO": "NAS", "MRVL": "NAS", "MU": "NAS", "GOOGL": "NAS", "MSFT": "NAS", "META": "NAS",
         "AAPL": "NAS", "AMZN": "NAS", "TSLA": "NAS", "PLTR": "NAS", "QQQM": "NAS", "SOXQ": "NAS", "WMT": "NAS",
         "SPCX": "NAS", "ANT": "NAS", "ORCL": "NYS", "TSM": "NYS", "JPM": "NYS", "BLK": "NYS", "MA": "NYS", "CB": "NYS",
-        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NYS", "CCL": "NYS", "SNOW": "NYS", "NEE": "NYS", "DRAM": "AMS",
+        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NYS", "CCL": "NYS", "SNOW": "NYS", "NEE": "NYS", "CAT": "NYS", "DRAM": "AMS",
         "SPYM": "AMS"}
 
 # 비교·업종 ETF와 코스피 (12/14 센터 목록 때문에 더함, 10년치는 12/14 01:20에 채움)
+UNI_ADD = [("U8-3", "Caterpillar Inc.", "CAT", "미국", "개별주")]   # 유니버스 54개 (한도 55)
 NEW = [("시장", "코스피", "^KS11", "지수"),
        ("시장", "Invesco QQQ Trust", "QQQ", "NAS"),
        ("시장", "Invesco S&P 500 Equal Weight ETF", "RSP", "AMS"),
@@ -660,6 +661,16 @@ def main():
         open("멈춤.txt", "w").write(f"자료수집_ 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: 사본에 유니버스50.parquet 없음\n")
         sys.exit(1)
     u = pd.read_parquet(uni_p)
+    # 유니버스에 더할 종목 (대표님 12/18 20:31 "유니버스에 cat 넣고"): 사본·드라이브에 없을 때만 1줄 더해 올림. 지난 10년치는 받지 않음(빈칸)
+    add = [r for r in UNI_ADD if r[2] not in set(u["티커"].astype(str))]
+    if add:
+        nu = pd.concat([u, pd.DataFrame(add, columns=["번호", "기업이름", "티커", "시장", "구분"])], ignore_index=True)
+        try:
+            put_file("유니버스50.parquet", nu)
+            u = nu
+            print(f"[유니버스] {', '.join(r[2] for r in add)} 더함 → {len(u)}개", flush=True)
+        except R.Fail as e:
+            R.alert("창구", "유니버스50.parquet 올리기", f"{e} → 이번엔 {', '.join(r[2] for r in add)} 빼고 진행")
     allu = [(r["번호"], r["기업이름"], str(r["티커"]), r.get("시장", "")) for _, r in u.iterrows()]
     kr = [x for x in allu if x[3] == "한국"]
     kr_all = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]
