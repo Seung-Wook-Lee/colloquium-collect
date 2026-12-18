@@ -11,9 +11,13 @@ on:
     inputs:
       collect:
         description: "자료 수집 — '예' = 한투 등에서 새 자료 받고 홈페이지까지 / '아니오' = 받지 않고 지난 자료로 홈페이지 화면만 새로 (디자인만 고쳤을 때)"
+        type: choice
+        options: ["예", "아니오"]
         default: "예"
       full:
         description: "사본 전부 받기 (작업 사본이 없을 때만, 대표님 허락 뒤 '예')"
+        type: choice
+        options: ["아니오", "예"]
         default: "아니오"
 permissions:
   contents: read
