@@ -113,8 +113,8 @@
   document.addEventListener("click", e => {
     const b = e.target.closest("#home .pf .pft button[data-pf]");
     if (b) { const pf = b.closest(".pf"); pf.querySelectorAll("[data-pf]").forEach(x => x.classList.toggle("on", x.dataset.pf === b.dataset.pf)); return; }
-    const t = e.target.closest("#home .pf td.nm[data-t]");
-    if (t && !t.closest("tr").classList.contains("x")) win("#c4-" + encodeURIComponent(t.dataset.t), "tomsoo_c4_" + t.dataset.t);
+    const t = e.target.closest("#home .pf li[data-t]");
+    if (t && !t.classList.contains("x")) win("#c4-" + encodeURIComponent(t.dataset.t), "tomsoo_c4_" + t.dataset.t);
   });
   // 첫 화면 짜임은 page.home()이 다 만든다. 잠금 화면 뼈대가 따로 붙이는 'Meeting Room' 단추 줄(.links)은 첫 화면 판 안 Enter와 겹치므로 지움 (12/16).
   document.querySelectorAll(".links").forEach(x => x.remove());
