@@ -247,13 +247,14 @@ def person(k, name, en, role, line, grad, n=None):
             f"<div class='today'>{today}</div>{op}</div>")
 
 
-def home(cards, staff=(), meet=""):
+def home(cards, staff=(), meet="", port=""):
     """첫 화면 짜임을 여기 한 곳에서 다 만든다 (예전에는 ui.js가 나중에 뜯어고침)."""
     lab = lambda en, ko: f"<div class='hlab'><b>{en}</b><span>{ko}</span></div>"   # noqa: E731
     room = (f"<div class='hroom'><div class='rs'>오늘 회의<b>{esc(meet)}</b></div>"
             f"<button onclick='openMeet()'>Enter ↗</button></div>")
     return (f"<style>{HOME_CSS}</style><div class='root'><h1>Studio Tom &amp; Soo</h1>"
             f"{lab('Analysis Centers', '분석 센터')}<div class='hcols'>{''.join(cards)}</div>"
+            f"{lab('Portfolio', '포트폴리오') if port else ''}{port}"
             f"{lab('Meeting Room', '미팅 룸')}{room}"
             f"{lab('Personas', '페르소나')}<div class='hpeople'>{''.join(staff)}</div></div>")
 

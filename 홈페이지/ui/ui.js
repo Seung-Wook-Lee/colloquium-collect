@@ -9,7 +9,7 @@
   const oCenter = openCenter, oMeet = openMeet, oHome = home;
   const title = () => {
     const h = location.hash;
-    document.title = /^#c\d$/.test(h) ? `${EN[+h[2]] || "Center"} · Studio Tom & Soo`
+    document.title = /^#c\d(-.+)?$/.test(h) ? `${EN[+h[2]] || "Center"} · Studio Tom & Soo`
       : /^#m\d$|^#meet$/.test(h) ? "Meeting Room · Studio Tom & Soo" : "Studio Tom & Soo";
   };
   // Chart Center·Flow Center 그래프: 센터를 열 때 그래프 라이브러리를 한 번 싣고 그림 (12/14)
@@ -102,10 +102,20 @@
   };
   // 주소(#c3, #m0)로 바로 열린 창은 닫기 단추가 새 동작을 쓰도록 다시 그림
   const h = location.hash;
-  if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); vcards(); vperf(); }
+  // 첫 화면 Portfolio 판에서 종목을 누르면 #c4-티커 로 열림 → 차트 센터가 그 종목 보고서를 먼저 보여 줌 (대표님 12/18)
+  const hc = h.match(/^#c(\d)-(.+)$/);
+  if (hc) { window.__ccWant = decodeURIComponent(hc[2]); oCenter(+hc[1]); charts(); chartCenter(+hc[1]); sortable(); vcards(); vperf(); }
+  else if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); vcards(); vperf(); }
   else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
   else if (h === "#meet") { oMeet(0); script(); }
   title();
+  // 첫 화면 Portfolio 판: 단추로 포트폴리오 바꾸기, 종목 이름 누르면 새 창으로 차트 센터 그 종목
+  document.addEventListener("click", e => {
+    const b = e.target.closest("#home .pf .pft button[data-pf]");
+    if (b) { const pf = b.closest(".pf"); pf.querySelectorAll("[data-pf]").forEach(x => x.classList.toggle("on", x.dataset.pf === b.dataset.pf)); return; }
+    const t = e.target.closest("#home .pf td.nm[data-t]");
+    if (t && !t.closest("tr").classList.contains("x")) win("#c4-" + encodeURIComponent(t.dataset.t), "tomsoo_c4_" + t.dataset.t);
+  });
   // 첫 화면 짜임은 page.home()이 다 만든다. 잠금 화면 뼈대가 따로 붙이는 'Meeting Room' 단추 줄(.links)은 첫 화면 판 안 Enter와 겹치므로 지움 (12/16).
   document.querySelectorAll(".links").forEach(x => x.remove());
 
