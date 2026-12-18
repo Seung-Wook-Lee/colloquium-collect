@@ -38,7 +38,11 @@ def drive(action, **kw):
 
 
 def put_bytes(path, b):
-    """everydaydata에 올림. 안 되면 알림만 (홈페이지는 그대로 만듦)."""
+    """everydaydata에 올림. 안 되면 알림만 (홈페이지는 그대로 만듦).
+    단추에서 '자료 수집 = 아니오'(화면만 새로)면 드라이브에 묻지 않음 — 새 자료가 없어 올릴 것도 같음."""
+    if os.environ.get("COLLECT") == "아니오":
+        print(f"[드라이브] 화면만 새로 만드는 단추라 올리지 않음: {path}", flush=True)
+        return False
     try:
         drive("put", path=path, data=base64.b64encode(b).decode())
         return True

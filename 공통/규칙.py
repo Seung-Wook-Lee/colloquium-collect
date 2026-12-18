@@ -39,7 +39,7 @@ def alert(source, what, reason):
 
 
 def pace():
-    """한투만: 직전 요청 시작 시각부터 KIS_GAP이 안 지났으면 모자란 만큼만 기다림. 여러 일꾼이 함께 물어도 자물쇠로 한 줄로 세움"""
+    """한투만: 직전 요청 시작 시각부터 KIS_GAP(0.1초)이 안 지났으면 모자란 만큼만 기다림. 요청은 한 번에 하나(답을 받은 뒤 다음)."""
     with _lock:
         gap = KIS_GAP - (time.monotonic() - _last[0])
         if gap > 0:

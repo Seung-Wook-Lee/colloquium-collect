@@ -9,6 +9,9 @@ name: 홈페이지
 on:
   workflow_dispatch:
     inputs:
+      collect:
+        description: "자료 수집 — '예' = 한투 등에서 새 자료 받고 홈페이지까지 / '아니오' = 받지 않고 지난 자료로 홈페이지 화면만 새로 (디자인만 고쳤을 때)"
+        default: "예"
       full:
         description: "사본 전부 받기 (작업 사본이 없을 때만, 대표님 허락 뒤 '예')"
         default: "아니오"
@@ -60,6 +63,7 @@ jobs:
           key: data2-${{ github.run_id }}
           restore-keys: data2-
       - name: 1단계 사본 맞추기 + 모든 자료 수집 + 끝난 달·해 합치기 (사본에 붙이고 바뀐 파일만 드라이브에)
+        if: github.event.inputs.collect != '아니오'
         env:
           FULL: ${{ github.event.inputs.full }}
           FRED_KEY: ${{ secrets.FRED_KEY }}
@@ -70,11 +74,12 @@ jobs:
         run: python -u 자료수집_/collect.py 사본
       - name: 2단계 계산 — 다섯 센터(차트 센터 포함)·홈페이지 묶음 잠금
         env:
+          COLLECT: ${{ github.event.inputs.collect }}
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
         run: python -u 홈페이지/build.py page
       - uses: actions/cache/save@v4
-        if: success()
+        if: success() && github.event.inputs.collect != '아니오'
         with:
           path: 사본
           key: data2-${{ github.run_id }}

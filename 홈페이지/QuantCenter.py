@@ -20,6 +20,7 @@
  참고 Hierarchical Risk Parity López de Prado 2016 JPM          매수 의견이 많은 종목들 사이의 비중 (1년 상관)
 """
 import io
+import os
 
 import numpy as np
 import pandas as pd
@@ -312,11 +313,14 @@ def quant_store(U, Cl, Vo, F):
     큰 저장본은 읽지도 올리지도 않음. 이미 당일 파일이 있으면 계산·올리기 모두 안 함 (대표님 12/14 05:00~05:06)"""
     day = Cl.dropna(how="all").index.max()
     name = f"QuantCenter_daily_{day:%Y%m%d}.parquet"
-    try:
-        have = {f["name"] for f in drive("list", path=OUT).get("files", [])}
-    except R.Fail as e:
-        WARN.append(f"퀀트 하루 파일: everydaydata 목록 안 됨 ({e}) → 올리지 않음")
+    if os.environ.get("COLLECT") == "아니오":   # 단추 '자료 수집: 아니오' = 화면만 새로 → 드라이브 0번
         have = {name}
+    else:
+        try:
+            have = {f["name"] for f in drive("list", path=OUT).get("files", [])}
+        except R.Fail as e:
+            WARN.append(f"퀀트 하루 파일: everydaydata 목록 안 됨 ({e}) → 올리지 않음")
+            have = {name}
     C = Cl.iloc[-KEEP:]   # 당일 계산에 필요한 기간만 (1000일선 + 12개월)
     V = Vo.reindex(C.index)
     H, miss = compute(U, C, V, F, since=C.index[-2])
@@ -326,7 +330,9 @@ def quant_store(U, Cl, Vo, F):
     if len(H) > cap:   # 한도를 넘으면 올리지 않고 퀀트 칸만 비움, 알림 (나머지 센터는 만듦 — 대표님 12/16 21:36)
         WARN.append(f"퀀트 하루 파일이 {len(H):,}줄로 한도 {cap:,}줄(종목 {len(U)} × 공식 {len(NAMES)})을 넘음 → 올리지 않고 퀀트 칸 비움")
         return None, None
-    if name in have:
+    if os.environ.get("COLLECT") == "아니오":
+        print(f"[퀀트] 자료 수집 '아니오' → {name} 올리지 않음", flush=True)
+    elif name in have:
         print(f"[퀀트] {name} 이미 있음 → 올리지 않음", flush=True)
     else:
         buf = io.BytesIO()

@@ -98,15 +98,6 @@ def part(name, fn, *a):
     return out
 
 
-def together(fns):
-    """한투 요청을 공식 간격(0.1초)마다 하나씩 내보냄. 한투 답이 1번에 평균 0.58초(실행 49814296815: 74번 43초)라
-    답을 기다린 뒤 다음을 보내면 74번에 약 50초 → 답을 기다리는 동안 다음 요청을 0.1초 뒤에 내보냄(동시에 최대 6개).
-    간격은 공통/규칙.pace가 자물쇠로 지킴. 돌려주는 순서는 넣은 순서 그대로."""
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=6) as ex:
-        return list(ex.map(lambda f: f(), fns))
-
-
 def need(cond, msg):
     """비어 있으면 알림(결측). 멈추지 않고, 다시 묻지 않는다."""
     if not cond:
@@ -357,8 +348,8 @@ def prices(k, uni, since):
                 return []
             data = {d: v for d, v in us_daily(k, ex, tick).items() if d >= beg}
         return rows_of(no, name, tick, data) if need(data, f"{name}({tick}) {since}~ 가격") else []
-    for rows in together([lambda x=x: one(*x) for x in uni]):
-        out += rows
+    for x in uni:   # 한투 공식 kis_auth._url_fetch처럼 한 번에 하나: 답을 받은 뒤 다음 요청 (함께 보내면 "초당 거래건수 초과")
+        out += one(*x)
     return pd.DataFrame(out, columns=COLS)
 
 
@@ -402,8 +393,8 @@ def flows(k, kr, since):
             "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""}, f"{name}({tick}) 순매수")
         rows = flow_rows(no, name, tick, j.get("output2"), since)
         return rows if need(rows, f"{name}({tick}) 순매수 {since}~") else []
-    for rows in together([lambda x=x: one(*x) for x in kr]):
-        out += rows
+    for x in kr:    # 한 번에 하나 (위와 같음)
+        out += one(*x)
     return pd.DataFrame(out, columns=COLS)
 
 
