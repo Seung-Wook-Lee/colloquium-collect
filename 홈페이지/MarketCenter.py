@@ -86,14 +86,21 @@ FULL = {"M02": "Cboe Equity Put/Call Ratio · 주식 옵션 풋 ÷ 콜 거래량
         "M07": "Cboe Crude Oil Volatility Index · 원유 예상 변동성"}   # 약자 풀이 (대표님 12/15 15:48)
 
 
-def mk_table(T):
-    """번호 → 신호등 → 지표(약자 풀이 작게) 순 (대표님 12/15 15:48 "신호등을 번호 다음에")"""
-    h = P.table(T, ["번호", "신호", "지표", "켜짐 기준", "값", "날짜"], hi=None).replace("<table class='t'>", "<table class='t mk'>")
-    h = h.replace("<span>@ON@</span>", "<span class='lamp on' title='켜짐'></span>").replace("<span>@OFF@</span>", "<span class='lamp off' title='꺼짐'></span>")
-    for k, f in FULL.items():
-        nm = P.esc(NAMES[k])
-        h = h.replace(f"<span>{nm}</span>", f"<span>{nm}<small class='full'>{P.esc(f)}</small></span>", 1)
-    return h
+def mk_table(T, last):
+    """신호등 → 지표(약자 풀이 작게) → 오늘 값(굵게, 아래에 켜짐 기준 작게). 번호·날짜 칸 없음 — 휴대폰 한 화면에 세 칸 (대표님 12/19 09:14)
+    날짜는 맨 위 한 번만, 마지막 날과 다른 지표만 값 아래에 작게 적음"""
+    trs = []
+    for _, r in T.iterrows():
+        lamp = {"@ON@": "<span class='lamp on' title='켜짐'></span>", "@OFF@": "<span class='lamp off' title='꺼짐'></span>"}.get(r["신호"], "<span class=na>—</span>")
+        k = r["번호"]
+        full = f"<small class='full'>{P.esc(FULL[k])}</small>" if k in FULL else ""
+        v, _, extra = r["값"].partition(" (")   # M10 '(52주 백분위 N)'은 값 아래 작은 줄로
+        note = r["켜짐 기준"] + (f" · {extra.rstrip(')')}" if extra else "") + (f" · {r['날짜']}" if r["날짜"] and r["날짜"] != f"{last:%Y-%m-%d}" else "")
+        val = f"<b>{P.esc(v)}</b>" if v else "<span class=na>—</span>"
+        trs.append(f"<tr><td>{lamp}</td><td><span>{P.esc(NAMES[k])}</span>{full}</td>"
+                   f"<td>{val}<small class='full'>{P.esc(note)}</small></td></tr>")
+    return ("<div class='tw mkw'><table class='t mk'><thead><tr><th>신호</th><th>지표</th><th>값</th></tr></thead><tbody>"
+            + "".join(trs) + "</tbody></table></div>")
 
 
 def section_market(val, lit, p10, now):
@@ -109,11 +116,11 @@ def section_market(val, lit, p10, now):
     T = pd.DataFrame(rows)
     imgs = [P.bars(k, NAMES[k], RULE[k], val[k], lit[k], now) for k in NAMES]
     n_on, n_have = int(lt.sum()) if len(lt) else 0, int(lt.notna().sum()) if len(lt) else 0
-    body = (f"<div class='ts-big'><div class='k'><b>{n_on} / {n_have}</b><span>켜진 기준 수 / 자료 있는 기준 수 · 기준일 {last:%Y-%m-%d}</span></div>"
-            f"<div class='k'><b>Sandass</b><span>바닥 신호 (지금 10개 기준) · Pandass(고점 경고)는 구성 대기</span></div></div>"
-            + mk_table(T)
+    body = (f"<div class='ts-big'><div class='k'><b>{n_on} / {n_have}</b><span>켜짐 · {last:%m/%d} 종가</span></div>"
+            f"<div class='k'><b>Sandass</b><span>바닥 신호</span></div></div>"
+            + mk_table(T, last)
             + "<h4>그래프 (켜진 날 빨간 막대, 점선 = 켜짐 기준)</h4><div class='ts-grid'>" + "".join(P.img(b, NAMES[k]) for b, k in zip(imgs, NAMES)) + "</div>")
-    card = P.card(1, "Market Center", f"{n_on}", f"/{n_have}", f"켜진 바닥 기준 수 (기준일 {last:%Y-%m-%d})",
+    card = P.card(1, "Market Center", f"{n_on}", f"/{n_have}", f"켜짐 ({last:%m/%d} 종가)",
                   [("켜진 것", ", ".join(NAMES[k] for k in NAMES if lt.get(k) == 1) or "없음")])
     return P.section(1, "Market Center", body), card, [b for b in imgs if b]
 
