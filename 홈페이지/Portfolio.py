@@ -9,6 +9,13 @@ import page as P
 from 공용 import MISS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# 판에 쓰는 한글 이름 (대표님 12/19 08:08 "여기는 이름을 한글로"). 없는 티커는 티커 그대로
+# 비중마다 다른 야광색 (대표님 12/19 08:08 "%마다 야광색 다르게", 빨강·파랑 안 씀). 목록 밖 비중은 차례로 돌려 씀
+GLOW = ["52,211,153", "163,230,53", "251,191,36", "251,146,60", "45,212,191", "192,132,252"]   # 에메랄드·라임·호박·주황·청록·보라
+KO = {"NVDA": "엔비디아", "AVGO": "브로드컴", "MRVL": "마벨", "MU": "마이크론", "TSM": "TSMC", "GOOGL": "알파벳", "MSFT": "마이크로소프트",
+      "META": "메타", "AAPL": "애플", "AMZN": "아마존", "TSLA": "테슬라", "PLTR": "팔란티어", "SPCX": "스페이스X", "ANT": "앤트로픽",
+      "SNOW": "스노우플레이크", "JPM": "JP모건", "BLK": "블랙록", "MA": "마스터카드", "CB": "처브", "JNJ": "존슨앤존슨", "LLY": "일라이릴리",
+      "KO": "코카콜라", "WMT": "월마트", "HLT": "힐튼", "CCL": "카니발", "CAT": "캐터필러", "NEE": "넥스트에라", "ORCL": "오라클"}
 
 CSS = """
 #home .pf{border-radius:16px;padding:22px 30px 18px;background:#111a2c;color:#fff;border:1px solid rgba(255,255,255,.06);box-shadow:0 16px 34px -12px rgba(28,25,23,.55)}
@@ -18,11 +25,11 @@ CSS = """
 #home .pf .pft button small{font-weight:400;margin-left:6px;opacity:.7}
 #home .pf .pfb{display:none}#home .pf .pfb.on{display:block}
 #home .pf .tr{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start;margin:0 0 8px}
-#home .pf .tr>b{font:600 .7rem Inter,sans-serif;color:#64748b;line-height:40px;text-align:right}
+#home .pf .tr>b{font:600 .7rem Inter,sans-serif;color:#64748b;opacity:.75;line-height:40px;text-align:right}
 #home .pf ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-#home .pf li{--s:.5;box-sizing:border-box;flex:0 0 calc(var(--w) * 5% - 6px * (1 - var(--w) / 20));height:40px;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;
-  background:radial-gradient(120% 90% at 50% 0%,rgba(52,211,153,calc(var(--s) * .55)) 0%,rgba(17,26,44,0) 70%),#111a2c;
-  border:1px solid rgba(110,231,183,calc(.12 + var(--s) * .5));box-shadow:0 0 calc(4px + var(--s) * 14px) rgba(52,211,153,calc(var(--s) * .35)),inset 0 0 calc(var(--s) * 12px) rgba(110,231,183,calc(var(--s) * .25));transition:transform .15s}
+#home .pf li{--s:.5;--g:52,211,153;box-sizing:border-box;flex:0 0 calc(var(--w) * 5% - 6px * (1 - var(--w) / 20));height:40px;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(var(--g),calc(var(--s) * .55)) 0%,rgba(17,26,44,0) 70%),#111a2c;
+  border:1px solid rgba(var(--g),calc(.12 + var(--s) * .5));box-shadow:0 0 calc(4px + var(--s) * 14px) rgba(var(--g),calc(var(--s) * .35)),inset 0 0 calc(var(--s) * 12px) rgba(var(--g),calc(var(--s) * .25));transition:transform .15s}
 #home .pf li.kr{border-style:dashed}
 #home .pf li span{font:600 .74rem Inter,'Noto Sans KR',sans-serif;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:clip;padding:0 2px}
 #home .pf li:hover{transform:translateY(-2px)}
@@ -43,7 +50,7 @@ def table(items, U, Cl):
     for t, w in items:
         tiers.setdefault(w, []).append(t)
     rows = []
-    for w in sorted(tiers, reverse=True):
+    for k, w in enumerate(sorted(tiers, reverse=True)):
         cells = []
         for t in tiers[w]:
             n, m = names.get(t, (t, ""))
@@ -52,9 +59,9 @@ def table(items, U, Cl):
             has = t in Cl.columns and Cl[t].dropna().size > 0
             kr = m != "미국" and t in names
             cls = " ".join(c for c in ("kr" if kr else "", "" if has else "x") if c)
-            label = n if kr else t
-            cells.append(f"<li class='{cls}' data-t='{P.esc(t)}' style='--w:{w:g};--s:{w / top:.2f}' title='{P.esc(n)} {w:g}%'><span>{P.esc(label)}</span></li>")
-        rows.append(f"<div class='tr'><b>{w:g}%</b><ul>{''.join(cells)}</ul></div>")
+            label = n if kr else KO.get(t, t)
+            cells.append(f"<li class='{cls}' data-t='{P.esc(t)}' style='--w:{w:g};--s:{w / top:.2f};--g:{GLOW[k % len(GLOW)]}' title='{P.esc(n)} {w:g}%'><span>{P.esc(label)}</span></li>")
+        rows.append(f"<div class='tr'><b style='color:rgb({GLOW[k % len(GLOW)]})'>{w:g}%</b><ul>{''.join(cells)}</ul></div>")
     return "".join(rows) + f"<div class='sum'>{len(items)}종목 · 합계 {sum(w for _, w in items):g}% · 점선 = 한국</div>"
 
 
