@@ -318,7 +318,7 @@ window.chartCenterDraw = function (root, J) {
         {margin: {l: 36, r: 8, t: 4, b: 22}, xaxis: {type: 'date', fixedrange: true, gridcolor: GRID, tickfont: {size: 9}}, yaxis: {fixedrange: true, gridcolor: GRID, ticksuffix: '%', tickfont: {size: 9}}, bargap: .15}); });
     if (!quiet) box.scrollIntoView({behavior: 'smooth', block: 'start'});
   }
-  // 첫 화면 Portfolio 판에서 누른 종목(#c4-티커)이 있으면 그 종목을 먼저
+  // 첫 화면 Portfolio 판에서 누른 종목(#c3-티커)이 있으면 그 종목을 먼저
   const want = window.__ccWant && J.reps.find(x => String(x.t) === String(window.__ccWant) && !x.none);
   const first = want || J.reps.find(x => x.op && !x.none) || J.reps.find(x => !x.none && !x.short);
   if (first) show(first.t, !want);

@@ -1,6 +1,6 @@
 """홈페이지 묶음 만들기 — 예전 잠금 홈페이지(site/index.html, 대표님 12/14 01:29 "예전 잠금 그대로")가 읽는 모양 그대로.
 
-묶음(JSON): {made, meeting: {home, sections{"1".."5"}, figs[], bong[], script{}}, reports: {when, made, centers[{no,name,url,pages[png]}]}, ui: {css, js}}
+묶음(JSON): {made, meeting: {home, sections{"1".."4"}, figs[], bong[], script{}}, reports: {when, made, centers[{no,name,url,pages[png]}]}, ui: {css, js}}
 - 첫 화면(home): 센터 칸 다섯 개. 칸 제목은 잠금 화면이 "n. Market Center"처럼 붙이고, 모두 한 줄(대표님 01:33 "가운데만 2줄 거슬림").
 - 센터 화면(sections): 그래프는 그림(PNG)으로 넣음 — 인터넷 글꼴·그래프 프로그램이 안 열려도 늘 보이게.
 - Meeting Room(reports): 센터마다 그래프 그림을 한 장씩.
@@ -8,7 +8,6 @@
 import base64
 import html
 import io
-import json
 import os
 
 import matplotlib
@@ -20,10 +19,6 @@ import pandas as pd  # noqa: E402
 plt.rcParams.update({"font.family": ["NanumGothic", "NanumBarunGothic", "DejaVu Sans"], "axes.unicode_minus": False, "font.size": 10})
 HERE = os.path.dirname(os.path.abspath(__file__))
 RED, GREY, INK, BLUE = "#d62728", "#c4c4c4", "#333333", "#1f5fbf"
-LINE = {"M01": [15], "M02": [0.7], "M03": [-3.0], "M04": [30, 25], "M05": [1.0], "M06": [99.75],
-        "M07": [47.5], "M08": [3.7], "M09": [4.8], "M10": []}
-
-
 def png(fig):
     b = io.BytesIO()
     fig.savefig(b, format="png", dpi=130, bbox_inches="tight", facecolor="white")
@@ -41,82 +36,6 @@ def esc(x):
 
 def num(x, f="{:.1f}"):
     return "" if x is None or (isinstance(x, float) and np.isnan(x)) else f.format(x)
-
-
-# ---------------------------------------------------------------- 그래프
-def bars(k, name, rule, s, lit, now):
-    """마켓센터 기준 하나: 켜진 날 빨강 막대, 기준선 점선, 최근 3년(공포와 탐욕 1년)"""
-    yrs = 1 if k == "M01" else 3
-    s = s.dropna()
-    if s.empty:
-        return ""
-    s = s[s.index >= now - pd.DateOffset(years=yrs)]
-    if s.empty:
-        return ""
-    on = lit.reindex(s.index).fillna(0) > 0
-    fig, ax = plt.subplots(figsize=(7.2, 2.6))
-    ax.bar(s.index, s.values, width=1.0 if yrs == 1 else 1.6, color=np.where(on, RED, GREY), linewidth=0)
-    for y in LINE[k]:
-        ax.axhline(y, color=INK, lw=1, ls=(0, (4, 3)))
-    lo, hi = min(s.min(), *(LINE[k] or [s.min()])), max(s.max(), *(LINE[k] or [s.max()]))
-    pad = (hi - lo) * 0.08 or 1
-    ax.set_ylim(lo - pad if (lo < 0 or k in ("M05", "M08", "M09")) else 0, hi + pad)
-    ax.set_title(f"{name}   (켜짐: {rule} · 최근 {yrs}년)", loc="left", fontsize=11, fontweight="bold")
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.grid(axis="y", color="#eee")
-    ax.text(1, 1.02, f"{s.index[-1]:%Y-%m-%d}  {s.iloc[-1]:.2f}", transform=ax.transAxes, ha="right", fontsize=9,
-            color=RED if on.iloc[-1] else INK)
-    return png(fig)
-
-
-def lw(s, name, unit="", dec=2, kind="band", ref=None, band=None, reg=None, years=3, big=None):
-    """커서를 대면 값이 뜨는 그래프 자리 (ui/chart.js lwDraw). 자료는 5년만 실음, 처음 보이는 기간 = years"""
-    s = s.dropna()
-    top = (f"<div class='lwb'>" + (f"<b>{esc(big[0])}</b>" if big[0] else "") + f"<span>{esc(big[1])}</span>" + (f"<small>{esc(big[2])}</small>" if len(big) > 2 and big[2] else "")
-           + "</div>") if big else ""
-    if s.empty:
-        return f"<div class='lw'>{top}<div class='lwh'>{esc(name)}</div><div class='ts-note'>결측: 자료가 비어 그리지 못했습니다.</div></div>"
-    s = s[s.index >= s.index[-1] - pd.DateOffset(years=5)]
-    if reg is not None:
-        r = reg.reindex(s.index)
-        d = [[f"{i:%Y-%m-%d}", round(float(v), dec), None if g != g else int(g)] for i, v, g in zip(s.index, s.values, r.values)]
-    else:
-        d = [[f"{i:%Y-%m-%d}", round(float(v), dec)] for i, v in zip(s.index, s.values)]
-    spec = json.dumps({"kind": kind, "name": name, "unit": unit, "dec": dec, "ref": ref or [], "band": band or [], "years": years, "d": d},
-                      ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    return (f"<div class='lw'>{top}<div class='lwh'>{esc(name)}<span>{s.index[-1]:%Y-%m-%d} · {s.iloc[-1]:.{dec}f}{esc(unit)}</span></div>"
-            f"<div class='lwc'></div><div class='tip'></div><script type='application/json'>{spec}</script></div>")
-
-
-def vbars(title, items, unit="", note=""):
-    """세로 막대 (HTML): 플러스 초록, 마이너스 분홍 (대표님 12/14 16:04). items = [(이름, 값)]"""
-    v = [x for _, x in items if x == x and x is not None]
-    top = max([abs(x) for x in v] or [1]) or 1
-    cols = ""
-    for nm, x in items:
-        if x != x or x is None:
-            cols += f"<div class='bc'><div class='bv na'>—</div><div class='bt'></div><div class='bz'></div><div class='bb'></div><div class='bl'>{esc(nm)}</div></div>"
-            continue
-        h = max(2, round(abs(x) / top * 100))
-        bar = f"<i class='{'p' if x >= 0 else 'm'}' style='height:{h}%'></i>"
-        cols += (f"<div class='bc'><div class='bv {'p' if x >= 0 else 'm'}'>{x:+,.0f}</div><div class='bt'>{bar if x >= 0 else ''}</div><div class='bz'></div>"
-                 f"<div class='bb'>{bar if x < 0 else ''}</div><div class='bl'>{esc(nm)}</div></div>")
-    return (f"<div class='bx'><div class='lwh'>{esc(title)}<span>{esc(unit)}</span></div><div class='bg'>{cols}</div>"
-            + (f"<div class='bn'>{esc(note)}</div>" if note else "") + "</div>")
-
-
-def hbar(v, title, unit="백만원"):
-    """한국 순매수 막대: 플러스 초록, 마이너스 분홍 (대표님 12/14 16:04)"""
-    v = pd.Series(v).dropna().sort_values()
-    if v.empty:
-        return ""
-    fig, ax = plt.subplots(figsize=(7.2, max(2.2, 0.32 * len(v) + 0.8)))
-    ax.barh(v.index, v.values, color=np.where(v.values >= 0, "#0b5a35", "#ec4899"))
-    ax.axvline(0, color=INK, lw=.8)
-    ax.set_title(f"{title} ({unit})", loc="left", fontsize=11, fontweight="bold")
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.grid(axis="x", color="#eee")
-    return png(fig)
 
 
 # ---------------------------------------------------------------- 표
@@ -182,7 +101,7 @@ CSS = """
 
 # 센터 색은 번호가 아니라 센터 이름에 붙인다 (대표님 12/16 06:00 — 순서를 바꾸자 번호에 붙은 색이 섞였음).
 # 파랑·빨강은 하락·상승에만 쓰므로 Value Center는 청록 (06:06).
-CENTER = {"Market Center": ("#16a34a", "#4ade80"), "Flow Analysis Center": ("#ef4444", "#f87171"),
+CENTER = {"Market Center": ("#16a34a", "#4ade80"),
           "Value Center": ("#0d9488", "#2dd4bf"), "Chart Center": ("#eab308", "#facc15"), "Quant Center": ("#a855f7", "#c084fc")}
 PERSONA = {"Chart Center": "#eab308", "News": "#0e7490"}   # 이름 쪽에 빨간색 쓰지 않음 (대표님 12/16 21:49)
 
@@ -262,8 +181,10 @@ def home(cards, staff=(), meet="", port=""):
 BASE = None   # 자료 기준일 (build.main이 넣음)
 
 
-def section(n, title, body):
-    sub = f"자료 기준 : {BASE:%Y.%m.%d}" if BASE is not None and BASE == BASE else ""
+def section(n, title, body, sub=None):
+    """센터 화면 머리. sub를 주면 제목 아래 글을 그것으로 (마켓 센터 '최종 업데이트 : …', 대표님 12/20 21:30)"""
+    if sub is None:
+        sub = f"자료 기준 : {BASE:%Y.%m.%d}" if BASE is not None and BASE == BASE else ""
     c = CENTER.get(title, ("#334155",))[0]
     return (f"<style>{CSS}</style><div class='ts-sec' style='--c:{c}'><h3>{esc(title)}</h3>"
             f"<div class='sub'>{esc(sub)}</div>{body}</div>")

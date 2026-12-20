@@ -1,5 +1,5 @@
 """Quant Center (블록 5) — 읽기: 종가·거래량·재무 → 계산: 공식 11개 그날 의견 → 화면 조각 + everydaydata 퀀트 하루 파일
-들어가는 것: ctx(U, Cl, Vo, F)  나오는 것: {"key": "5", "section", "card"}
+들어가는 것: ctx(U, Cl, Vo, F)  나오는 것: {"key": "4", "section", "card"}
 
 퀀트센터: 공식 11개가 종목마다 날마다 의견(매수 1 · 중립 0 · 매도 −1)을 냄 (대표님 12/14 04:37~04:42)
 
@@ -374,9 +374,9 @@ def section_quant(tabs, w, U):
                  + P.table(wt, ["이름", "비중(%)"], {"비중(%)": "{:.1f}"}))
     body += "<h4>공식</h4>" + P.rules(RULES)
     n_buy = sum(int((p["매수 수"] >= 5).sum()) for d, p in tabs.values() if d is not None and len(p))
-    card = P.card(5, "Quant Center", f"{n_buy}", "종목", f"공식 {len(NAMES)}개 중 매수 의견 5개 이상",
+    card = P.card(4, "Quant Center", f"{n_buy}", "종목", f"공식 {len(NAMES)}개 중 매수 의견 5개 이상",
                   [("가장 많은 매수", " · ".join(top[:3]) or "—")])
-    return P.section(5, "Quant Center", body), card
+    return P.section(4, "Quant Center", body), card
 
 
 def run(ctx):
@@ -384,4 +384,4 @@ def run(ctx):
     if not tabs:
         return None   # 한도 넘음 등: 퀀트 칸만 비움 (까닭은 WARN에)
     section, card = section_quant(tabs, w, ctx["U"])
-    return {"key": "5", "section": section, "card": card}
+    return {"key": "4", "section": section, "card": card}

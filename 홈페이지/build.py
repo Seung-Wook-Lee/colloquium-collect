@@ -1,12 +1,11 @@
-"""홈페이지 작성: 사본 읽기 → 센터 블록 5개를 차례로 부름 → 묶기·잠금 → _site (깃허브 Pages)
+"""홈페이지 작성: 사본 읽기 → 센터 블록 4개를 차례로 부름 → 묶기·잠금 → _site (깃허브 Pages)
 
 블록 구조 (레고 블록: 블록 하나 = 파일 하나, 하나를 빼거나 고쳐도 나머지는 그대로 — 대표님 12/16 22:03)
   공용.py          바닥: 사본 읽기(load)·드라이브 올리기(put_bytes)·결측/경고 목록·safe·wide·cta
-  MarketCenter.py  블록 1: 읽기 → M01~M10 계산 → 화면 조각 + everydaydata/MarketCenter_daily_날짜.parquet
-  FlowCenter.py    블록 2: 읽기 → CTA·국면·수급 표 → 화면 조각 (마켓 블록의 M10을 받음)
-  ValueCenter.py   블록 3: 읽기 → 밸류 표 → 화면 조각
-  ChartCenter.py   블록 4: 읽기 → 차트 기준 표·바닥 찾기 그래프 7장·종목 보고서 → 화면 조각
-  QuantCenter.py   블록 5: 읽기 → 공식 11개 → 화면 조각 + everydaydata/QuantCenter_daily_날짜.parquet
+  MarketCenter.py  블록 1: 읽기 → 미국·한국 시장 신호등·그래프 (옛 수급 센터 합침) → 화면 조각 + everydaydata/MarketCenter_daily_날짜.parquet
+  ValueCenter.py   블록 2: 읽기 → 밸류 표 → 화면 조각
+  ChartCenter.py   블록 3: 읽기 → 차트 기준 표·바닥 찾기 그래프 7장·종목 보고서 → 화면 조각
+  QuantCenter.py   블록 4: 읽기 → 공식 11개 → 화면 조각 + everydaydata/QuantCenter_daily_날짜.parquet
   build.py         블록을 차례로 부르고(하나가 안 되면 그 칸만 비우고 알림) 묶고 잠금
   page.py·ui/      화면 틀(공용), ui/chartcenter.js = 차트 센터 종목 보고서 화면
 바깥 요청은 공통/규칙.py 하나를 지남: 다시 묻지 않음, 안 되면 그것만 비우고 알림.
@@ -29,15 +28,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import page as P  # noqa: E402
 import 규칙 as R  # noqa: E402
 import ChartCenter  # noqa: E402
-import FlowCenter  # noqa: E402
 import MarketCenter  # noqa: E402
 import Portfolio  # noqa: E402
 import QuantCenter  # noqa: E402
 import ValueCenter  # noqa: E402
 from 공용 import COPY, MISS, NOW, PUT, WARN, load, safe, wide  # noqa: E402
 
-# 블록 순서 = 화면 순서: 시장 → 수급 → 기업 가치 → 차트 → 퀀트 (대표님 12/15 21:51). 하나를 빼거나 고쳐도 나머지는 그대로.
-BLOCKS = (("마켓", MarketCenter), ("수급", FlowCenter), ("밸류", ValueCenter), ("차트", ChartCenter), ("퀀트", QuantCenter))
+# 블록 순서 = 화면 순서: 시장 → 기업 가치 → 차트 → 퀀트 (수급 센터는 마켓 센터로 합치고 지움, 대표님 12/20 23:37). 하나를 빼거나 고쳐도 나머지는 그대로.
+BLOCKS = (("마켓", MarketCenter), ("밸류", ValueCenter), ("차트", ChartCenter), ("퀀트", QuantCenter))
 
 
 class Stop(Exception):
@@ -78,12 +76,12 @@ def _child(name, run, ctx):
 
 
 def together(ctx):
-    """다섯 센터를 함께 계산 (실행 49808550590: 차례로 37초 = 마켓 8·수급 3·밸류 0·차트 18·퀀트 6).
-    수급은 마켓의 M10을 쓰므로 이 작업에서 마켓 → 수급 차례로, 밸류·차트·퀀트는 포크한 작업 3개에서 동시에.
+    """네 센터를 함께 계산 (실행 49808550590: 차례로 37초 = 마켓 8·수급 3·밸류 0·차트 18·퀀트 6, 수급은 12/20 마켓에 합침).
+    마켓은 이 작업에서, 밸류·차트·퀀트는 포크한 작업 3개에서 동시에.
     가장 긴 차트(약 18초)만큼 걸림. 포크한 작업의 결측·경고·요청 수는 받아서 합침."""
     import multiprocessing as mp
     from concurrent.futures import ProcessPoolExecutor
-    side = [(n, b) for n, b in BLOCKS if n not in ("마켓", "수급")]
+    side = [(n, b) for n, b in BLOCKS if n != "마켓"]
     with ProcessPoolExecutor(max_workers=len(side), mp_context=mp.get_context("fork")) as ex:
         futs = {n: ex.submit(_child, n, b.run, ctx) for n, b in side}
         for name, block in BLOCKS:
@@ -108,7 +106,7 @@ def together(ctx):
 
 
 def main():
-    """python build.py page → 사본만 읽음 → 센터 블록 5개를 차례로 부름(하나가 안 되면 그 칸만 비움) → 묶고 잠금 → _site"""
+    """python build.py page → 사본만 읽음 → 센터 블록 4개를 차례로 부름(하나가 안 되면 그 칸만 비움) → 묶고 잠금 → _site"""
     if sys.argv[1:] != ["page"]:
         print("쓰는 법: python 홈페이지/build.py page")
         sys.exit(1)
@@ -123,7 +121,7 @@ def main():
         ctx = {"L": L, "F": F, "U": U, "Cl": Cl, "Hi": Hi, "Lo": Lo, "Vo": Vo,
                "DIV": {t: g.set_index("날짜")["값"].sort_index() for t, g in dv.groupby("티커")}}
         sec, cards, pages = {}, [], []
-        together(ctx)   # 다섯 센터를 함께 계산 (아래 together 설명)
+        together(ctx)   # 네 센터를 함께 계산 (아래 together 설명)
         for name, _ in BLOCKS:
             r = ctx.get(name)
             if r:
@@ -161,7 +159,7 @@ def main():
         open("경고.txt", "a").write(f"홈페이지는 만들었으나 비운 칸·못 올린 것 {len(WARN)}개 ({NOW:%Y-%m-%d %H:%M} 서울)\n" + "\n".join(f"- {w}" for w in WARN) + "\n")
         print(f"[경고] 비운 칸·못 올린 것 {len(WARN)}개 → 경고.txt (클로드에게 알림)", flush=True)
     print(f"[끝] 요청 수 {R.N} · 올린 양 {PUT[0] / 1e6:.2f}MB · 걸린 시간 {time.time() - t0:.0f}초")
-    R.summary("2. 다섯 센터 계산·홈페이지 묶음", time.time() - t0, f"결측 {len(MISS)}개 · 비운 칸 {len(WARN)}개")
+    R.summary("2. 네 센터 계산·홈페이지 묶음", time.time() - t0, f"결측 {len(MISS)}개 · 비운 칸 {len(WARN)}개")
 
 
 if __name__ == "__main__":

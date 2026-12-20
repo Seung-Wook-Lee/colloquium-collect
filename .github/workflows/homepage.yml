@@ -1,6 +1,6 @@
 name: 홈페이지
 # ★ 단추 하나 (대표님 12/16 21:13): 단추 1번 → 자료마다 드라이브 마지막 날부터 누른 날까지 받아 1_data에 올림 → 홈페이지 계산 → Pages에 올림
-#   1단계 모든 자료 수집 → 끝난 달·해 파일 합치기 → 2단계 모든 홈페이지 계산(다섯 센터, 차트 센터는 홈페이지/ChartCenter.py) → 잠금 홈페이지
+#   1단계 모든 자료 수집 → 끝난 달·해 파일 합치기 → 2단계 모든 홈페이지 계산(네 센터, 차트 센터는 홈페이지/ChartCenter.py) → 잠금 홈페이지
 #   (https://seung-wook-lee.github.io/colloquium-collect/). 자동 실행 없음 — 대표님 단추(Run workflow 또는 대표님 지시로 클로드가 1번)만.
 # 물리적 길: 드라이브 1_data ⇄ 깃허브 작업 사본(사본/, Actions 캐시) 하나. 수집은 사본에 붙이고 바뀐 파일만 드라이브에 올림,
 #   계산은 사본만 읽음, 결과는 드라이브 everydaydata(하루 파일)와 Pages에 올림.
@@ -76,7 +76,7 @@ jobs:
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
         run: python -u 자료수집_/collect.py 사본
-      - name: 2단계 계산 — 다섯 센터(차트 센터 포함)·홈페이지 묶음 잠금
+      - name: 2단계 계산 — 네 센터(차트 센터 포함)·홈페이지 묶음 잠금
         env:
           COLLECT: ${{ github.event.inputs.collect }}
           DRIVE_URL: ${{ secrets.DRIVE_URL }}
