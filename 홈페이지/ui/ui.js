@@ -3,7 +3,7 @@
 (function () {
   if (window.__tsui) return;
   window.__tsui = 1;
-  const EN = {1: "Market Center", 2: "Flow Analysis Center", 3: "Value Center", 4: "Chart Center", 5: "Quant Center"};
+  const EN = {1: "Market Center", 2: "Value Center", 3: "Chart Center", 4: "Quant Center"};   // 수급 센터는 마켓 센터에 합침 (12/20)
   const onHome = () => document.getElementById("home").classList.contains("on");
   const win = (h, name) => { const w = window.open(location.pathname + h, name); if (w) w.focus(); };
   const oCenter = openCenter, oMeet = openMeet, oHome = home;
@@ -12,7 +12,7 @@
     document.title = /^#c\d(-.+)?$/.test(h) ? `${EN[+h[2]] || "Center"} · Studio Tom & Soo`
       : /^#m\d$|^#meet$/.test(h) ? "Meeting Room · Studio Tom & Soo" : "Studio Tom & Soo";
   };
-  // Chart Center·Flow Center 그래프: 센터를 열 때 그래프 라이브러리를 한 번 싣고 그림 (12/14)
+  // Chart Center 그래프: 센터를 열 때 그래프 라이브러리를 한 번 싣고 그림 (12/14)
   const charts = () => {
     if (!document.querySelector("#cc,.lw") || !D.ui.lwc) return;
     if (!window.LightweightCharts) { const s = document.createElement("script"); s.textContent = D.ui.lwc; document.head.appendChild(s); }
@@ -23,9 +23,9 @@
   };
   // 차트 센터 종목 보고서: 그래프 라이브러리를 실은 뒤 ui/chartcenter.js로 그림
   const chartCenter = n => {
-    // 센터 머리 번호를 새 순서로 (시장 → 수급 → 기업 가치 → 차트 → 퀀트, 대표님 12/15 21:51). 첫 화면 틀은 옛 이름을 갖고 있어 여기서 덮어씀
+    // 센터 머리 번호를 새 순서로 (시장 → 기업 가치 → 차트 → 퀀트, 수급은 12/20 마켓에 합침). 첫 화면 틀은 옛 이름을 갖고 있어 여기서 덮어씀
     const h = document.querySelector("#center h3"); if (h && EN[n]) h.textContent = `${n}. ${EN[n]}`;
-    if (n != 4) return;   // 차트 센터(4번)에서만
+    if (n != 3) return;   // 차트 센터(3번)에서만
     const el = document.getElementById("chartcenter"), dd = document.getElementById("chartcenterdata");
     if (!el || !dd || el.dataset.on || !D.ui.lwc || !D.ui.chartcenter) return;
     if (!window.LightweightCharts) { const s = document.createElement("script"); s.textContent = D.ui.lwc; document.head.appendChild(s); }
@@ -102,7 +102,7 @@
   };
   // 주소(#c3, #m0)로 바로 열린 창은 닫기 단추가 새 동작을 쓰도록 다시 그림
   const h = location.hash;
-  // 첫 화면 Portfolio 판에서 종목을 누르면 #c4-티커 로 열림 → 차트 센터가 그 종목 보고서를 먼저 보여 줌 (대표님 12/18)
+  // 첫 화면 Portfolio 판에서 종목을 누르면 #c3-티커 로 열림 → 차트 센터가 그 종목 보고서를 먼저 보여 줌 (대표님 12/18)
   const hc = h.match(/^#c(\d)-(.+)$/);
   if (hc) { window.__ccWant = decodeURIComponent(hc[2]); oCenter(+hc[1]); charts(); chartCenter(+hc[1]); sortable(); vcards(); vperf(); }
   else if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); vcards(); vperf(); }
@@ -114,7 +114,7 @@
     const b = e.target.closest("#home .pf .pft button[data-pf]");
     if (b) { const pf = b.closest(".pf"); pf.querySelectorAll("[data-pf]").forEach(x => x.classList.toggle("on", x.dataset.pf === b.dataset.pf)); return; }
     const t = e.target.closest("#home .pf li[data-t]");
-    if (t && !t.classList.contains("x")) win("#c4-" + encodeURIComponent(t.dataset.t), "tomsoo_c4_" + t.dataset.t);
+    if (t && !t.classList.contains("x")) win("#c3-" + encodeURIComponent(t.dataset.t), "tomsoo_c3_" + t.dataset.t);
   });
   // 첫 화면 짜임은 page.home()이 다 만든다. 잠금 화면 뼈대가 따로 붙이는 'Meeting Room' 단추 줄(.links)은 첫 화면 판 안 Enter와 겹치므로 지움 (12/16).
   document.querySelectorAll(".links").forEach(x => x.remove());

@@ -1,5 +1,5 @@
 """Value Center (블록 3) — 읽기: 분기 재무 F(기업자료_)·종가·배당 → 계산: value (PER·PBR·영업이익률·상대 강도 등) → 화면 조각
-들어가는 것: ctx(U, F, Cl, DIV)  나오는 것: {"key": "3", "section", "card"}"""
+들어가는 것: ctx(U, F, Cl, DIV)  나오는 것: {"key": "2", "section", "card"}"""
 import json
 
 import numpy as np
@@ -183,12 +183,12 @@ def section_value(V, Cl=None):
     pf = perf_ndx(V, Cl) if Cl is not None else ""
     grp_.insert(1, pf)   # 미국 기업 카드 다음에 나스닥100 대비 성과 표
     body = f"<div class='vc'>{''.join(grp_)}<h4>기준</h4>{P.rules(VALUE)}</div>"
-    card = P.card(3, "Value Center", f"{len(co)}", f" + ETF {len(et)}", "기업 카드 (누르면 모든 값)",
+    card = P.card(2, "Value Center", f"{len(co)}", f" + ETF {len(et)}", "기업 카드 (누르면 모든 값)",
                   [("미국 · 한국 기업", f"{int((co['시장'] == '미국').sum())} · {int((co['시장'] == '한국').sum())}")])
-    return P.section(3, "Value Center", body), card
+    return P.section(2, "Value Center", body), card
 
 
 def run(ctx):
     V = value(ctx["U"], ctx["F"], ctx["Cl"], ctx["DIV"])
     section, card = section_value(V, ctx["Cl"])
-    return {"key": "3", "section": section, "card": card}
+    return {"key": "2", "section": section, "card": card}

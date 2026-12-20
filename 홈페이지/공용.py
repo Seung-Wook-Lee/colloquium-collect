@@ -95,7 +95,7 @@ def last_ok(s):
     return (s.iloc[-1], s.index[-1]) if len(s) else (np.nan, None)
 
 
-# ---------------- CTA 포지션 근사 (cta.py에서 옮김 — 마켓 M03·수급 CTA가 함께 씀)
+# ---------------- CTA 포지션 근사 (cta.py에서 옮김 — 마켓 센터 CTA가 씀)
 # CTA(추세추종 펀드) 포지션 근사(σ) — 깃랩 MarketCenter/cta.py(162bd23) 그대로
 # 
 # CTA 포지션 근사값.

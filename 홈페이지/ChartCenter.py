@@ -1,5 +1,5 @@
 """Chart Center (블록 4) — 읽기: L(가격) → 계산: 차트 기준 표(chart) + 바닥 찾기 그래프 7장(turn_draw) + 종목 보고서(report) → 화면 조각
-들어가는 것: ctx(U, L, Cl, Hi, Lo, Vo)  나오는 것: {"key": "4", "section", "card", "pages"}
+들어가는 것: ctx(U, L, Cl, Hi, Lo, Vo)  나오는 것: {"key": "3", "section", "card", "pages"}
 
 [종목 보고서]
 하는 일: 유니버스 50종목마다 차트 보고서 자료를 만든다. 홈페이지 차트 센터(ui/chartcenter.js)가 이 자료로 그린다.
@@ -1368,9 +1368,9 @@ def section_chart(T, figs, lines, cc=None, rr=None):
     body = (top + "<h4 style='font-size:1.25rem;margin-top:40px'>회의용 · 바닥 찾기 그래프 7장</h4>"
             + "<div class='ts-note'>2-1·4-1은 혼자 보는 기준이 아니라 바로 위 그래프와 비교하는 그림입니다. "
               "우리 DB가 2016년부터라 1994~2002년은 다시 그릴 수 없어 그때 받은 그림을 그대로 둡니다.</div>" + g)
-    card = P.card(4, "Chart Center", f"{up5}", f"/{have5}", "5개월선 위 종목 수 (미국·한국)",
+    card = P.card(3, "Chart Center", f"{up5}", f"/{have5}", "5개월선 위 종목 수 (미국·한국)",
                   [("바닥 찾기 그래프", f"{sum(1 for i in (1, 2, 4, 6, 7, 8, 9) if figs.get(i))} / 7장 그림")])
-    return P.section(4, "Chart Center", body), card
+    return P.section(3, "Chart Center", body), card
 
 
 def chart_center(U, L):
@@ -1405,5 +1405,5 @@ def run(ctx):
     ccv = chart_center(U, L)   # 종목 보고서: 안 되면 그 칸만 비움
     print(f"[시간] 차트 센터 종목 보고서 {time.time() - t:.1f}초", flush=True)
     section, card = section_chart(T, figs, lines, None, ccv)
-    return {"key": "4", "section": section, "card": card,
-            "pages": {"no": 4, "name": "Chart Center", "url": "", "pages": [figs[i] for i in (1, 2, "2-1", 4, 6, "4-1", 7, 8, 9) if figs.get(i)]}}
+    return {"key": "3", "section": section, "card": card,
+            "pages": {"no": 3, "name": "Chart Center", "url": "", "pages": [figs[i] for i in (1, 2, "2-1", 4, 6, "4-1", 7, 8, 9) if figs.get(i)]}}
