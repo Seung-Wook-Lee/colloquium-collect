@@ -16,9 +16,9 @@
   합치기: 끝난 달 하루 파일 → 월 파일, 끝난 해 월 파일 → 연 파일 (올림 → 드라이브에서 다시 받아 줄 수·날짜 확인 → 그 뒤에 휴지통)
 
 한투 요청 (한투 공식 코드 open-trading-api kis_auth.py와 같은 논리)
-  - 모든 한투 요청은 한 곳(Kis.get)을 지나고, 직전 요청 시각부터 0.05초가 안 지났으면 모자란 만큼만 기다린다 (실전 초당 20건).
+  - 모든 한투 요청은 한 곳(Kis.get)을 지나고, 한 번에 하나씩 보낸다. 다음 쪽(tr_cont M·F)을 받기 전에만 smart_sleep 0.1초 (공식 그대로).
   - 다시 묻지 않는다. 한 번 묻고 안 되면 그 종목만 비우고(결측) 알린다.
-  - 토큰은 단추를 누를 때마다 1번 받는다 (대표님 12/16 21:23: 누를 때마다 발급 문자로 대표님이 아심).
+  - 토큰은 공식 kis_auth.py처럼 저장해 만료 전까지 다시 쓴다 (대표님 12/22 00:31 "한투 API 기준 코드가 있는데 다 고쳐야지").
   - 미국은 종목마다 거래소를 적어 그 거래소에 1번만 묻는다.
 
 모든 코드의 기본 (공통/규칙.py, 대표님 12/16 21:36): 어느 것도 다시 묻지 않음, 하나가 안 되면 그것만 비우고 나머지 계속,
@@ -245,37 +245,86 @@ def keep_since(df, last, default):
     return df[df["날짜"].astype(str).str[:10] >= lo]
 
 
-# ---------------- 한투 (공식 open-trading-api kis_auth.py와 같은 논리) ----------------
+# ---------------- 한투 (공식 open-trading-api examples_llm/kis_auth.py와 같은 논리) ----------------
+TOKEN_FILE = "한투토큰.bin"   # 작업 사본(Actions 캐시) 안. 공식 kis_auth.save_token처럼 토큰과 만료 시각을 저장 (KIS_APP_SECRET으로 암호화)
+
+
 class Kis:
-    """한투: 모든 요청은 공통/규칙.once("한투") 하나를 지남 (0.05초 간격, 다시 묻지 않음). 토큰은 단추 누를 때마다 1번."""
+    """한투: 공식 kis_auth.py 그대로 — 저장한 토큰이 만료 전이면 다시 쓰고(read_token), 없거나 만료면 1번 받아 저장(auth·save_token).
+    요청은 한 번에 하나(_url_fetch), 다음 쪽(tr_cont M·F)은 smart_sleep 0.1초 뒤 tr_cont "N"으로 (각 예시 파일, 최대 10쪽)."""
 
     def __init__(self):
         self.key, self.secret = os.environ["KIS_APP_KEY"], os.environ["KIS_APP_SECRET"]
         CUR[0] = "한투"
-        r = R.once("한투", "POST", f"{KIS}/oauth2/tokenP",
-                   json={"grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret})
+        # 공식 _base_headers
+        self.base = {"Content-Type": "application/json", "Accept": "text/plain", "charset": "UTF-8", "User-Agent": UA["User-Agent"]}
+        self.token = self.read_token()
+        if self.token:
+            print("[한투] 저장한 토큰 다시 씀 (공식 read_token: 만료 전)", flush=True)
+            return
+        p = {"grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret}
+        r = R.once("한투", "POST", f"{KIS}/oauth2/tokenP", data=json.dumps(p), headers=dict(self.base))   # 공식 auth()
         j = r.json()
         if not j.get("access_token"):
             raise R.Fail(f"한투 토큰 못 받음 {r.text[:200]!r}")
         self.token = j["access_token"]
-        print(f"[한투] 토큰 받음 (이번 단추 1번, 만료 {j.get('access_token_token_expired', '?')})", flush=True)
+        self.save_token(self.token, j.get("access_token_token_expired", ""))
+        print(f"[한투] 토큰 새로 받아 저장 (만료 {j.get('access_token_token_expired', '?')})", flush=True)
 
-    def get(self, path, tr_id, params, what):
-        """한투 요청 1번. 안 되면(접속·HTTP 오류·한투 거절) 그 종목만 비우고 알림, {}를 돌려줌."""
-        CUR[0] = "한투"
-        # 머리말은 한투 공식 open-trading-api examples_llm/kis_auth.py 그대로: _base_headers + _getBaseHeader + _url_fetch(tr_id·custtype·tr_cont)
-        h = {"Content-Type": "application/json", "Accept": "text/plain", "charset": "UTF-8", "User-Agent": UA["User-Agent"],
-             "authorization": f"Bearer {self.token}", "appkey": self.key, "appsecret": self.secret,
-             "tr_id": tr_id, "custtype": "P", "tr_cont": ""}
+    def _fernet(self):
+        from cryptography.fernet import Fernet
+        import hashlib
+        return Fernet(base64.urlsafe_b64encode(hashlib.sha256(self.secret.encode()).digest()))
+
+    def read_token(self):
+        """공식 _read_token_file: 저장한 만료 시각 > 지금이면 그 토큰, 아니면 None"""
         try:
-            j = R.once("한투", "GET", f"{KIS}{path}", headers=h, params=params).json()
-        except (R.Fail, ValueError) as e:
-            R.alert("한투", what, str(e))
-            return {}
-        if j.get("rt_cd") != "0":
-            R.alert("한투", what, f"한투 거절 {tr_id} {j.get('msg_cd')} {j.get('msg1')}")
-            return {}
-        return j
+            d = json.loads(self._fernet().decrypt(open(os.path.join(COPY, TOKEN_FILE), "rb").read()))
+            return d["token"] if d["valid-date"] > NOW.strftime("%Y-%m-%d %H:%M:%S") else None
+        except Exception:
+            return None
+
+    def save_token(self, token, expired):
+        """공식 save_token: 토큰과 만료 시각(valid-date) 저장"""
+        try:
+            open(os.path.join(COPY, TOKEN_FILE), "wb").write(
+                self._fernet().encrypt(json.dumps({"token": token, "valid-date": expired}).encode()))
+        except Exception as e:
+            R.alert("한투", "토큰 저장", f"{type(e).__name__} → 다음 단추 때 새로 받음")
+
+    def get(self, path, tr_id, params, what, pages=False, enough=None):
+        """한투 요청 (공식 _url_fetch). 안 되면(접속·HTTP 오류·한투 거절) 그 종목만 비우고 알림, {}를 돌려줌.
+        pages=True: 공식 예시처럼 답 머리 tr_cont가 M·F면 smart_sleep 뒤 tr_cont "N"으로 다음 쪽 (최대 10쪽), output2를 이어 붙임.
+        enough(output2 목록)가 참이면 필요한 날짜까지 받았으므로 다음 쪽을 묻지 않음."""
+        CUR[0] = "한투"
+        out, tr_cont = None, ""
+        for depth in range(10):   # 공식 max_depth = 10
+            # 머리말: 공식 _getBaseHeader + _url_fetch(tr_id·custtype·tr_cont)
+            h = {**self.base, "authorization": f"Bearer {self.token}", "appkey": self.key, "appsecret": self.secret,
+                 "tr_id": tr_id, "custtype": "P", "tr_cont": tr_cont}
+            try:
+                r = R.once("한투", "GET", f"{KIS}{path}", headers=h, params=params)
+                j = r.json()
+            except (R.Fail, ValueError) as e:
+                R.alert("한투", what, str(e))
+                return out or {}
+            if j.get("rt_cd") != "0":
+                R.alert("한투", what, f"한투 거절 {tr_id} {j.get('msg_cd')} {j.get('msg1')}")
+                return out or {}
+            if out is None:
+                out = j
+            else:
+                out["output2"] = (out.get("output2") or []) + (j.get("output2") or [])
+            if not pages or r.headers.get("tr_cont") not in ("M", "F") or (enough and enough(out.get("output2") or [])):
+                return out
+            R.smart_sleep()
+            tr_cont = "N"
+        return out
+
+
+def older(key, beg):
+    """다음 쪽이 필요 없는지: 받은 줄 가운데 가장 이른 날이 beg 이하이면 참"""
+    return lambda rows: any(str(x.get(key) or "99999999") <= beg for x in rows)
 
 
 def num(x):
@@ -290,16 +339,16 @@ def kr_index(k, iscd, beg, end, what):
     """한국 지수 일봉 (FHKUP03500100). {YYYYMMDD: [시,고,저,종,거래량]}"""
     j = k.get("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", "FHKUP03500100", {
         "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_INPUT_DATE_1": beg,
-        "FID_INPUT_DATE_2": end, "FID_PERIOD_DIV_CODE": "D"}, what)
+        "FID_INPUT_DATE_2": end, "FID_PERIOD_DIV_CODE": "D"}, what, pages=True, enough=older("stck_bsop_date", beg))
     ks = ("bstp_nmix_oprc", "bstp_nmix_hgpr", "bstp_nmix_lwpr", "bstp_nmix_prpr", "acml_vol")
     return {x["stck_bsop_date"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
             if x.get("stck_bsop_date") and beg <= x["stck_bsop_date"] <= end and str(x.get(ks[3])).strip() not in ("", "0")}
 
 
-def us_daily(k, ex, tick):
-    """미국 종목 일봉 (HHDFS76240000): 가장 최근 날부터 거슬러 최대 100일."""
+def us_daily(k, ex, tick, beg):
+    """미국 종목 일봉 (HHDFS76240000): 가장 최근 날부터 거슬러 한 쪽 100일, beg까지 다음 쪽 (공식 예시)."""
     j = k.get("/uapi/overseas-price/v1/quotations/dailyprice", "HHDFS76240000", {
-        "AUTH": "", "EXCD": ex, "SYMB": tick, "GUBN": "0", "BYMD": "", "MODP": "0"}, f"{tick}({ex})")
+        "AUTH": "", "EXCD": ex, "SYMB": tick, "GUBN": "0", "BYMD": "", "MODP": "0"}, f"{tick}({ex})", pages=True, enough=older("xymd", beg))
     ks = ("open", "high", "low", "clos", "tvol")
     return {x["xymd"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
             if x.get("xymd") and str(x.get("clos")).strip() not in ("", "0", "0.0000")}
@@ -345,7 +394,7 @@ def prices(k, uni, since):
         elif tick in ("^GSPC", "^NDX"):
             j = k.get("/uapi/overseas-price/v1/quotations/inquire-daily-chartprice", "FHKST03030100", {
                 "FID_COND_MRKT_DIV_CODE": "N", "FID_INPUT_ISCD": {"^GSPC": "SPX", "^NDX": "NDX"}[tick],
-                "FID_INPUT_DATE_1": beg, "FID_INPUT_DATE_2": us_end, "FID_PERIOD_DIV_CODE": "D"}, tick)
+                "FID_INPUT_DATE_1": beg, "FID_INPUT_DATE_2": us_end, "FID_PERIOD_DIV_CODE": "D"}, tick, pages=True, enough=older("stck_bsop_date", beg))
             ks = ("ovrs_nmix_oprc", "ovrs_nmix_hgpr", "ovrs_nmix_lwpr", "ovrs_nmix_prpr", "acml_vol")
             data = {x["stck_bsop_date"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
                     if x.get("stck_bsop_date", "") >= beg and str(x.get(ks[3])).strip() not in ("", "0")}
@@ -360,7 +409,7 @@ def prices(k, uni, since):
             ex = mkt if mkt in ("NAS", "NYS", "AMS") else EXCH.get(tick)
             if not need(ex, f"{name}({tick}) 거래소를 모름 (EXCH에 없음)"):
                 return []
-            data = {d: v for d, v in us_daily(k, ex, tick).items() if d >= beg}
+            data = {d: v for d, v in us_daily(k, ex, tick, beg).items() if d >= beg}
         return rows_of(no, name, tick, data) if need(data, f"{name}({tick}) {since}~ 가격") else []
     for x in uni:   # 한투 공식 kis_auth._url_fetch처럼 한 번에 하나: 답을 받은 뒤 다음 요청 (함께 보내면 "초당 거래건수 초과")
         out += one(*x)
@@ -405,7 +454,7 @@ def flows(k, kr, since, mkt_since):
     def one(no, name, tick, _):          # 종목마다 (FHPTJ04160001, 오늘부터 거슬러 여러 날)
         j = k.get("/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily", "FHPTJ04160001", {
             "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": end,
-            "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""}, f"{name}({tick}) 순매수")
+            "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""}, f"{name}({tick}) 순매수", pages=True, enough=older("stck_bsop_date", since.replace("-", "")))
         rows = flow_rows(no, name, tick, j.get("output2"), since)
         return rows if need(rows, f"{name}({tick}) 순매수 {since}~") else []
     for x in kr:    # 한 번에 하나 (위와 같음)
