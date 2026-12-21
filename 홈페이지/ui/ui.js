@@ -197,4 +197,34 @@
   });
   document.body.addEventListener("input", e => { if (e.target.id === "qfind") qfind(e.target.value); });
   document.body.addEventListener("keydown", e => { if (e.target.id === "qfind" && e.key === "Enter") qfind(e.target.value); });
+
+  // ---- 마켓 센터 그래프: 커서(휴대폰은 손가락)를 대면 세로선과 날짜·값·옅은 선 지수 값 (대표님 12/22 01:06) ----
+  const mcd = sv => {
+    if (sv._d) return sv._d;
+    const t0 = new Date(sv.dataset.t0 + "T00:00:00Z"), dd = sv.dataset.dd.split(","), d = [];
+    let t = t0.getTime();
+    dd.forEach(x => { t += (+x) * 864e5; d.push(new Date(t).toISOString().slice(0, 10)); });
+    return (sv._d = {d, v: sv.dataset.v.split(","), m: sv.dataset.m ? sv.dataset.m.split(",") : null, o: sv.dataset.o ? sv.dataset.o.split(",") : null});
+  };
+  const mcf = (v, k, sg) => { const n = +v; return (sg && n > 0 ? "+" : "") + n.toLocaleString("en-US", {minimumFractionDigits: k, maximumFractionDigits: k}); };
+  const mcmove = e => {
+    const gr = e.target.closest && e.target.closest(".mc .gr"), sv = gr && gr.querySelector("svg[data-v]");
+    if (!sv) return;
+    const D = mcd(sv), r = sv.getBoundingClientRect(), n = D.v.length;
+    const i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / r.width * (n - 1))));
+    let vl = gr.querySelector(".vl"), tip = gr.querySelector(".tip");
+    if (!vl) { vl = document.createElement("div"); vl.className = "vl"; tip = document.createElement("div"); tip.className = "tip"; gr.append(vl, tip); }
+    const x = i / Math.max(n - 1, 1) * r.width, ds = sv.dataset;
+    let s = D.d[i] + " · " + esc(ds.n) + " " + mcf(D.v[i], +ds.k, ds.s) + esc(ds.u);
+    if (D.m && D.m[i] !== "") s += " · " + esc(ds.mn) + " " + mcf(D.m[i], +ds.k);
+    if (D.o && D.o[i] !== "") s += " · " + esc(ds.on) + " " + mcf(D.o[i], 0);
+    tip.innerHTML = s; vl.style.display = tip.style.display = "block"; vl.style.left = x + "px";
+    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, x + 10 + tip.offsetWidth > r.width ? x - tip.offsetWidth - 10 : x + 10)) + "px";
+  };
+  document.addEventListener("pointermove", mcmove);
+  document.addEventListener("pointerdown", mcmove);
+  document.addEventListener("pointerout", e => {
+    const gr = e.target.closest && e.target.closest(".mc .gr");
+    if (gr && !gr.contains(e.relatedTarget)) gr.querySelectorAll(".vl,.tip").forEach(x => { x.style.display = "none"; });
+  });
 })();

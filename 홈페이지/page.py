@@ -100,32 +100,32 @@ CSS = """
 """
 
 # 센터 색은 번호가 아니라 센터 이름에 붙인다 (대표님 12/16 06:00 — 순서를 바꾸자 번호에 붙은 색이 섞였음).
-# 파랑·빨강은 하락·상승에만 쓰므로 Value Center는 청록 (06:06).
+# 센터끼리 또렷이 대비되게: 마켓 초록·밸류 빨강·차트 노랑·퀀트 보라 (대표님 12/22 01:00).
 CENTER = {"Market Center": ("#16a34a", "#4ade80"),
-          "Value Center": ("#0d9488", "#2dd4bf"), "Chart Center": ("#eab308", "#facc15"), "Quant Center": ("#a855f7", "#c084fc")}
+          "Value Center": ("#dc2626", "#f87171"), "Chart Center": ("#eab308", "#facc15"), "Quant Center": ("#a855f7", "#c084fc")}
 PERSONA = {"Chart Center": "#eab308", "News": "#0e7490"}   # 이름 쪽에 빨간색 쓰지 않음 (대표님 12/16 21:49)
 
 # 첫 화면 (대표님 12/16 06:05~06:19): 회사 이름만, 세 제목(Analysis Centers·Meeting Room·Personas)은 같은 크기,
 # 카드·판·명함·단추는 다크 모드, 센터 카드는 카드 안 위에서 센터 색 등이 비춤(위쪽 일직선 빛 띠 없음), 바탕은 한지(ui.css), 간격 넉넉하게.
 HOME_CSS = """
 #home .root{max-width:1400px;margin:0 auto;padding:40px 48px 72px}
-#home .root>h1{font:700 1.6rem 'Libre Baskerville',Georgia,serif!important;color:#1c1917;margin:0 0 4px!important}
+#home .root>h1{font:400 1.6rem 'Libre Baskerville',Georgia,serif!important;color:#1c1917;margin:0 0 4px!important}
 #home .made{font-size:.74rem;color:#78716c;margin:0 0 8px}
 #home .hlab{display:flex;align-items:baseline;gap:10px;margin:56px 0 20px}
-#home .hlab b{font:700 1.1rem 'Libre Baskerville',Georgia,serif;color:#1c1917}#home .hlab span{font-size:.74rem;color:#78716c}
+#home .hlab b{font:400 1.1rem 'Libre Baskerville',Georgia,serif;color:#1c1917}#home .hlab span{font-size:.74rem;color:#78716c}
 #home .hcols,#home .hpeople{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px}
 #home .hc{position:relative;display:flex;flex-direction:column;border-radius:16px;padding:24px 24px 22px;color:#fff;cursor:pointer;
   background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--a) 45%,#111a2c) 0%,#111a2c 70%);border:1px solid rgba(255,255,255,.06);
   box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s,box-shadow .15s}
 #home .hc:hover{transform:translateY(-3px);box-shadow:0 22px 40px -12px rgba(28,25,23,.6)}
-#home .hc .n{font:600 .68rem Inter,sans-serif;letter-spacing:.08em;color:var(--a2)}
-#home .hc .w{font:700 1rem 'Libre Baskerville',Georgia,serif;margin-top:4px;line-height:1.35}
-#home .hc .big{font:800 1.05rem Inter,'Noto Sans KR',sans-serif;margin-top:22px;line-height:1.4;letter-spacing:0;color:#f8fafc}
+#home .hc .n{font:400 .68rem Inter,sans-serif;letter-spacing:.08em;color:var(--a2)}
+#home .hc .w{font:400 1rem 'Libre Baskerville',Georgia,serif;margin-top:4px;line-height:1.35}
+#home .hc .big{font:400 1.05rem Inter,'Noto Sans KR',sans-serif;margin-top:22px;line-height:1.4;letter-spacing:0;color:#f8fafc}
 #home .hc .big small{font:500 .76rem Inter,'Noto Sans KR',sans-serif;color:#94a3b8;margin-left:4px;letter-spacing:0}
 #home .hc .s{font-size:.76rem;color:#cbd5e1;margin-top:10px;line-height:1.5}
 #home .hc .k{font-size:.68rem;color:#64748b;margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
-#home .hc .v{font-size:.84rem;font-weight:700;margin-top:6px;line-height:1.6}
-#home .hc .go{margin-top:auto;padding-top:16px;font-size:.74rem;font-weight:600;color:var(--a2)}
+#home .hc .v{font-size:.84rem;font-weight:400;margin-top:6px;line-height:1.6}
+#home .hc .go{margin-top:auto;padding-top:16px;font-size:.74rem;font-weight:400;color:var(--a2)}
 #home .hroom{display:flex;justify-content:space-between;align-items:center;gap:16px;border-radius:16px;padding:22px 30px;background:#111a2c;color:#fff;
   border:1px solid rgba(255,255,255,.06);box-shadow:0 16px 34px -12px rgba(28,25,23,.55)}
 #home .hroom .rs{font-size:.86rem;color:#94a3b8}#home .hroom .rs b{color:#f8fafc;margin-left:10px}
