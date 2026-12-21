@@ -1,3 +1,4 @@
 matplotlib
 cryptography
 TA-Lib
+scipy
