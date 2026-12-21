@@ -133,9 +133,9 @@ def build(L, Cl):
           ind("CTA", "Commodity Trading Advisor · 추세 추종 펀드 포지션 추정", c, "σ", 2, c_on, [3, -3],
               f"−3σ 이하 바닥 · {BREAK_TXT} (20거래일)", kind="cta", ov=spx, ovname="S&P 500", brk=brk),
           ind("자산운용사 순매수 비율", "CFTC E-mini S&P500 · 26주 COT 지수 (주 1번)", cot, "", 0,
-              (cot <= 20) | (cot >= 90), [90, 20], "20 이하 바닥, 90 이상 과열"),
+              (cot <= 20) | (cot >= 90), [90, 20], "20 이하 바닥, 90 이상 과열", kind="band"),
           ind("Cboe Equity Put/Call Ratio", "주식 옵션 풋 ÷ 콜 거래량", pc, "", 2, (pc >= 0.9) | (pc10 <= 0.5), [0.9, 0.5],
-              "하루 0.9 이상, 10일 평균 0.5 이하"),
+              "하루 0.9 이상, 10일 평균 0.5 이하", kind="pcr", ma=pc10),
           ind("VIX", "Cboe Volatility Index · S&P500 30일 예상 변동성", vix, "", 2, latch(vix, 30, 25), [30, 25], "30 이상 켜짐, 25 아래 꺼짐"),
           ind("VIX ÷ VIX3M", "VIX3M = 3개월 예상 변동성", vr, "", 2, vr >= 1, [1], "1 이상"),
           ind("MOVE", "ICE BofA MOVE Index · 미국 국채 예상 변동성", mv, "", 1,
@@ -198,7 +198,8 @@ def table(xs, last):
 def svg(x, k):
     """3년 그래프 (SVG). 켜진 날 붉은 띠, 기준선은 회색 실선. CTA는 +3σ 위 초록·−3σ 아래 분홍으로 칠하고 지수를 옅게 겹침"""
     s = x["s"].rolling(20, min_periods=1).sum() if x.get("kind") == "flow" else x["s"]   # 순매수는 20거래일 누적으로 그림
-    s = s[s.index >= s.index[-1] - pd.DateOffset(years=3)]
+    yrs = 1 if x.get("kind") in ("pcr", "band") else 3          # Put/Call·자산운용사는 1년 (대표님 12/22 01:14 "이렇게 바꿔")
+    s = s[s.index >= s.index[-1] - pd.DateOffset(years=yrs)]
     refs = x["refs"]
     lo, hi = min([s.min()] + refs), max([s.max()] + refs)
     pad = (hi - lo) * 0.08 or 1
@@ -206,19 +207,23 @@ def svg(x, k):
     n = len(s)
     X = lambda i: i * W_ / max(n - 1, 1)                       # noqa: E731
     Y = lambda v: 10 + (hi - v) / (hi - lo) * (H_ - 34)        # noqa: E731
-    pts = " L".join(f"{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(s.values))
+    m = x["ma"].reindex(s.index) if x.get("kind") == "pcr" else s   # 진한 선 = Put/Call은 10일 평균, 나머지는 값 그대로
+    f0 = next((i for i, v in enumerate(m.values) if v == v), 0)
+    pts = " L".join(f"{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(m.values) if v == v)
     pos = {d: i for i, d in enumerate(s.index)}
     g = []
     for t in (lo + (hi - lo) * q for q in (0.25, 0.5, 0.75)):   # 눈금
         g.append(f"<line x1='0' x2='{W_}' y1='{Y(t):.1f}' y2='{Y(t):.1f}' stroke='#f1f5f9'/>"
                  f"<text x='{W_ - 2}' y='{Y(t) - 4:.1f}' text-anchor='end' class='ax'>{t:,.{x['d']}f}</text>")
     pv = None
-    for i, d in enumerate(s.index):                             # 해 바뀌는 곳
-        if pv is not None and d.year != pv:
+    for i, d in enumerate(s.index):                             # 해 바뀌는 곳 (1년 그래프는 달 바뀌는 곳)
+        k_ = d.month if yrs == 1 else d.year
+        if pv is not None and k_ != pv:
+            lab = (f"{d.year}.{d.month:02d}" if d.month == 1 else f"{d.month:02d}") if yrs == 1 else f"{d.year}"
             g.append(f"<line x1='{X(i):.1f}' x2='{X(i):.1f}' y1='10' y2='{H_ - 24}' stroke='#f1f5f9'/>"
-                     f"<text x='{X(i):.1f}' y='{H_ - 6}' class='ax' text-anchor='middle'>{d.year}</text>")
-        pv = d.year
-    if x["on"] is not None and x.get("kind") not in ("flow", "cta") and not x.get("noband"):   # 켜진 날 붉은 띠
+                     f"<text x='{X(i):.1f}' y='{H_ - 6}' class='ax' text-anchor='middle'>{lab}</text>")
+        pv = k_
+    if x["on"] is not None and x.get("kind") not in ("flow", "cta", "pcr", "band") and not x.get("noband"):   # 켜진 날 붉은 띠
         on = x["on"].reindex(s.index).fillna(False).astype(bool).values
         b = None
         for i, v in enumerate(list(on) + [False]):
@@ -235,13 +240,17 @@ def svg(x, k):
             OY = lambda v: 10 + (ohi + op - v) / (ohi - olo + 2 * op) * (H_ - 34)   # noqa: E731
             g.append("<path d='M" + " L".join(f"{X(pos[d]):.1f},{OY(v):.1f}" for d, v in o.items())
                      + "' fill='none' stroke='#d6dbe3' stroke-width='2.4'/>")
-    if x.get("kind") == "cta" and n > 1:                        # +3σ 위 초록, −3σ 아래 분홍 (대표님 12/20 23:38 옛 수급 센터 색)
-        top, bot = Y(3), Y(-3)
-        area = lambda yb: f"M{X(0):.1f},{yb:.1f} L{pts} L{X(n - 1):.1f},{yb:.1f} Z"   # noqa: E731
+    if x.get("kind") in ("cta", "pcr", "band") and n > 1:      # 위 기준선 위 초록, 아래 기준선 아래 분홍 (대표님 12/20 23:38 옛 수급 센터 색, 12/22 01:14 Put/Call·자산운용사도)
+        top, bot = Y(max(refs)), Y(min(refs))
+        area = lambda yb: f"M{X(f0):.1f},{yb:.1f} L{pts} L{X(n - 1):.1f},{yb:.1f} Z"   # noqa: E731
         g.append(f"<clipPath id='u{k}'><rect x='0' y='0' width='{W_}' height='{top:.1f}'/></clipPath>"
                  f"<clipPath id='d{k}'><rect x='0' y='{bot:.1f}' width='{W_}' height='{H_ - bot:.1f}'/></clipPath>"
                  f"<path d='{area(top)}' fill='rgba(11,90,53,.55)' clip-path='url(#u{k})'/>"
                  f"<path d='{area(bot)}' fill='rgba(219,39,119,.50)' clip-path='url(#d{k})'/>")
+    if x.get("kind") == "pcr":                                  # 하루 값은 옅은 점, 0.9 넘은 날만 초록 점
+        for i, v in enumerate(s.values):
+            g.append(f"<circle cx='{X(i):.1f}' cy='{Y(v):.1f}' r='2.2' fill='rgba(11,90,53,.9)'/>" if v >= max(refs)
+                     else f"<circle cx='{X(i):.1f}' cy='{Y(v):.1f}' r='1.6' fill='#cbd5e1'/>")
     for r in refs:                                              # 기준선: 회색 실선 (점선·경고색은 잘 안 보인다 하심, 12/20 23:37)
         g.append(f"<line x1='0' x2='{W_}' y1='{Y(r):.1f}' y2='{Y(r):.1f}' stroke='#475569' stroke-width='1'/>")
     if x.get("kind") == "cta":                                  # 4시그마 뒤 3시그마 하향 돌파 날
@@ -254,9 +263,19 @@ def svg(x, k):
                     lx = X(pos[d])
     st = state(x)
     dot = "#94a3b8" if st is None else (RED_TXT if st else GREEN_TXT)
-    g.append(f"<path d='M{pts}' fill='none' stroke='#111827' stroke-width='{2.1 if x.get('kind') == 'cta' else 1.5}'/>"
-             f"<circle cx='{X(n - 1):.1f}' cy='{Y(s.iloc[-1]):.1f}' r='4' fill='{dot}'/>")
-    return f"<svg viewBox='0 0 {W_} {H_}' preserveAspectRatio='none' width='100%' height='{H_}'>{''.join(g)}</svg>"
+    g.append(f"<path d='M{pts}' fill='none' stroke='#111827' stroke-width='{2.1 if x.get('kind') in ('cta', 'pcr', 'band') else 1.5}'/>"
+             f"<circle cx='{X(n - 1):.1f}' cy='{Y(m.iloc[-1]):.1f}' r='4' fill='{dot}'/>")
+    # 커서를 대면 날짜·값이 나오도록 그린 값을 그림에 붙여 둠 (대표님 12/22 01:06). 날짜 = 첫날 + 며칠 뒤, 그리는 일은 ui.js
+    dd = ",".join(str((d - s.index[i - 1]).days) if i else "0" for i, d in enumerate(s.index))
+    vv = ",".join(f"{v:.{x['d']}f}" for v in s.values)
+    nm = "하루" if x.get("kind") == "pcr" else x['n'] + (' 20일 누적' if x.get('kind') == 'flow' else '')
+    hv = f" data-t0='{s.index[0]:%Y-%m-%d}' data-dd='{dd}' data-v='{vv}' data-n='{P.esc(nm)}' data-u='{P.esc(x['u'])}' data-k='{x['d']}'" + (" data-s='1'" if x.get("sign") else "")
+    if x.get("kind") == "pcr":
+        hv += " data-mn='10일 평균' data-m='" + ",".join("" if v != v else f"{v:.{x['d']}f}" for v in m.values) + "'"
+    if x.get("ov") is not None and len(x["ov"]):
+        o = x["ov"].reindex(s.index).ffill()
+        hv += f" data-on='{P.esc(x['ovname'])}' data-o='" + ",".join("" if v != v else f"{v:.0f}" for v in o.values) + "'"
+    return f"<svg viewBox='0 0 {W_} {H_}' preserveAspectRatio='none' width='100%' height='{H_}'{hv}>{''.join(g)}</svg>"
 
 
 def card(x, k):
@@ -301,6 +320,8 @@ CSS = """
 .mc .c4 .v.bad{color:#b91c1c}.mc .c4 .v.good{color:#0b5a35}.mc .c4 .v.na{color:#334155}
 .mc .c4 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:.75rem}.mc .c4 dt{color:#94a3b8}
 .mc .c4 dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.mc .c4 svg{display:block}.mc .ax{font-size:10px;fill:#94a3b8}
+.mc .gr{position:relative;touch-action:pan-y}.mc .gr .vl{position:absolute;top:10px;bottom:24px;width:1px;background:#64748b;pointer-events:none}
+.mc .gr .tip{position:absolute;top:0;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:3px 8px;font-size:.72rem;color:#334155;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px rgba(15,23,42,.08)}
 @media(max-width:700px){.mc .dk{grid-template-columns:1fr;padding:8px 12px}.mc .c4{grid-template-columns:1fr;padding:14px}.mc .c4 .info{border-right:0;padding:0}.mc .c4 svg{height:180px}}
 """
 
