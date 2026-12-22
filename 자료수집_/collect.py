@@ -528,11 +528,12 @@ def m_cftc(out, last):
 
 
 def m_fg(out, last):
-    CUR[0] = "공포와 탐욕"   # 공포와 탐욕 (대표님 12/14 00:23 "그 사이트에서 가져와")
+    CUR[0] = "공포와 탐욕"   # 매일 값은 CNN 공식 주소에서 (대표님 12/22 10:05, whit3rabbit 파일은 12/18에서 멈춤)
     since = last.get("CNN_FG", TODAY)
-    r = R.once("공포와 탐욕", "GET", "https://raw.githubusercontent.com/whit3rabbit/fear-greed-data/main/fear-greed.csv", headers=UA)
-    d = pd.read_csv(io.StringIO(r.text))
-    rows = series_rows("공포와 탐욕 지수", "CNN_FG", pd.Series(d["Fear Greed"].values, index=pd.to_datetime(d["Date"]).dt.strftime("%Y-%m-%d")), "값", since)
+    r = R.once("공포와 탐욕", "GET", f"https://production.dataviz.cnn.io/index/fearandgreed/graphdata/{since}", headers=UA)
+    h = r.json()["fear_and_greed_historical"]["data"]
+    s = pd.Series([p["y"] for p in h], index=pd.to_datetime([p["x"] for p in h], unit="ms").strftime("%Y-%m-%d"))
+    rows = series_rows("공포와 탐욕 지수", "CNN_FG", s[~s.index.duplicated(keep="last")], "값", since)
     if need(rows, f"공포와 탐욕 {since}~"):
         out.extend(rows)
 
