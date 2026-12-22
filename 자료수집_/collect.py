@@ -123,55 +123,6 @@ def drive(action, **kw):
     return out
 
 
-MANY_N, MANY_BYTES = 15, 8_000_000   # 창구 묶음 1번에 파일 15개·8MB까지 (앱스 스크립트 1회 6분 안에 끝나게)
-PENDING = []   # 올릴 파일 (이름, 파일 전체, 넣은 줄, 자료 종류) — 다 받은 뒤 flush()가 묶어서 한 번에 올림
-
-
-def drive_many(items, sizes=None):
-    """창구 묶음 요청 (action 'many'): 여러 get·put을 MANY_N개·MANY_BYTES씩 묶어 1번에 보냄 (대표님 12/22 "고쳐. 지금").
-    답은 items와 같은 순서의 [(성공 여부, 답 또는 까닭)]. 묶음 하나가 안 되면 그 묶음의 파일만 실패 (다시 묻지 않음)."""
-    sizes = sizes or [len(it.get("data", "")) * 3 // 4 for it in items]
-    groups, cur, cb = [], [], 0
-    for i, n in enumerate(sizes):
-        if cur and (len(cur) >= MANY_N or cb + n > MANY_BYTES):
-            groups.append(cur)
-            cur, cb = [], 0
-        cur.append(i)
-        cb += n
-    if cur:
-        groups.append(cur)
-    res = [None] * len(items)
-    for g in groups:
-        CUR[0] = "창구"
-        try:
-            r = R.once("창구", "POST", os.environ["DRIVE_URL"], timeout=(20, 360),
-                       data=json.dumps({"token": os.environ["DRIVE_TOKEN"], "action": "many", "items": [items[i] for i in g]}))
-            out = r.json()
-            if not out.get("ok"):
-                raise R.Fail(f"창구 many: {out.get('error')}")
-            rs = out.get("results") or []
-            if len(rs) != len(g):
-                raise R.Fail(f"창구 many: 보낸 {len(g)}개 / 답 {len(rs)}개")
-        except (R.Fail, ValueError) as e:
-            for i in g:
-                res[i] = (False, f"{e}")
-            continue
-        for i, o in zip(g, rs):
-            if not o.get("ok"):
-                res[i] = (False, f"창구 {items[i]['action']} {items[i]['path']}: {o.get('error')}")
-            elif items[i]["action"] == "get" and not o.get("found"):
-                res[i] = (False, f"드라이브 자료 없음: {items[i]['path']}")
-            else:
-                if items[i]["action"] == "get":
-                    try:
-                        R.count_get(len(o.get("data", "")) * 3 // 4, items[i]["path"])
-                    except R.Fail as e:
-                        res[i] = (False, f"{e}")
-                        continue
-                res[i] = (True, o)
-    return res
-
-
 def to_bytes(df):
     buf = io.BytesIO()
     df.to_parquet(buf, index=False, compression="zstd")
@@ -258,30 +209,26 @@ def save(kind, prefix, new, names):
         out = pd.concat([old, part_]) if old is not None else part_
         jobs.append((nm, out.sort_values(["번호", "티커", "날짜", "항목"]).reset_index(drop=True), part_))
 
-    PENDING.extend((nm, out, part_, kind) for nm, out, part_ in jobs)   # 올리기는 flush()가 모아서 한 번에
-    print(f"[{kind}] 올릴 파일 {len(jobs)}개 · 넣을 줄 {sum(len(j[2]) for j in jobs)} (다 받은 뒤 묶어서 올림)", flush=True)
-    return sum(len(j[2]) for j in jobs)
-
-
-def flush(names):
-    """save()가 모은 파일을 창구 묶음 요청으로 올림. 올라간 파일만 사본에 씀 (사본과 드라이브가 어긋나지 않게)."""
-    if not PENDING:
-        return
-    bs = [to_bytes(out) for _, out, _, _ in PENDING]
-    res = drive_many([{"action": "put", "path": f"{FOLDER}/{nm}", "data": base64.b64encode(b).decode()} for (nm, _, _, _), b in zip(PENDING, bs)],
-                     [len(b) for b in bs])
+    def up(job):
+        """파일 하나 올리기 (창구 1번 약 4초라 파일들을 동시에 보냄)"""
+        nm, out, part_ = job
+        try:
+            put_file(nm, out)
+            return True
+        except R.Fail as e:
+            R.alert("창구", f"{kind} {nm} 올리기", f"{e} → 받은 {len(part_)}줄 이번엔 못 올림")
+            return False
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        oks = list(ex.map(up, jobs))
     total = 0
-    for (nm, out, part_, kind), b, (ok, o) in zip(PENDING, bs, res):
-        if not ok:
-            R.alert("창구", f"{kind} {nm} 올리기", f"{o} → 받은 {len(part_)}줄 이번엔 못 올림")
-            continue
-        open(os.path.join(COPY, nm), "wb").write(b)
-        CHANGED.add(nm)
-        names.add(nm)
-        total += len(part_)
-        print(f"[{kind}] {nm} 올림: 넣은 줄 {len(part_)} (파일 전체 {len(out)}줄, 날짜 {part_['날짜'].min()}~{part_['날짜'].max()})", flush=True)
-    print(f"[올리기] 파일 {len(PENDING)}개 중 {sum(1 for ok, _ in res if ok)}개 올림 · 넣은 줄 {total}", flush=True)
-    PENDING.clear()
+    for (nm, out, part_), ok in zip(jobs, oks):
+        if ok:
+            names.add(nm)
+            total += len(part_)
+            print(f"[{kind}] {nm} 올림: 넣은 줄 {len(part_)} (파일 전체 {len(out)}줄, 날짜 {part_['날짜'].min()}~{part_['날짜'].max()})", flush=True)
+    print(f"[{kind}] 넣은 줄 합계 {total}", flush=True)
+    return total
 
 
 def keep_since(df, last, default):
@@ -734,20 +681,23 @@ def sync():
         R.LIMIT["창구"] = max(R.LIMIT["창구"], len(keep) + 60)
         R.alert("창구", "사본 전부 받기", f"대표님 허락(입력 '예')으로 1_data 전부 받음 ({len(keep)}개, {size / 1e6:.1f}MB)")
     got = 0
-    size = {f["name"]: int(f.get("size") or 0) for f in files}
-    want = [(name, s_) for name, s_ in sorted(keep.items())
-            if not (os.path.exists(os.path.join(COPY, name)) and man.get(name) == s_ and (s_ != "||" or "daily_" not in name))]   # 사본과 다른 것만
-    res = drive_many([{"action": "get", "path": f"{FOLDER}/{name}"} for name, _ in want], [size.get(name, 0) for name, _ in want])
-    for (name, s_), (ok, o) in zip(want, res):
+    for name, s_ in sorted(keep.items()):
         p = os.path.join(COPY, name)
-        if not ok:
-            R.alert("창구", f"사본 맞추기 1_data/{name}", f"{o} → 이번엔 이 파일을 읽지도 덮어쓰지도 않음")
+        if os.path.exists(p) and man.get(name) == s_ and (s_ != "||" or "daily_" not in name):
+            continue   # 사본과 같음
+        if os.path.exists(p) and s_.split("|")[1] == str(os.path.getsize(p)):   # 12/22 00:47 실행 뒷정리 (다음 실행 한 번만 쓰고 지움, 대표님 09:36 허락)
+            man[name] = s_   # 깃허브 사본과 구글드라이브 파일 크기가 같으면 다시 받지 않고 서명만 적음
+            continue
+        try:
+            out = get_drive_raw(name)
+        except R.Fail as e:
+            R.alert("창구", f"사본 맞추기 1_data/{name}", f"{e} → 이번엔 이 파일을 읽지도 덮어쓰지도 않음")
             SKIP.add(name)
             if os.path.exists(p):
                 os.remove(p)
             man.pop(name, None)
             continue
-        open(p, "wb").write(base64.b64decode(o["data"]))
+        open(p, "wb").write(out)
         man[name] = s_
         got += 1
     for name in list(man):
@@ -757,6 +707,13 @@ def sync():
                 os.remove(os.path.join(COPY, name))
     json.dump(man, open(man_p, "w"), ensure_ascii=False)
     print(f"[사본] 1_data {len(keep)}개 중 드라이브에서 받은 것 {got}개, 못 받은 것 {len(SKIP)}개 (나머지는 깃허브 사본)", flush=True)
+
+
+def get_drive_raw(name):
+    out = drive("get", path=f"{FOLDER}/{name}")
+    if not out.get("found"):
+        raise R.Fail(f"드라이브 자료 없음: {name}")
+    return base64.b64decode(out["data"])
 
 
 def fix_manifest():
@@ -830,7 +787,6 @@ def main():
     part("시장 지표", lambda: save("시장", "시장지표_", market(lm), names))
     lv = last_dates("move_배당_", names)
     part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", move_rut(lv), names))
-    flush(names)   # 받은 자료를 묶어서 한 번에 올림 (합치기 전에: 합치기는 올라간 하루 파일을 읽음)
     part("합치기", merge_all, names)
     fix_manifest()
     R.write_alerts("자료수집_", NOW)
