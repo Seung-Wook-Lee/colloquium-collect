@@ -27,7 +27,7 @@ KIS_SMART_SLEEP = 0.1   # 한투 공식 kis_auth.py _smartSleep = 0.1 (실전 0.
 N, T, GOT = {}, {}, [0]   # 출처별 요청 수, 출처별 걸린 시간, 드라이브에서 받은 바이트
 ALERTS = []               # 실패 (출처, 무엇, 까닭)
 S = []                    # 요청 세션: 첫 요청 때 만듦 (검사 단계는 설치 전에 돌아 requests를 맨 위에서 불러오지 않음)
-_lock = threading.Lock()
+_lock, _last = threading.Lock(), [0.0]
 
 
 class Fail(Exception):
@@ -44,10 +44,21 @@ def smart_sleep():
     time.sleep(KIS_SMART_SLEEP)
 
 
+def pace():
+    """한투만: 직전 요청 시작 시각부터 KIS_SMART_SLEEP(0.1초)이 안 지났으면 모자란 만큼만 기다림 (12/18 Pull Request 703 줄 되살림, 대표님 12/22 09:56 허락)."""
+    with _lock:
+        gap = KIS_SMART_SLEEP - (time.monotonic() - _last[0])
+        if gap > 0:
+            time.sleep(gap)
+        _last[0] = time.monotonic()
+
+
 def once(source, method, url, **kw):
     """바깥 요청 1번. HTTP 200이 아니거나 접속이 안 되면 Fail (다시 묻지 않음)."""
     if N.get(source, 0) >= LIMIT.get(source, 10):
         raise Fail(f"{source} 요청 수 한도 {LIMIT.get(source, 10)}번에 닿음 → 더 묻지 않음")
+    if source == "한투":
+        pace()
     N[source] = N.get(source, 0) + 1
     kw.setdefault("timeout", (20, 120))
     import requests
