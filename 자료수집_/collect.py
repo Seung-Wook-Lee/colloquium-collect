@@ -6,7 +6,7 @@
   한투: 한국 종목·ETF 일봉, 코스피200·코스피, 미국 종목·ETF 일봉, S&P500·나스닥100, 투자자 순매수(한투가 준 날짜 그대로)
   밖: FRED(10년물·2년물·하이일드·SOFR·IORB), Cboe(VIX·VIX3M·OVX·풋콜), CFTC, 공포와 탐욕, 야후(MOVE·러셀2000·USD/JPY),
       State Street(업종 ETF 6개 일별 상장 좌수·NAV)
-  처음 받는 자료(드라이브에 그 티커가 없음)는 출처가 주는 만큼 2016-01-01부터 1번 받음 (그 뒤로는 마지막 날부터)
+  자료마다 구글드라이브에 있는 마지막 날부터 오늘까지만 받음 (2016년부터 채우는 코드는 지움, 대표님 12/22 09:21)
 
 어디서 읽고 어디에 올리나 (물리적 길 하나)
   0. 사본 맞추기: 드라이브 1_data 목록 1번 → 깃허브 작업 사본(사본/, Actions 캐시)에 없거나 바뀐 파일만 받음
@@ -46,7 +46,6 @@ COLS = ["번호", "기업이름", "티커", "날짜", "항목", "값"]
 PRICE = ["시가", "고가", "저가", "종가", "거래량"]
 NOW = pd.Timestamp.now(tz="Asia/Seoul").tz_localize(None)
 TODAY = NOW.strftime("%Y-%m-%d")
-START = "2016-01-01"   # 처음 받는 자료는 여기부터 1번 (1_data 10년치 시작과 같음)
 KIS = "https://openapi.koreainvestment.com:9443"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"}
 DAILY = ("", "시장지표_", "move_배당_", "수급_")   # 매일 쌓는 자료 (합치기 대상)
@@ -218,11 +217,6 @@ def last_dates(prefix, names):
         return {}
     d = pd.concat([read_copy(n)[["티커", "날짜"]] for n in fs])
     return d.groupby(d["티커"].astype(str))["날짜"].max().to_dict()
-
-
-def has_item(prefix, item, names):
-    """사본의 그 자료 파일들에 그 항목이 한 줄이라도 있나"""
-    return any((read_copy(n)["항목"] == item).any() for n in kind_files(prefix, names))
 
 
 def since_of(last, ticks):
@@ -525,7 +519,7 @@ def m_fred(out, last):
     CUR[0] = "FRED"
     for sid, name in (("DGS10", "미국채 10년 금리"), ("DGS2", "미국채 2년 금리"), ("BAMLH0A0HYM2", "하이일드 스프레드"),
                       ("SOFR", "SOFR 담보 익일물 금리"), ("IORB", "지급준비금 이자율")):
-        since = last.get(sid, START)
+        since = last.get(sid, TODAY)
 
         def one():
             # 공식 API (api.stlouisfed.org, 깃허브 비밀 FRED_KEY). 그래프 CSV 주소는 깃허브 컴퓨터에서 120초 동안 답이 없었음 (실행 49808550590)
@@ -606,7 +600,7 @@ def m_ssga(out, last):
     엑셀 4번째 줄부터 Date(dd-Mon-YYYY)·NAV·Shares Outstanding·Total Net Assets. 값이 '-'인 날은 비움."""
     CUR[0] = "SSGA"
     for tick, name in SSGA:
-        since = last.get(tick, START)
+        since = last.get(tick, TODAY)
 
         def one():
             r = R.once("SSGA", "GET", f"https://www.ssga.com/us/en/intermediary/library-content/products/fund-data/etfs/us/navhist-us-en-{tick.lower()}.xlsx",
@@ -623,11 +617,11 @@ def m_ssga(out, last):
 
 
 def m_jpy(out, last):
-    """USD/JPY (야후 JPY=X) 종가 — 마켓 센터 위험 경고 '160 넘으면'. 처음엔 10년치, 그 뒤로 최근 1달에서 마지막 날부터"""
+    """USD/JPY (야후 JPY=X) 종가 — 마켓 센터 위험 경고 '160 넘으면'. 최근 1달에서 마지막 날부터"""
     CUR[0] = "야후"
-    since = last.get("JPY=X", START)
+    since = last.get("JPY=X", TODAY)
     r = R.once("야후", "GET", "https://query1.finance.yahoo.com/v8/finance/chart/JPY=X", headers=UA,
-               params={"range": "1mo" if "JPY=X" in last else "10y", "interval": "1d"})
+               params={"range": "1mo", "interval": "1d"})
     res = (r.json().get("chart", {}).get("result") or [{}])[0]
     ts, cl = res.get("timestamp") or [], ((res.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
     s = pd.Series({pd.Timestamp(t, unit="s", tz="Asia/Tokyo").strftime("%Y-%m-%d"): c for t, c in zip(ts, cl) if c is not None}, dtype="object")
@@ -830,7 +824,7 @@ def main():
         part("한투 가격(한국·미국)", lambda: save("가격", "", pd.concat([prices(k, kr_all, kr_since), prices(k, us, us_since)]), names))
         lf = last_dates("수급_", names)   # 순매수: 누를 때 늘 묻고, 한투가 준 날짜 그대로 채움 (대표님 12/16 21:22)
         f_since = since_of(lf, [x[2] for x in kr]) if lf else TODAY
-        m_since = START if not has_item("수급_", "연기금 순매수(백만원)", names) else (since_of(lf, ["KOSPI", "KOSDAQ"]) if lf else TODAY)
+        m_since = since_of(lf, ["KOSPI", "KOSDAQ"]) if lf else TODAY
         part("한투 순매수", lambda: save("순매수", "수급_", flows(k, kr, f_since, m_since), names))
     lm = last_dates("시장지표_", names)
     part("시장 지표", lambda: save("시장", "시장지표_", market(lm), names))
