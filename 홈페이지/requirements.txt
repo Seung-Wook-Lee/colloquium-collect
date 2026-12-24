@@ -2,3 +2,4 @@ matplotlib
 cryptography
 TA-Lib
 scipy
+pandas-ta-classic==0.9.0
