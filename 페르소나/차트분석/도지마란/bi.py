@@ -19,7 +19,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import 지표 as Z  # noqa: E402
 
-BI = (("QQQ", "QQQM", "나스닥100"), ("SOXQ", "SOXQ", "반도체"), ("XLK", "XLK", "기술"), ("XLC", "XLC", "통신"),
+BI = (("QQQ", "QQQM", "나스닥100"), ("SPY", "SPYM", "S&P500"), ("SOXQ", "SOXQ", "반도체"), ("XLK", "XLK", "기술"), ("XLC", "XLC", "통신"),
       ("XLY", "XLY", "경기소비재"), ("XLP", "XLP", "필수소비재"), ("XLU", "XLU", "유틸리티"), ("XLV", "XLV", "헬스케어"))
 QW = ("2022-10-10", "2025-04-07", "2026-03-30", "2026-11-20")
 BOTTOM = {"XLP": ("2022-10-14", "2025-04-08", "2026-10-01", "2026-12-21"),
