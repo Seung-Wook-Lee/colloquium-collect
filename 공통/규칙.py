@@ -7,7 +7,7 @@
   4. 횟수 한도: 한 실행에서 출처마다 요청 수 한도(LIMIT)를 넘으면 그 출처는 더 묻지 않는다(알림).
   5. 받는 양 한도: 드라이브에서 한 실행에 1MB 넘게 받지 않는다(대표님 12/14 05:09). 대표님 허락(단추 입력 '예') 때만 늘린다.
   6. 한투 요청 간격: 한투 공식 open-trading-api examples_llm/kis_auth.py와 같다 — 요청은 한 번에 하나(답을 받은 뒤 다음),
-     다음 쪽(tr_cont M·F)을 받기 전에만 smart_sleep 0.1초.
+     모든 한투 요청은 앞 답을 받은 뒤 0.1초 쉬고 보낸다 (대표님 12/25 07:07).
   7. 실행이 끝나면 단계마다 걸린 시간·요청 수·받은 양·실패 수를 깃허브 실행 요약 표(Job Summary)에 남긴다.
 
 실행 전 검사: python 공통/규칙.py 검사
@@ -45,12 +45,11 @@ def smart_sleep():
 
 
 def pace():
-    """한투만: 직전 요청 시작 시각부터 KIS_SMART_SLEEP(0.1초)이 안 지났으면 모자란 만큼만 기다림 (12/18 Pull Request 703 줄 되살림, 대표님 12/22 09:56 허락)."""
+    """한투만: 앞 요청의 답을 받은 때부터 KIS_SMART_SLEEP(0.1초)을 쉬고 다음 요청을 보냄 (대표님 12/25 07:07)."""
     with _lock:
         gap = KIS_SMART_SLEEP - (time.monotonic() - _last[0])
         if gap > 0:
             time.sleep(gap)
-        _last[0] = time.monotonic()
 
 
 def once(source, method, url, **kw):
@@ -72,6 +71,8 @@ def once(source, method, url, **kw):
         raise Fail(f"접속 실패 {type(e).__name__}: {str(e)[:200]}")
     finally:
         T[source] = T.get(source, 0.0) + time.time() - t
+        if source == "한투":
+            _last[0] = time.monotonic()   # 답을 받은 때 (pace가 여기서부터 잼)
     if r.status_code != 200:
         raise Fail(f"HTTP {r.status_code} {r.text[:200]!r}")
     return r
