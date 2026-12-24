@@ -21,7 +21,7 @@ import threading
 import time
 
 
-LIMIT = {"한투": 100, "창구": 60, "FRED": 6, "Cboe": 40, "CFTC": 2, "공포와 탐욕": 2, "야후": 4, "SSGA": 6}   # 한 실행 출처별 요청 수 한도
+LIMIT = {"한투": 120, "창구": 60, "FRED": 6, "Cboe": 40, "CFTC": 2, "공포와 탐욕": 2, "야후": 4, "SSGA": 6}   # 한 실행 출처별 요청 수 한도
 GET_LIMIT = [1_000_000]   # 드라이브에서 받는 양 한도 (바이트)
 KIS_SMART_SLEEP = 0.1   # 한투 공식 kis_auth.py _smartSleep = 0.1 (실전 0.05 줄은 changeTREnv 함수 안 변수라 실제로 쓰이는 값은 0.1)
 N, T, GOT = {}, {}, [0]   # 출처별 요청 수, 출처별 걸린 시간, 드라이브에서 받은 바이트
