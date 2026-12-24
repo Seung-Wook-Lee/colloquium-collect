@@ -7,7 +7,7 @@
   4. 횟수 한도: 한 실행에서 출처마다 요청 수 한도(LIMIT)를 넘으면 그 출처는 더 묻지 않는다(알림).
   5. 받는 양 한도: 드라이브에서 한 실행에 1MB 넘게 받지 않는다(대표님 12/14 05:09). 대표님 허락(단추 입력 '예') 때만 늘린다.
   6. 한투 요청 간격: 한투 공식 open-trading-api examples_llm/kis_auth.py와 같다 — 요청은 한 번에 하나(답을 받은 뒤 다음),
-     모든 한투 요청은 앞 답을 받은 뒤 0.1초 쉬고 보낸다 (대표님 12/25 07:07).
+     답을 받을 때마다 무조건 0.1초 쉰다 (once의 finally, 대표님 12/25 07:10).
   7. 실행이 끝나면 단계마다 걸린 시간·요청 수·받은 양·실패 수를 깃허브 실행 요약 표(Job Summary)에 남긴다.
 
 실행 전 검사: python 공통/규칙.py 검사
@@ -27,7 +27,7 @@ KIS_SMART_SLEEP = 0.1   # 한투 공식 kis_auth.py _smartSleep = 0.1 (실전 0.
 N, T, GOT = {}, {}, [0]   # 출처별 요청 수, 출처별 걸린 시간, 드라이브에서 받은 바이트
 ALERTS = []               # 실패 (출처, 무엇, 까닭)
 S = []                    # 요청 세션: 첫 요청 때 만듦 (검사 단계는 설치 전에 돌아 requests를 맨 위에서 불러오지 않음)
-_lock, _last = threading.Lock(), [0.0]
+_lock = threading.Lock()
 
 
 class Fail(Exception):
@@ -40,24 +40,14 @@ def alert(source, what, reason):
 
 
 def smart_sleep():
-    """한투 공식 kis_auth.smart_sleep 그대로: 다음 쪽(tr_cont M·F)을 받기 전에만 0.1초 쉼."""
+    """한투 공식 kis_auth.smart_sleep 그대로 0.1초 쉼. once가 한투 답을 받을 때마다 부름."""
     time.sleep(KIS_SMART_SLEEP)
-
-
-def pace():
-    """한투만: 앞 요청의 답을 받은 때부터 KIS_SMART_SLEEP(0.1초)을 쉬고 다음 요청을 보냄 (대표님 12/25 07:07)."""
-    with _lock:
-        gap = KIS_SMART_SLEEP - (time.monotonic() - _last[0])
-        if gap > 0:
-            time.sleep(gap)
 
 
 def once(source, method, url, **kw):
     """바깥 요청 1번. HTTP 200이 아니거나 접속이 안 되면 Fail (다시 묻지 않음)."""
     if N.get(source, 0) >= LIMIT.get(source, 10):
         raise Fail(f"{source} 요청 수 한도 {LIMIT.get(source, 10)}번에 닿음 → 더 묻지 않음")
-    if source == "한투":
-        pace()
     N[source] = N.get(source, 0) + 1
     kw.setdefault("timeout", (20, 120))
     import requests
@@ -72,7 +62,7 @@ def once(source, method, url, **kw):
     finally:
         T[source] = T.get(source, 0.0) + time.time() - t
         if source == "한투":
-            _last[0] = time.monotonic()   # 답을 받은 때 (pace가 여기서부터 잼)
+            smart_sleep()   # 답을 받을 때마다 0.1초 쉼 (거절·접속 실패 때도)
     if r.status_code != 200:
         raise Fail(f"HTTP {r.status_code} {r.text[:200]!r}")
     return r
