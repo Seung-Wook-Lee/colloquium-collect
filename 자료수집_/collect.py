@@ -6,7 +6,7 @@
   한투: 한국 종목·ETF 일봉, 코스피200·코스피, 미국 종목·ETF 일봉, S&P500·나스닥100, 투자자 순매수(한투가 준 날짜 그대로)
   밖: FRED(10년물·2년물·하이일드·SOFR·IORB), Cboe(VIX·VIX3M·OVX·풋콜), CFTC, 공포와 탐욕, 야후(MOVE·러셀2000·USD/JPY),
       State Street(업종 ETF 6개 일별 상장 좌수·NAV)
-  자료마다 구글드라이브에 있는 마지막 날부터 오늘까지만 받음 (2016년부터 채우는 코드는 지움, 대표님 12/22 09:21)
+  자료마다 구글드라이브에 있는 마지막 날부터 오늘까지만 받음. 예외: FILL에 적은 종목(CAT·XLF·HLT)의 지난 10년치를 한 번 채움 (대표님 12/25 06:26)
 
 어디서 읽고 어디에 올리나 (물리적 길 하나)
   0. 사본 맞추기: 드라이브 1_data 목록 1번 → 깃허브 작업 사본(사본/, Actions 캐시)에 없거나 바뀐 파일만 받음
@@ -51,16 +51,19 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 DAILY = ("", "시장지표_", "move_배당_", "수급_")   # 매일 쌓는 자료 (합치기 대상)
 
 # 미국 종목 거래소 (한투 해외 시세 EXCD: NAS 나스닥 · NYS 뉴욕 · AMS 아멕스/NYSE Arca) — 적힌 거래소에 1번만 묻는다 (찔러보기 없음)
-#   WMT: 2025-12-09 뉴욕 → 나스닥 이전. PLTR: 2024-11-26 나스닥 이전(SEC 8-K). SPYM: NYSE Arca(State Street) → AMS.
+#   WMT: 2025-12-09 뉴욕 → 나스닥 이전. PLTR: 2024-11-26 나스닥 이전(SEC 8-K). HLT: 2026-11-05 나스닥 이전(SEC 8-A). SPYM: NYSE Arca(State Street) → AMS.
 #   DRAM: Cboe BZX 상장(Roundhill), 한투에서는 AMS(아멕스) (대표님 12/16 21:58 "dram은 아맥스").
 EXCH = {"NVDA": "NAS", "AVGO": "NAS", "MRVL": "NAS", "MU": "NAS", "GOOGL": "NAS", "MSFT": "NAS", "META": "NAS",
         "AAPL": "NAS", "AMZN": "NAS", "TSLA": "NAS", "PLTR": "NAS", "QQQM": "NAS", "SOXQ": "NAS", "WMT": "NAS",
         "SPCX": "NAS", "ANT": "NAS", "ORCL": "NYS", "TSM": "NYS", "JPM": "NYS", "BLK": "NYS", "MA": "NYS", "CB": "NYS",
-        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NYS", "CCL": "NYS", "SNOW": "NYS", "NEE": "NYS", "CAT": "NYS", "DRAM": "AMS",
-        "SPYM": "AMS"}
+        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NAS", "CCL": "NYS", "SNOW": "NYS", "NEE": "NYS", "CAT": "NYS", "DRAM": "AMS",
+        "SPYM": "AMS", "XLF": "AMS"}
 
 # 비교·업종 ETF와 코스피 (12/14 센터 목록 때문에 더함, 10년치는 12/14 01:20에 채움)
-UNI_ADD = [("U8-3", "Caterpillar Inc.", "CAT", "미국", "개별주")]   # 유니버스 54개 (한도 55)
+UNI_ADD = [("U8-3", "Caterpillar Inc.", "CAT", "미국", "개별주"),
+           ("U8-4", "Financial Select Sector SPDR", "XLF", "미국", "ETF")]   # 유니버스 55개 (한도 55)
+FILL, FILL_FROM = ("CAT", "XLF", "HLT"), "20160104"   # 지난 10년치를 한 번 채울 종목 (다 채워지면 다시 묻지 않음)
+MOVED = {"HLT": ("NYS", "20261214")}   # 거래소를 옮긴 종목: (지난 가격을 물을 옛 거래소, 옛 거래소에 잘못 물어 다시 받을 첫날)
 NEW = [("시장", "코스피", "^KS11", "지수"),
        ("시장", "Invesco QQQ Trust", "QQQ", "NAS"),
        ("시장", "Invesco S&P 500 Equal Weight ETF", "RSP", "AMS"),
@@ -339,10 +342,10 @@ def kr_index(k, iscd, beg, end, what):
             if x.get("stck_bsop_date") and beg <= x["stck_bsop_date"] <= end and str(x.get(ks[3])).strip() not in ("", "0")}
 
 
-def us_daily(k, ex, tick, beg):
-    """미국 종목 일봉 (HHDFS76240000): 가장 최근 날부터 거슬러 한 쪽 100일, beg까지 다음 쪽 (공식 예시)."""
+def us_daily(k, ex, tick, beg, end=""):
+    """미국 종목 일봉 (HHDFS76240000): 가장 최근 날부터 거슬러 한 쪽 100일, beg까지 다음 쪽 (공식 예시). end를 주면 그날부터 거슬러 한 쪽만."""
     j = k.get("/uapi/overseas-price/v1/quotations/dailyprice", "HHDFS76240000", {
-        "AUTH": "", "EXCD": ex, "SYMB": tick, "GUBN": "0", "BYMD": "", "MODP": "0"}, f"{tick}({ex})", pages=True, enough=older("xymd", beg))
+        "AUTH": "", "EXCD": ex, "SYMB": tick, "GUBN": "0", "BYMD": end, "MODP": "0"}, f"{tick}({ex})", pages=not end, enough=older("xymd", beg))
     ks = ("open", "high", "low", "clos", "tvol")
     return {x["xymd"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
             if x.get("xymd") and str(x.get("clos")).strip() not in ("", "0", "0.0000")}
@@ -413,6 +416,33 @@ def prices(k, uni, since):
 FLOW = {"frgn_ntby_tr_pbmn": "외국인 순매수(백만원)", "orgn_ntby_tr_pbmn": "기관 순매수(백만원)", "prsn_ntby_tr_pbmn": "개인 순매수(백만원)",
         "fund_ntby_tr_pbmn": "연기금 순매수(백만원)"}   # fund = 기금(연기금), 한투 공식 예시 chk_inquire_investor_daily_by_market.py 칸 이름
 MKT_FLOW = (("코스피", "KOSPI", "0001", "KSP"), ("코스닥", "KOSDAQ", "1001", "KSQ"))
+
+
+def fill(k, us, names):
+    """FILL 종목의 지난 가격: 드라이브에 있는 가장 이른 날부터 거슬러 FILL_FROM까지, 한 번에 100일씩 (한투 HHDFS76240000, BYMD).
+    이미 채워진 종목은 묻지 않음. 도중에 안 되면 받은 데까지만 올리고, 다음 단추 때 그 앞부터 이어 받음."""
+    d = pd.concat([read_copy(n)[["티커", "날짜"]] for n in kind_files("", names)])
+    first = d.groupby(d["티커"].astype(str))["날짜"].min().to_dict()
+    todo = [x for x in us if x[2] in FILL and first.get(x[2], TODAY)[:7] > ymd(FILL_FROM)[:7]]
+    if todo:   # 이번 실행만 요청 수 한도를 늘림: 한투 종목마다 약 28번, 창구는 연·월·하루 파일 올리기
+        R.LIMIT["한투"] += 32 * len(todo)
+        R.LIMIT["창구"] += 45
+    out = []
+    for no, name, tick, _ in todo:
+        data, end = {}, first.get(tick, TODAY).replace("-", "")
+        old, redo = MOVED.get(tick, (EXCH[tick], ""))
+        if redo:   # 옛 거래소 값(거래량 0)이 쌓인 날을 새 거래소 값으로 덮어씀
+            data = {x: v for x, v in us_daily(k, EXCH[tick], tick, redo).items() if x >= redo}
+            end = (pd.Timestamp(end) - pd.Timedelta(days=1)).strftime("%Y%m%d")
+        while end > FILL_FROM:
+            got = us_daily(k, old, tick, "", end)
+            if not need(got and min(got) < end, f"{name}({tick}) {end} 이전 가격"):
+                break
+            data.update({x: v for x, v in got.items() if x >= FILL_FROM})
+            end = min(got)
+        print(f"[채우기] {tick} {len(data)}일 {min(data, default='-')}~{max(data, default='-')}", flush=True)
+        out += rows_of(no, name, tick, data)
+    return pd.DataFrame(out, columns=COLS)
 
 
 def flow_rows(no, name, tick, rows, since):
@@ -757,7 +787,7 @@ def main():
         open("멈춤.txt", "w").write(f"자료수집_ 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: 사본에 유니버스50.parquet 없음\n")
         sys.exit(1)
     u = pd.read_parquet(uni_p)
-    # 유니버스에 더할 종목 (대표님 12/18 20:31 "유니버스에 cat 넣고"): 사본·드라이브에 없을 때만 1줄 더해 올림. 지난 10년치는 받지 않음(빈칸)
+    # 유니버스에 더할 종목 (대표님 12/18 20:31 "유니버스에 cat 넣고"): 사본·드라이브에 없을 때만 1줄 더해 올림. 지난 10년치는 FILL에 적은 종목만 받음
     add = [r for r in UNI_ADD if r[2] not in set(u["티커"].astype(str))]
     if add:
         nu = pd.concat([u, pd.DataFrame(add, columns=["번호", "기업이름", "티커", "시장", "구분"])], ignore_index=True)
@@ -779,7 +809,7 @@ def main():
     k = part("한투 토큰", Kis)
     if k is not None:
         # 한국·미국 가격을 다 받은 뒤 한 번에 올림 (같은 날 파일을 두 번 올리지 않음)
-        part("한투 가격(한국·미국)", lambda: save("가격", "", pd.concat([prices(k, kr_all, kr_since), prices(k, us, us_since)]), names))
+        part("한투 가격(한국·미국)", lambda: save("가격", "", pd.concat([prices(k, kr_all, kr_since), prices(k, us, us_since), fill(k, us, names)]), names))
         lf = last_dates("수급_", names)   # 순매수: 누를 때 늘 묻고, 한투가 준 날짜 그대로 채움 (대표님 12/16 21:22)
         f_since = since_of(lf, [x[2] for x in kr]) if lf else TODAY
         m_since = since_of(lf, ["KOSPI", "KOSDAQ"]) if lf else TODAY
