@@ -198,10 +198,11 @@ def table(xs, last):
 def svg(x, k):
     """3년 그래프 (SVG). 켜진 날 붉은 띠, 기준선은 회색 실선. CTA는 +3σ 위 초록·−3σ 아래 분홍으로 칠하고 지수를 옅게 겹침"""
     s = x["s"].rolling(20, min_periods=1).sum() if x.get("kind") == "flow" else x["s"]   # 순매수는 20거래일 누적으로 그림
-    yrs = 1 if x.get("kind") in ("pcr", "band") else 3          # Put/Call·자산운용사는 1년 (대표님 12/22 01:14 "이렇게 바꿔")
+    yrs = 1 if x.get("kind") == "band" else 3          # 자산운용사는 1년 (대표님 12/22 01:14), Put/Call은 3년 (대표님 12/24 23:42)
     s = s[s.index >= s.index[-1] - pd.DateOffset(years=yrs)]
     refs = x["refs"]
-    lo, hi = min([s.min()] + refs), max([s.max()] + refs)
+    r_ = x["ma"].reindex(s.index) if x.get("kind") == "pcr" else s   # Put/Call은 10일 평균에 맞춘 눈금 (하루 튄 값에 눌리지 않게)
+    lo, hi = min([r_.min()] + refs), max([r_.max()] + refs)
     pad = (hi - lo) * 0.08 or 1
     lo, hi = lo - pad, hi + pad
     n = len(s)
@@ -247,10 +248,10 @@ def svg(x, k):
                  f"<clipPath id='d{k}'><rect x='0' y='{bot:.1f}' width='{W_}' height='{H_ - bot:.1f}'/></clipPath>"
                  f"<path d='{area(top)}' fill='rgba(11,90,53,.55)' clip-path='url(#u{k})'/>"
                  f"<path d='{area(bot)}' fill='rgba(219,39,119,.50)' clip-path='url(#d{k})'/>")
-    if x.get("kind") == "pcr":                                  # 하루 값은 옅은 점, 0.9 넘은 날만 초록 점
+    if x.get("kind") == "pcr":                                  # 하루 값이 0.9를 넘은 날만 초록 점 (눈금보다 높으면 맨 위에)
         for i, v in enumerate(s.values):
-            g.append(f"<circle cx='{X(i):.1f}' cy='{Y(v):.1f}' r='2.2' fill='rgba(11,90,53,.9)'/>" if v >= max(refs)
-                     else f"<circle cx='{X(i):.1f}' cy='{Y(v):.1f}' r='1.6' fill='#cbd5e1'/>")
+            if v >= max(refs):
+                g.append(f"<circle cx='{X(i):.1f}' cy='{Y(min(v, hi)):.1f}' r='3' fill='rgba(11,90,53,.9)'/>")
     for r in refs:                                              # 기준선: 회색 실선 (점선·경고색은 잘 안 보인다 하심, 12/20 23:37)
         g.append(f"<line x1='0' x2='{W_}' y1='{Y(r):.1f}' y2='{Y(r):.1f}' stroke='#475569' stroke-width='1'/>")
     if x.get("kind") == "cta":                                  # 4시그마 뒤 3시그마 하향 돌파 날
