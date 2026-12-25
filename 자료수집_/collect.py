@@ -16,7 +16,7 @@
   합치기: 끝난 달 하루 파일 → 월 파일, 끝난 해 월 파일 → 연 파일 (올림 → 드라이브에서 다시 받아 줄 수·날짜 확인 → 그 뒤에 휴지통)
 
 한투 요청 (한투 공식 코드 open-trading-api kis_auth.py와 같은 논리)
-  - 모든 한투 요청은 한 곳(Kis.get)을 지나고, 한 번에 하나씩 보낸다. 다음 쪽(tr_cont M·F)을 받기 전에만 smart_sleep 0.1초 (공식 그대로).
+  - 모든 한투 요청은 한 곳(Kis.get)을 지나고, 한 번에 하나씩, 답을 받을 때마다 0.1초 쉰다 (공통/규칙.py once).
   - 다시 묻지 않는다. 한 번 묻고 안 되면 그 종목만 비우고(결측) 알린다.
   - 토큰은 공식 kis_auth.py처럼 저장해 만료 전까지 다시 쓴다 (대표님 12/22 00:31 "한투 API 기준 코드가 있는데 다 고쳐야지").
   - 미국은 종목마다 거래소를 적어 그 거래소에 1번만 묻는다.
@@ -318,7 +318,6 @@ class Kis:
                 out["output2"] = (out.get("output2") or []) + (j.get("output2") or [])
             if not pages or r.headers.get("tr_cont") not in ("M", "F") or (enough and enough(out.get("output2") or [])):
                 return out
-            R.smart_sleep()
             tr_cont = "N"
         return out
 

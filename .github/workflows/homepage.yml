@@ -30,7 +30,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10   # 대표님 12/25 18:01 (지향점은 5분, 실제 약 3분)
     # Pages 올리기도 이 작업 안에서 (따로 작업을 하나 더 켜면 깃허브 컴퓨터를 한 번 더 켜느라 약 10초 더 걸림)
     environment:
       name: github-pages
