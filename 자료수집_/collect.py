@@ -866,6 +866,13 @@ IND = {"A35CNO": ("전기장비 새 주문", "FRED", 2, 3), "A33CNO": ("건설�
 TWM = {"6669": "위윈", "3231": "위스트론", "2382": "콴타", "2376": "기가바이트", "8210": "첸브로", "2059": "킹슬라이드"}   # 대만 월 매출: 다음 달 11일부터
 BIG = ("MSFT", "GOOGL", "AMZN", "META")
 RPO = {"CAT": "캐터필러"}   # 받아 둔 주문: 새 분기 실적이 밸류_재무에 들어온 뒤
+# 일라이릴리 (대표님 12/26 15:00 아일랜드 수출·구글 검색, 15:19 미국 통계)
+EU = {"300439": "아일랜드 살빼는 약 완제품 수출", "293719": "아일랜드 호르몬 원료 수출"}   # 유럽 통계청 Comext: 두 달 뒤 20일부터, 1번에 모두
+EU_TO = {"WORLD": "전체", "US": "미국", "GB": "영국", "DE": "독일", "IT": "이탈리아", "FR": "프랑스", "BE": "벨기에", "ES": "스페인",
+         "AU": "호주", "GR": "그리스", "PT": "포르투갈", "CZ": "체코", "KR": "한국", "JP": "일본"}
+GT = {"KR": "마운자로|위고비", "JP": "マンジャロ|ウゴービ", "US": "Mounjaro|Zepbound|Wegovy|Foundayo"}   # 구글 트렌드 검색량: 7일마다 나라마다 1번 (100 기준은 한 나라 검색어끼리 같음)
+FINQ = ("LLY",)   # 분기 매출·영업이익률 (SEC 공시 1번): 분기 끝나고 넉 달째 1일부터
+MD = {"MD_LLY": ("일라이릴리 처방", ("MOUNJ%", "ZEPBO%", "FOUNDA%")), "MD_NVO": ("노보 노디스크 처방", ("WEGOV%", "OZEMP%"))}   # 미국 메디케이드 분기 처방
 
 
 def ind_due(last, asked, months, day):
@@ -909,12 +916,102 @@ def ind_rpo(t):
     return [(f"RPO_{t}", x["end"], x["val"] / 1e9) for x in r.json()["units"]["USD"]]
 
 
+def ind_eu(last):
+    """유럽 통계청 Comext: 아일랜드가 나라마다 보낸 수출 (금액 백만 유로, 원료는 무게 kg도). 지난 여섯 달은 고쳐 발표하므로 함께 덮어씀"""
+    q = [("format", "JSON"), ("lang", "en"), ("freq", "M"), ("reporter", "IE"), ("flow", 2), ("sinceTimePeriod", f"{pd.Timestamp(last) - pd.DateOffset(months=6):%Y-%m}")]
+    q += [("partner", c) for c in EU_TO] + [("product", p) for p in EU] + [("indicators", i) for i in ("VALUE_IN_EUROS", "QUANTITY_IN_100KG")]   # 여러 값은 같은 이름을 되풀이
+    d = R.once("유럽 통계청", "GET", "https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/DS-045409", headers=UA, params=q).json()
+    code = {k: {i: c for c, i in d["dimension"][k]["category"]["index"].items()} for k in d["id"]}
+    out = []
+    for k, v in d["value"].items():
+        i, at = int(k), {}
+        for dim, n in zip(reversed(d["id"]), reversed(d["size"])):   # 칸 번호 → 나라·품목·지표·달
+            i, j = divmod(i, n)
+            at[dim] = code[dim][j]
+        kg = at["indicators"] == "QUANTITY_IN_100KG"
+        if not kg or at["product"] == "293719":
+            out.append((f"IE{at['product']}_{at['partner']}" + ("_KG" if kg else ""), f"{at['time']}-01", v * 100 if kg else v / 1e6))
+    return out
+
+
+def ind_gt(cc):
+    """구글 트렌드 검색량 (주마다, 5년 중 가장 많았던 주 = 100). 받을 때마다 100 기준이 바뀌어 5년치를 통째로 덮어씀"""
+    from pytrends.request import TrendReq
+    kw = GT[cc].split("|")
+
+    def get():
+        t = TrendReq(hl="ko-KR", tz=-540, timeout=(10, 30), retries=0)
+        t.build_payload(kw, timeframe="today 5-y", geo=cc)
+        return t.interest_over_time()
+    d = R.lib("구글 트렌드", get)
+    return [(f"GT_{cc}_{k}", f"{i:%Y-%m-%d}", float(v)) for k in kw for i, v in d[k].items()]
+
+
+def ind_md(last):
+    """미국 메디케이드 약 처방(SDUD) 전국 합: 그 해 자료를 찾아 약 이름마다 1번 (분기 첫날에 적음). 그 해 자료가 아직 없으면 빈 답"""
+    y = (pd.Timestamp(last) + pd.DateOffset(months=3)).year
+    title, base = f"State Drug Utilization Data {y}", "https://data.medicaid.gov/api/1"
+    hit = [x["identifier"] for x in R.once("메디케이드", "GET", f"{base}/search", params={"fulltext": title}).json()["results"].values() if x["title"] == title]
+    if not hit:
+        return []
+    out = {}
+    for key, (_, drugs) in MD.items():
+        for nm in drugs:
+            rs = R.once("메디케이드", "GET", f"{base}/datastore/query/{hit[0]}/0", params={
+                "limit": 500, "properties[]": ["year", "quarter", "number_of_prescriptions"],
+                "conditions[0][property]": "product_name", "conditions[0][value]": nm, "conditions[0][operator]": "like",
+                "conditions[1][property]": "state", "conditions[1][value]": "XX", "conditions[1][operator]": "="}).json()["results"]
+            if len(rs) >= 500:
+                raise R.Fail(f"{nm} 답이 500줄을 넘음 → 잘린 값이라 쓰지 않음")
+            for x in rs:
+                d = f"{x['year']}-{int(x['quarter']) * 3 - 2:02d}-01"
+                out[key, d] = out.get((key, d), 0.0) + float(x["number_of_prescriptions"] or 0)
+    return [(k, d, v) for (k, d), v in out.items()]
+
+
+def finq(g):
+    """SEC companyfacts → 분기 매출·영업이익률. 4분기 = 한 해 − 1~3분기. 영업이익 = 매출 − 매출원가 − 연구개발비 − 판매관리비 (인수한 연구 비용은 뺌)"""
+    def q(*tags):
+        for tag in tags:
+            if tag in g:
+                x = pd.DataFrame(g[tag]["units"]["USD"]).dropna(subset=["frame"])
+                x = x[x["frame"].str.fullmatch(r"CY\d{4}(Q\d)?")].drop_duplicates("frame", keep="last").set_index("frame")["val"]
+                if len(x):
+                    return x
+        return pd.Series(dtype=float)
+    parts = [q("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax"), q("CostOfGoodsAndServicesSold", "CostOfRevenue"),
+             q("ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost", "ResearchAndDevelopmentExpense"), q("SellingGeneralAndAdministrativeExpense")]
+    out = []
+    for s in parts:
+        z = {}
+        for y in sorted({int(k[2:6]) for k in s.index}):
+            v = [s.get(f"CY{y}Q{i}") for i in (1, 2, 3)]
+            if f"CY{y}Q4" in s:
+                v.append(s[f"CY{y}Q4"])
+            elif f"CY{y}" in s and all(a is not None for a in v):
+                v.append(s[f"CY{y}"] - sum(v))
+            z.update({f"{y}-{i * 3:02d}": a for i, a in enumerate(v, 1) if a is not None})
+        out.append(pd.Series(z))
+    d = pd.concat(out, axis=1, keys=["매출", "원가", "연구", "판관"]).dropna().sort_index()
+    return d["매출"], (d["매출"] - d["원가"] - d["연구"] - d["판관"]) / d["매출"] * 100
+
+
+def ind_finq(t):
+    g = R.once("SEC", "GET", f"https://data.sec.gov/api/xbrl/companyfacts/CIK{CIK[t]:010d}.json", headers=UA).json()["facts"]["us-gaap"]
+    rev, om = finq(g)
+    end = lambda m: f"{pd.Period(m, 'M').end_time:%Y-%m-%d}"   # noqa: E731   분기 끝 날
+    return [(f"Q_{t}_매출", end(m), v / 1e8) for m, v in rev.items()] + [(f"Q_{t}_이익률", end(m), round(v, 2)) for m, v in om.items()]
+
+
 def ind_values(names):
     """월·분기 지표: 때가 된 것만 받아 산업_지표에 이어 붙임"""
     old = read_copy(IND_V)
     v = old[old["항목"] == "값"]
     last, asked = v.groupby("티커")["날짜"].max().to_dict(), old[old["항목"] == "물어본 날"].set_index("티커")["날짜"].to_dict()
-    name = {**{k: x[0] for k, x in IND.items()}, **{"TW" + k: n for k, n in TWM.items()}, **{f"RPO_{t}": n for t, n in RPO.items()}, "빅테크": "빅테크 4곳 투자"}
+    name = {**{k: x[0] for k, x in IND.items()}, **{"TW" + k: n for k, n in TWM.items()}, **{f"RPO_{t}": n for t, n in RPO.items()}, "빅테크": "빅테크 4곳 투자",
+            **{f"IE{p}_{c}": f"{n} {k}" for p, n in EU.items() for c, k in EU_TO.items()}, **{f"IE293719_{c}_KG": f"아일랜드 호르몬 원료 무게 {k}" for c, k in EU_TO.items()},
+            **{f"GT_{c}_{k}": f"구글 검색량 {k}" for c, x in GT.items() for k in x.split("|")}, **{k: x[0] for k, x in MD.items()},
+            **{f"Q_{t}_{k}": f"분기 {k}" for t in FINQ for k in ("매출", "이익률")}}
     new, ask = [], []
 
     def get(key, src, fn, *a):
@@ -935,11 +1032,22 @@ def ind_values(names):
         k, q = f"RPO_{t}", f[(f["티커"] == t) & (f["항목"] == "분기 매출")]["날짜"].max()
         if q > last[k] and (k not in asked or (pd.Timestamp(TODAY) - pd.Timestamp(asked[k])).days >= 3):
             get(k, "SEC", ind_rpo, t)
+    if ind_due(last["IE300439_WORLD"], asked.get("유럽 통계청"), 2, 20):
+        get("유럽 통계청", "유럽 통계청", ind_eu, last["IE300439_WORLD"])
+    for cc in GT:
+        if asked.get(f"GT_{cc}") is None or (pd.Timestamp(TODAY) - pd.Timestamp(asked[f"GT_{cc}"])).days >= 7:
+            get(f"GT_{cc}", "구글 트렌드", ind_gt, cc)
+    for t in FINQ:
+        if ind_due(last[f"Q_{t}_매출"], asked.get(f"Q_{t}"), 4, 1):
+            get(f"Q_{t}", "SEC", ind_finq, t)
+    if ind_due(last["MD_LLY"], asked.get("메디케이드"), 8, 1):   # 분기 끝나고 석 달쯤 뒤부터 물음
+        get("메디케이드", "메디케이드", ind_md, last["MD_LLY"])
     if not new and not ask:
         print("[산업] 지표: 새로 나온 것이 없어 받지 않음", flush=True)
         return
     rows = [("산업", name[t], t, d, "값", x) for t, d, x in new] + [("산업", name.get(k, k), k, TODAY, "물어본 날", 1.0) for k in ask]
-    ind_put(IND_V, old[~((old["항목"] == "물어본 날") & old["티커"].isin(ask))], rows, names)
+    gt = {t for t, _, _ in new if t.startswith("GT_")}   # 검색량은 새 5년치로 통째로 바꿈
+    ind_put(IND_V, old[~((old["항목"] == "물어본 날") & old["티커"].isin(ask)) & ~old["티커"].isin(gt)], rows, names)
 
 
 def ind_prices(u, names):

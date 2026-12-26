@@ -2,7 +2,8 @@
 
 읽는 것 (사본): 산업_보고.parquet = 보고 글과 목록 (클로드가 씀) · 산업_가격.parquet = 비교 주식 종가 · 산업_지표.parquet = 월·분기 지표. 분석 기업과 유니버스 종목 주가는 ctx["Cl"]
 글은 이 코드에 없다 (저장소가 공개라 드라이브에만 둠). 글 속 표시를 만나면 그 자리에 표나 그래프를 넣는다:
-  {{지표표}}  {{표 묶음|칸,칸}}  {{주식 묶음}}  {{작게 묶음}}  {{주가}}  {{증가율 번호|시작 해|높이}}  {{값 번호|시작 해|높이|나누는 수}}  {{막대 번호}}
+  {{지표표}}  {{표 묶음|칸,칸}}  {{주식 묶음}}  {{작게 묶음}}  {{주가}}  {{증가율 번호|시작 해|높이}}  {{값 번호|시작 해|높이|나누는 수}}  {{막대 번호|개수|월}}
+  {{분기 번호|증가율|높이|시작}} (분기 값, 증가율이면 1년 전 같은 분기 대비)  {{강도 묶음|기준 티커|시작 날}} (기준 대비 상대 강도 막대와 작은 그래프)  {{선 번호,번호|시작|높이|이름,이름}}  {{검색 번호|시작|높이}} (검색량과 분석 기업 주가, 주가는 그 기간 최고 = 100)  {{나라 번호앞|해}} (나라별 그 해 합)
 빨라짐 = 석 달 평균의 1년 전 대비 증가율이 앞 달보다 높음. 주가 고점·저점 = 닷새 평균의 최근 1년 최고와 그 뒤 최저.
 나오는 것: {"key": "7", "section"} (첫 화면 예즈추 명함을 누르면 열림)
 """
@@ -15,6 +16,8 @@ import numpy as np
 import pandas as pd
 
 START = "2024-12-31"   # 주가 비교 그래프의 100
+NATION = {"US": "미국", "GB": "영국", "DE": "독일", "IT": "이탈리아", "FR": "프랑스", "BE": "벨기에", "ES": "스페인", "AU": "호주",
+          "GR": "그리스", "PT": "포르투갈", "CZ": "체코", "KR": "한국", "JP": "일본"}
 esc = html.escape
 day = lambda d: f"{d:%Y-%m-%d}"   # noqa: E731
 md = lambda d: f"{d.month}/{d.day}"   # noqa: E731
@@ -25,7 +28,7 @@ class Report:
     """기업 하나의 보고: 자료를 읽어 글 속 표시를 표·그래프로 바꿈"""
 
     def __init__(self, tk, w, price, ind):
-        self.tk, self.w, self.ind, self.charts = tk, w, ind, []
+        self.tk, self.w, self.ind, self.charts, self.price = tk, w, ind, [], price
         self.name = w["기업이름"].iloc[0]
         text = lambda k: list(w[w["항목"] == k].sort_values("값")["글"])   # noqa: E731
         self.body, self.items, self.base = text("본문"), [x.split("|") for x in text("지표")], pd.Timestamp(text("기준일")[0])
@@ -89,7 +92,37 @@ class Report:
         if kind == "값":
             return self.chart("line", [("값", 0, self.ind[a[0]][a[1] or "2024-07":] / float(a[3] or 1))], mon=1, h=int(a[2] or 170))
         if kind == "막대":
-            return self.chart("bar", [("", 0, self.ind[a[0]].iloc[-15:])], h=180)
+            return self.chart("bar", [("", 0, self.ind[a[0]].iloc[-int(a[1] or 15):])], h=180, mon=int(a[2] == "월"))
+        if kind == "선":
+            S = [(n, i, self.ind[k][a[1] or "2023-01":]) for i, (k, n) in enumerate(zip(a[0].split(","), a[3].split(",")))]
+            key = "".join(f"<span><i{' class=b' if i else ''}></i>{esc(n)}</span>" for n, i, _ in S)
+            return (f"<div class='key'>{key}</div>"
+                    + self.chart("line", S, mon=1, h=int(a[2] or 170)))
+        if kind == "분기":
+            q = self.ind[a[0]]
+            q = (q / q.shift(4) - 1) * 100 if a[1] == "증가율" else q
+            return self.chart("line", [(a[1] or "값", 0, q.dropna()[a[3] or "2022":])], u="%", mon=1, h=int(a[2] or 140))
+        if kind == "강도":
+            S = [(n, j, self.P[t] / self.P[a[1]]) for t, n, j, _ in [[self.tk, self.name, "분석 기업", ""]] + self.groups[a[0]]]
+            S = sorted([(n, j, r[a[2]:] / r[a[2]:].iloc[0] * 100) for n, j, r in S], key=lambda z: -z[2].iloc[-1])
+            top = max(abs(r.iloc[-1] - 100) for _, _, r in S)
+            bars = "".join(f"<tr><td>{esc(n)}</td><td><i class='{'up' if r.iloc[-1] > 100 else 'dn'}' style='width:{abs(r.iloc[-1] - 100) / top * 50:.0f}%'></i></td>{col(r.iloc[-1] - 100, f'{r.iloc[-1] - 100:+.1f}')}</tr>"
+                           for n, _, r in S)
+            sm = "".join(f"<div><h4>{esc(n)}<span>{esc(j)}</span></h4>{self.chart('line', [(n, 0, r.reindex(self.days).dropna())], h=110, log=1)}</div>" for n, j, r in S)
+            return f"<table class='hb rs'>{bars}</table><div class='sm'>{sm}</div>"
+        if kind == "검색":
+            g = self.ind[a[0]][a[1] or "2024-01":]
+            p = self.price(self.tk).asof(g.index)
+            return (f"<div class='key'><span><i></i>검색량</span><span><i class='b'></i>{esc(self.name)} 주가 (최고 = 100)</span></div>"
+                    + self.chart("line", [("검색량", 0, g), ("주가", 1, p / p.max() * 100)], h=int(a[2] or 150)))
+        if kind == "나라":
+            v = {t[len(a[0]) + 1:]: s for t, s in self.ind.items() if t.startswith(a[0] + "_") and t.count("_") == 1}
+            last = v["WORLD"].index[-1]
+            y = {k: s[str(a[1] or last.year)].sum() for k, s in v.items() if k != "WORLD"}
+            top = max(y.values())
+            return (f"<p class='m'>{a[1] or last.year}년 1~{last.month}월 합, 백만 유로</p><table class='hb'>"
+                    + "".join(f"<tr><td>{NATION.get(k, k)}</td><td><i style='width:{x / top * 100:.0f}%'></i></td><td class='n'>{x:,.0f}</td></tr>"
+                              for k, x in sorted(y.items(), key=lambda z: -z[1])) + "</table>")
         raise ValueError(f"모르는 표시 {m.group(0)}")
 
     # ---- 표
@@ -103,7 +136,7 @@ class Report:
             else:
                 g = self.growth(ids)
                 f = lambda v: f"{v:+.0f}%" if abs(v) >= 30 else f"{v:+.1f}%"   # noqa: E731
-                a, b, up = f(g.iloc[-2]), f(g.iloc[-1]), g.iloc[-1] > g.iloc[-2]
+                a, b, up = f"{f(g.iloc[-2])} ({g.index[-2].month}월)", f"{f(g.iloc[-1])} ({g.index[-1].month}월)", g.iloc[-1] > g.iloc[-2]
                 word = "빨라짐" if up else "느려짐"
             good += up
             rows += (f"<tr><td><i class='no'>{i}</i>{esc(name)}</td><td class='n'>{a}</td><td class='n'>{b}</td>"
@@ -131,7 +164,8 @@ class Report:
 
     def html(self):
         d = pd.Timestamp(self.w["날짜"].iloc[0])
-        top = (f"<h1>{esc(self.name)} 심층분석</h1><p class='by'>산업분석 예즈추(葉知秋) 부장 · 글은 {d.year}년 {d.month}월 {d.day}일, "
+        en = list(self.w[self.w["항목"] == "영문이름"]["글"])
+        top = (f"<h1>{esc(self.name)}{f' <span>{esc(en[0])} · {esc(self.tk)}</span>' if en else ''}</h1><p class='by'>산업분석 예즈추(葉知秋) 부장 · 글은 {d.year}년 {d.month}월 {d.day}일, "
                f"표와 그래프는 {self.days[-1].month}월 {self.days[-1].day}일 주가까지</p>")
         return top + "".join(f"<section>{re.sub(r'{{(.+?)}}', self.put, x)}</section>" for x in self.body)
 

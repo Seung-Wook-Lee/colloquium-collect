@@ -188,8 +188,8 @@ def table(xs, last):
         note = x["rule"]
         if x.get("kind") == "flow" and len(s) > 1:
             note = f"어제 대비 {s.iloc[-1] - s.iloc[-2]:+,.0f}억"
-        if len(s) and last is not None and (last - s.index[-1]).days > 4:   # 늦게 나오는 자료는 날짜를 작게
-            note += f" · {s.index[-1]:%m/%d}"
+        if len(s):   # 모든 값에 기준 날짜 (대표님 12/26)
+            note += f" · {s.index[-1].month}/{s.index[-1].day}"
         rows.append(f"<div class='r{' hot' if st else ''}'>{lamp(st)}<span class=n>{P.esc(x['n'])}<small>{P.esc(x['f'])}</small></span>"
                     f"<b>{P.esc(v)}</b><small class=c>{P.esc(note)}</small></div>")
     return "<div class=dk>" + "".join(rows) + "</div>"

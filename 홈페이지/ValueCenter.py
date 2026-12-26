@@ -158,8 +158,9 @@ def table(rows, heads, red=()):
     return h + "</table>"
 
 
-def box(title, sub, body):
-    return f'<section class="box"><h2>{title}<span>{sub}</span></h2>{body}</section>'
+def box(title, sub, body, asof=""):
+    """asof: 그 칸 자료의 기준 날짜 (대표님 12/26 모든 자료에 기준 날짜)"""
+    return f'<section class="box"><h2>{title}<span>{sub}</span>{f"<em>{asof}</em>" if asof else ""}</h2>{body}</section>'
 
 
 # ---------------------------------------------------------------- 기업
@@ -241,8 +242,9 @@ def company(t, B, close, sector, twd):
     if t not in BANK:
         rows.append(("EV/EBITDA", "기업 값 ÷ 상각 전 영업이익", "{:.1f}배", "적자" if ok(ebitda(now)) and ebitda(now) <= 0 else div(ev, ebitda(now)),
                      div(ev0, ebitda(old)), *S(0)))
+    px_d, fin_d = f"{day.month}월 {day.day}일 종가 기준", f"{lq.year}년 {lq.month}월에 끝난 분기까지"
     out = box("Valuation", "그 값이 비싼가", (bars("P/E (TTM)", "주가 ÷ 지난 1년 이익", pes, lab, "{:.0f}") or NONE.format("이익이 적자여서 P/E를 계산할 수 없습니다."))
-              + table(rows, ["지금", then, *[s[0] for s in sec]], red))
+              + table(rows, ["지금", then, *[s[0] for s in sec]], red), px_d)
     # 수익성
     ch = "" if t in BANK else bars("Operating Margin", "영업이익률", [of(a.loc[y], "영업이익") for y in years] + ([of(now, "영업이익")] if newer else []), lab, "{:.0f}%")
     rs = [ret_y(y, "자본") for y in years] + ([ret(now, "자본", ago("자본"))] if newer else [])
@@ -253,7 +255,7 @@ def company(t, B, close, sector, twd):
     rows = [r_roe, r_roa] if t in BANK else [
         ("Operating Margin", "영업이익 ÷ 매출", "{:.1f}%", of(now, "영업이익"), of(old, "영업이익")),
         ("FCF Margin", "잉여현금흐름 ÷ 매출", "{:.1f}%", div(fcf(now), now["매출"], 100), div(fcf(old), old["매출"], 100)), r_roe]
-    out += box("Profitability", "얼마나 남기는가", ch + table(rows, ["지금", then], red))
+    out += box("Profitability", "얼마나 남기는가", ch + table(rows, ["지금", then], red), fin_d)
     out += earnings(B, won, end.year, red)
     # 재무
     sales = a["매출"].notna().any()
@@ -266,7 +268,7 @@ def company(t, B, close, sector, twd):
          div(old["빚"], old["자본"], 100)),
         ("Interest Coverage", "영업이익 ÷ 이자", "{:,.1f}배", "적자" if ok(now["영업이익"]) and now["영업이익"] < 0 else div(now["영업이익"], now["이자"]),
          div(old["영업이익"], old["이자"]))]
-    out += box("Financials", "재무가 튼튼한가", fin + table(rows, ["지금", then], red))
+    out += box("Financials", "재무가 튼튼한가", fin + table(rows, ["지금", then], red), fin_d)
     # 배당
     dv = B.series("주당배당")
     if len(dv):
@@ -279,7 +281,7 @@ def company(t, B, close, sector, twd):
                      [f"{y}년" for y in ys], "{:,.0f}" if won else "{:.2f}") + table(rows, ["지금", "1년 전"], red))
     else:
         body = NONE.format("배당을 하지 않습니다.")
-    out += box("Dividends", "주주에게 얼마를 돌려주는가", body)
+    out += box("Dividends", "주주에게 얼마를 돌려주는가", body, px_d)
 
     # 성장: 최근 분기를 1년 전 같은 분기와
     def yoy(s):
@@ -294,7 +296,7 @@ def company(t, B, close, sector, twd):
             or NONE.format("적자여서 이익 증가율을 계산할 수 없습니다."))
     rows = [("EPS Growth", "주당 이익 증가율", "{:,.1f}%", yoy(q_eps), ge[-1] if ge else np.nan),
             ("Revenue Growth" if sales else "Net Income Growth", f"{k} 증가율", "{:,.1f}%", yoy(q[k]), gk[-1] if gk else np.nan)]
-    out += box("Growth", "얼마나 빨리 크는가", body + table(rows, ["최근 분기", yl[-1] if yl else ""], red))
+    out += box("Growth", "얼마나 빨리 크는가", body + table(rows, ["최근 분기", yl[-1] if yl else ""], red), fin_d)
     if cur == "TWD":
         cap = f"{px * now['주식수'] / adr / 1e12:.2f}조 달러"
     else:
@@ -331,7 +333,9 @@ def earnings(B, won, y0, red):
     guess = ", 야후의 짐작" if nx is not None and B.last("다음 발표일") else ""
     rows = [("EPS Beat", beat[1], "{}", beat[0]),
             ("Next Earnings", "다음 발표일" + guess, "{}", f"{nx.year}년 {nx.month}월 {nx.day}일" if nx is not None else "아직 없음")]
-    return box("Earnings", "이익이 예상을 넘는가", (out or NONE.format("분석가 예상이 아직 없습니다.")) + table(rows, ["지금"], red))
+    e = B.series("예상 올해")
+    return box("Earnings", "이익이 예상을 넘는가", (out or NONE.format("분석가 예상이 아직 없습니다.")) + table(rows, ["지금"], red),
+               f"예상은 {e.index[-1].month}월 {e.index[-1].day}일 기준" if len(e) else "")
 
 
 # ---------------------------------------------------------------- 컨퍼런스콜 (미국 기업만, 클로드 요약)
@@ -383,7 +387,9 @@ def etf(t, name, B, close, Cl):
     if "업종" in B.d and len(B.d["업종"]) > 1:
         g = B.d["업종"].sort_values("값", ascending=False).head(5)
         body += '<h4 class="sh">업종</h4>' + held([(AREA.get(k, k), "", v) for k, v in zip(g["글"], g["값"])], "")
-    out = box("Holdings", "무엇을 담고 있는가", body)
+    hd = B.day("구성") if t != GOLD else None
+    px_d = f"{day.month}월 {day.day}일 종가 기준"
+    out = box("Holdings", "무엇을 담고 있는가", body, f"{hd.month}월 {hd.day}일 기준" if hd is not None else "")
     # 기간별 수익률
     rows = []
     for lab, t0 in (("1개월", day - pd.DateOffset(months=1)), ("3개월", day - pd.DateOffset(months=3)), ("6개월", day - pd.DateOffset(months=6)),
@@ -398,10 +404,11 @@ def etf(t, name, B, close, Cl):
         if len(z) >= 20:
             body = '<div class="ch"><h4>1년 수익률</h4><p>' + f"{z.index[0].year}년 {z.index[0].month}월부터, %" + "</p>" + lines(z / z.iloc[0] * 100 - 100, (name.split(" ", 1)[-1][:7] if kr else t, bname)) + "</div>"
         body += table(rows, ["이 ETF", bname])
-    out += box("Momentum", "얼마나 오르고 있는가", body)
+    out += box("Momentum", "얼마나 오르고 있는가", body, px_d)
     fee = B.last("운용보수")
     out += '<div class="st">' + box("Expenses", "한 해에 떼는 비용", table([
-        ("Expense Ratio", "한 해 운용보수", "{:.2f}%", fee), ("100만 원을 맡기면", "한 해에 떼는 돈", "{:,.0f}원", round(fee, 2) * 10000)], ["지금"]))
+        ("Expense Ratio", "한 해 운용보수", "{:.2f}%", fee), ("100만 원을 맡기면", "한 해에 떼는 돈", "{:,.0f}원", round(fee, 2) * 10000)], ["지금"]),
+        f"{B.day('운용보수').month}월 {B.day('운용보수').day}일 기준" if B.day("운용보수") is not None else "")
     dv = B.series("주당배당")
     yearly = float(dv[dv.index > day - pd.Timedelta(days=365)].sum()) if len(dv) else 0.0
     per, yld = (B.last("1년 배당"), B.last("배당수익률")) if kr else (yearly, yearly / px * 100)
@@ -411,7 +418,7 @@ def etf(t, name, B, close, Cl):
         body += table([("Dividend Yield", "지난 1년 배당 ÷ 주가", "{:.2f}%", yld), ("Dividend per Share", "지난 1년 한 주당 배당", "{}", f"{per:,.0f}원" if kr else f"{per:.2f}달러")], ["지금"])
     else:
         body = NONE.format("지난 1년 동안 준 배당이 없습니다.")
-    out += box("Dividends", "배당을 얼마나 주는가", body) + "</div>"
+    out += box("Dividends", "배당을 얼마나 주는가", body, px_d) + "</div>"
     size = B.text("순자산") if kr else (f"{B.last('순자산') / 1e8:,.0f}억 달러" if ok(B.last("순자산")) else "–")
     head = f"{day.month}월 {day.day}일 종가 " + (f"{px:,.0f}원" if kr else f"{px:,.2f}달러")
     return [f"{head}, 순자산 {size}", False, f'<div class="grid e">{out}</div>', "수익률은 배당을 빼고 주가만으로 계산했습니다."]

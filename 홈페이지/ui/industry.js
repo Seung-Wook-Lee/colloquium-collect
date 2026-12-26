@@ -55,12 +55,13 @@ window.industryDraw = function (root) {
 
   function bar(box, o) {
     const H = o.h, B = 20, U = 18, d = o.s[0].d, n = d.length, [rd, s, W] = frame(box, H), hi = Math.max(...d.map(p => p[1])), w = W / n;
-    const q = p => [p[0].slice(0, 4), Math.ceil(+p[0].slice(5, 7) / 3)], show = p => { const [y, k] = q(p); rd.innerHTML = `${y}년 ${k}분기<span><b>${p[1].toFixed(1)}</b></span>`; };
+    const q = p => [p[0].slice(0, 4), o.mon ? +p[0].slice(5, 7) : Math.ceil(+p[0].slice(5, 7) / 3)], show = p => { const [y, k] = q(p); rd.innerHTML = `${y}년 ${k}${o.mon ? "월" : "분기"}<span><b>${num(p[1])}</b></span>`; };   // mon: 달마다 막대
     show(d[n - 1]);
     d.forEach((p, i) => {
-      const h = p[1] / hi * (H - B - U), b = Math.min(24, w - 4), x = i * w + (w - b) / 2, y = H - B - h, [yy, k] = q(p), t = (n - 1 - i) % 4 == 0;
+      const h = p[1] / hi * (H - B - U), b = Math.min(24, w - 4), x = i * w + (w - b) / 2, y = H - B - h, [yy, k] = q(p), t = o.mon ? k == 1 || i == n - 1 : (n - 1 - i) % 4 == 0;
       el(s, "path", {d: `M${x} ${H - B}V${y + 4}Q${x} ${y} ${x + 4} ${y}H${x + b - 4}Q${x + b} ${y} ${x + b} ${y + 4}V${H - B}Z`, fill: C[i == n - 1 ? 0 : 1]});
-      if (t) { el(s, "text", {x: x + b / 2, y: y - 6, "text-anchor": "middle"}, Math.round(p[1])); el(s, "text", {x: x + b / 2, y: H - 4, "text-anchor": "middle"}, `${yy.slice(2)}.${k}Q`); }
+      if (t && (!o.mon || i == n - 1)) el(s, "text", {x: x + b / 2, y: y - 6, "text-anchor": "middle"}, Math.round(p[1]).toLocaleString("en-US"));
+      if (t && (!o.mon || k == 1)) el(s, "text", {x: x + b / 2, y: H - 4, "text-anchor": "middle"}, o.mon ? yy : `${yy.slice(2)}.${k}Q`);
       const r = el(s, "rect", {x: i * w, y: 0, width: w, height: H, fill: "transparent"}); r.onpointerenter = () => show(p); r.onpointerleave = () => show(d[n - 1]);
     });
   }
