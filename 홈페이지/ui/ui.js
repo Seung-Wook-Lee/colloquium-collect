@@ -11,6 +11,8 @@
     const h = location.hash;
     document.title = /^#c\d(-.+)?$/.test(h) ? `${EN[+h[2]] || "Center"} · Studio Tom & Soo`
       : /^#m\d$|^#meet$/.test(h) ? "Meeting Room · Studio Tom & Soo" : "Studio Tom & Soo";
+    // 위·아래 '닫기 (첫 화면으로)' 글자를 화살표 그림 + Back으로 (대표님 12/26)
+    document.querySelectorAll("button.close").forEach(b => { b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3.5M7.5 3.8 3.3 8l4.2 4.2"/></svg>Back'; });
   };
   // Chart Center 그래프: 센터를 열 때 그래프 라이브러리를 한 번 싣고 그림 (12/14)
   const charts = () => {
@@ -52,38 +54,64 @@
       d.hidden = !d.hidden; r.classList.toggle("op", !d.hidden);
     });
   });
-  // 밸류 센터 기업 카드: 누르면 그 카드가 넓어지며 모든 값, 단추로 정렬 (대표님 12/16 05:42)
-  const vcards = () => document.querySelectorAll(".vc .vgrp:not(.vperf):not([data-s])").forEach(g => {
-    g.dataset.s = 1;
-    const grid = g.querySelector(".vgrid"); if (!grid) return;
-    grid.querySelectorAll(".vco").forEach(c => c.onclick = () => c.classList.toggle("op"));
-    const bs = g.querySelectorAll(".vsort button");
-    bs.forEach(b => b.onclick = () => {
-      const k = b.dataset.i, again = b.classList.contains("on");
-      const dir = again ? -(+b.dataset.d || 1) : (k === "no" ? 1 : -1); b.dataset.d = dir;
-      bs.forEach(x => x.classList.remove("on")); b.classList.add("on");
-      const val = c => k === "no" ? c.dataset.no : (c.dataset["k" + k] === undefined ? null : +c.dataset["k" + k]);
-      [...grid.children].sort((x, y) => { const a = val(x), b2 = val(y);
-        if (a === null) return 1; if (b2 === null) return -1;
-        const d = typeof a === "number" ? a - b2 : String(a).localeCompare(String(b2), "ko", {numeric: true});
-        return d * dir; }).forEach(c => grid.appendChild(c));
-    });
-  });
-  // 나스닥100 대비 성과 = 가로 막대 그래프, 기간 단추 (대표님 12/16 05:51 "그래프로")
-  const vperf = () => document.querySelectorAll(".vperf:not([data-p])").forEach(g => {
-    g.dataset.p = 1;
-    const R = JSON.parse(g.querySelector(".vpd").textContent), box = g.querySelector(".vpb"), bs = g.querySelectorAll(".vsort button");
-    const draw = p => {
-      const rows = R.filter(r => r.v[p] != null).sort((a, b) => b.v[p] - a.v[p]), mx = Math.max(1, ...rows.map(r => Math.abs(r.v[p])));
-      box.innerHTML = rows.map(r => { const v = r.v[p], w = Math.abs(v) / mx * 50, pos = v >= 0;
-        return `<div class="vpr${r.e ? " e" : ""}"><b class="tk">${r.t}${r.e ? "<i>ETF</i>" : ""}</b><div class="tr"><i class="${pos ? "p" : "n"}" style="${pos ? "left:50%" : "right:50%"};width:${w}%"></i></div><b class="v ${pos ? "p" : "n"}">${v > 0 ? "+" : ""}${v.toFixed(1)}</b></div>`; }).join("");
+  // 밸류 센터: 대화로 종목을 고르면 가치 평가를 보여 줌 (대표님 12/26). 답은 ValueCenter.py가 미리 만든 조각(A), 종목 목록은 U
+  const valueChat = () => {
+    const root = document.querySelector("#center .vc"); if (!root || root.dataset.on) return;
+    root.dataset.on = 1;
+    const {A, U} = JSON.parse(root.querySelector(".vcd").textContent), log = root.querySelector(".log");
+    const el = (c, h, tag) => { const e = document.createElement(tag || "div"); e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
+    const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const down = e => e.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
+    const me = t => { const r = el("row me"); r.append(el("tx", esc(t))); log.append(r); return r; };
+    const say = html => { const r = el("row"), b = el("say"); b.append(el("nm", "Value Center"), el("tx", html)); r.append(el("av", "V"), b); log.append(r); return b; };
+    const pick = (box, x) => { box.querySelectorAll(".on").forEach(z => z.classList.remove("on")); x.classList.add("on"); };
+    const board = b => {                    // 미국/한국 → 주식/ETF
+      const o = el("bd"), t = el("tree");
+      for (const [m, w] of [["US", "미국"], ["KR", "한국"]]) {
+        const d = el("sd", w), g = el("kk");
+        for (const [k, kw] of [["S", "주식"], ["E", "ETF"]]) {
+          const x = el("", kw, "button");
+          x.onclick = () => { pick(t, x); names(U.filter(u => u.m == m && u.k == k), `${w} ${kw}${k == "S" ? "을" : "를"} 선택하셨습니다.<br>아래 종목 가운데 선택해주세요.`, me(`${w} ${kw}`)); };
+          g.append(x);
+        }
+        d.append(el("br"), g); t.append(d);
+      }
+      o.append(t); b.append(o);
     };
-    bs.forEach(b => b.onclick = () => { bs.forEach(x => x.classList.remove("on")); b.classList.add("on"); draw(+b.dataset.p); });
-    draw(0);
-  });
+    const names = (us, msg, from) => {      // 종목 고르기
+      const b = say(msg), o = el("bd open"), out = el("out"); b.classList.add("wide");
+      us.forEach(u => { const y = el("", `${esc(u.n)} <i>(${u.t})</i>`, "button"); y.onclick = () => { pick(out, y); answer(u, me(`${u.n} (${u.t})`)); }; out.append(y); });
+      o.append(out); b.append(o); down(from);
+    };
+    const answer = (u, from) => {
+      const [head, red, html, note] = A[u.t], b = say(`${esc(u.n)} (${u.t}) 분석 결과입니다.`); b.classList.add("wide", "ans");
+      b.insertAdjacentHTML("beforeend", `<div class="hd"><b>${esc(u.n)}<small>${u.t}</small></b><p>${head}${red ? '<br><span class="red">붉은 글씨: 이 기업에서 먼저 볼 지표</span>' : ""}</p></div>${html}<p class="foot">${note}</p>`);
+      board(say("다른 종목도 보시겠습니까?")); down(from);
+    };
+    const nz = s => s.toLowerCase().replace(/\s+/g, ""), keys = u => [u.t, u.n, ...u.a];
+    const find = t => {                     // 쓴 글에서 종목 찾기: 이름·티커·다른 이름, 가장 길게 맞는 것
+      const z = nz(t), w = t.toLowerCase().split(/[^a-z0-9]+/), hit = [];
+      for (const u of U) for (const k of keys(u)) { const n = nz(k); if (/^[a-z0-9]+$/.test(n) ? w.includes(n) : z.includes(n)) hit.push([u, n]); }
+      const best = [...new Set(hit.filter(([, n]) => !hit.some(([, o]) => o !== n && o.includes(n))).map(x => x[0]))];
+      if (best.length) return best;
+      const s = z.replace(/(어때|분석|전망|해줘|은|는|\?)+$/, "");
+      return s.length > 1 ? U.filter(u => keys(u).some(k => nz(k).includes(s))) : [];
+    };
+    const f = el("", '<input autocomplete="off" aria-label="종목 이름" placeholder="종목 이름이나 티커 (예: 브로드컴, AVGO)"><button>보내기</button>', "form");
+    f.onsubmit = e => {
+      e.preventDefault();
+      const q = f.querySelector("input"), t = q.value.trim(); if (!t) return;
+      q.value = ""; const m = me(t), r = find(t);
+      if (r.length == 1) answer(r[0], m);
+      else if (r.length) names(r, "이 가운데 어느 종목입니까?", m);
+      else { board(say("우리 유니버스에서 찾지 못했습니다. 아래에서 골라 주시겠습니까?")); down(m); }
+    };
+    root.append(f);
+    board(say("어느 종목을 분석해드릴까요?"));
+  };
   openCenter = function (n) {             // 첫 화면에서 누르면 새 창, 그 창 안에서는 그대로
     if (onHome()) return win("#c" + n, "tomsoo_c" + n);
-    oCenter(n); title(); charts(); chartCenter(n); sortable(); vcards(); vperf();
+    oCenter(n); title(); charts(); chartCenter(n); sortable(); valueChat();
   };
   // 회의 원고(센터별 발언·질문)를 Meeting Room의 그 센터 보고서 위에 (12/4 의장 "이건 미팅룸에 넣으시죠")
   const script = () => {
@@ -104,8 +132,8 @@
   const h = location.hash;
   // 첫 화면 Portfolio 판에서 종목을 누르면 #c3-티커 로 열림 → 차트 센터가 그 종목 보고서를 먼저 보여 줌 (대표님 12/18)
   const hc = h.match(/^#c(\d)-(.+)$/);
-  if (hc) { window.__ccWant = decodeURIComponent(hc[2]); oCenter(+hc[1]); charts(); chartCenter(+hc[1]); sortable(); vcards(); vperf(); }
-  else if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); vcards(); vperf(); }
+  if (hc) { window.__ccWant = decodeURIComponent(hc[2]); oCenter(+hc[1]); charts(); chartCenter(+hc[1]); sortable(); valueChat(); }
+  else if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); valueChat(); }
   else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
   else if (h === "#meet") { oMeet(0); script(); }
   title();

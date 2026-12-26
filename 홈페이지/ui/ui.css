@@ -290,71 +290,115 @@ h4.en.sm{font-size:1rem;border-left-width:3px}
 #chartcenter .zcol ul{list-style:none;margin:0;padding:0}#chartcenter .zcol li{display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid #f1f3f5;font-size:.84rem}
 #chartcenter .zcol li b{font-weight:700;color:#0f172a}#chartcenter .zcol li small{color:#94a3b8;font-size:.7rem;white-space:nowrap}
 #chartcenter .uni .uk{font-weight:700}#chartcenter .uni .un{font-weight:700}
-/* 밸류 센터 다시 (대표님 12/16 04:16 "디자인이 구려"): 맨 위 상대 강도 막대 그래프, 묶음마다 흰 카드, 표는 카드 폭 가득 */
 #center .ts-sec h4 { display:table }
-#center .vc .vcard{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 28px rgba(15,23,42,.06);padding:18px 20px 12px;margin:0 0 18px}
-#center .vc .vch{font:700 1.05rem 'Libre Baskerville',Georgia,serif;color:#0f172a;margin:0 0 12px}#center .vc .vch span{font:400 .74rem 'Noto Sans KR',sans-serif;color:#94a3b8;margin-left:8px}
-#center .vc .vbars{columns:2 340px;column-gap:36px}
-#center .vc .vb{break-inside:avoid;display:grid;grid-template-columns:62px minmax(0,1fr) 56px;align-items:center;gap:10px;height:26px;font-family:Inter,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
-#center .vc .vb .tk{font-size:.82rem;font-weight:700;color:#0f172a}
-#center .vc .vb .tr{position:relative;height:12px}#center .vc .vb .tr::before{content:'';position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#cbd5e1}
-#center .vc .vb .tr i{position:absolute;top:0;height:100%}#center .vc .vb .tr i.p{left:50%;background:#0b5a35}#center .vc .vb .tr i.n{right:50%;background:#be185d}
-#center .vc .vb .v{font-size:.82rem;text-align:right}#center .vc .vb .v.p{color:#0b5a35}#center .vc .vb .v.n{color:#be185d}
-#center .vc .vgh{display:flex;align-items:center;gap:8px;font-size:.78rem;font-weight:700;color:#0b5a35;letter-spacing:.08em;margin:0 0 8px}
-#center .vc .vgh i{font-style:normal;font-weight:600;color:#fff;background:#0b5a35;border-radius:9px;padding:0 8px;font-size:.68rem;line-height:17px}
-#center .vc .tw{display:block;border:0;margin:0;width:100%}#center .vc .t{width:100%}
-@media(max-width:700px){#center .vc .vcard{padding:14px 10px 8px}#center .vc .t th,#center .vc .t td{padding:7px 8px}}
-/* 밸류 센터 = 기업 카드 (대표님 12/16 05:42 "카드로 이어지게, 디자인도 카드처럼"). 번호 작게, 이름·값 굵게, 누르면 같은 카드가 넓어지며 모든 값 */
-#center .vc .vgrp{margin:0 0 26px}
-#center .vc .vgh{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:.8rem;font-weight:700;color:#0b5a35;letter-spacing:.06em;margin:0 0 10px}
-#center .vc .vgh i{font-style:normal;font-weight:600;color:#fff;background:#0b5a35;border-radius:9px;padding:0 8px;font-size:.68rem;line-height:17px}
-#center .vc .vnote{font-weight:400;color:#94a3b8;letter-spacing:0;font-size:.72rem}
-#center .vc .vsort{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
-#center .vc .vsort button{border:1px solid #e2e8f0;background:#fff;color:#475569;font:500 .7rem Inter,'Noto Sans KR',sans-serif;padding:3px 9px;border-radius:6px;cursor:pointer;letter-spacing:0}
-#center .vc .vsort button.on{background:#0f172a;color:#fff;border-color:#0f172a}
-#center .vc .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-#center .vc .vco{background:#fff;border-radius:14px;padding:14px 16px 12px;box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.06);cursor:pointer;transition:box-shadow .15s,transform .15s;font-family:Inter,'Noto Sans KR',sans-serif}
-#center .vc .vco:hover{box-shadow:0 2px 4px rgba(15,23,42,.06),0 12px 28px rgba(15,23,42,.1);transform:translateY(-1px)}
-#center .vc .vtop{display:flex;align-items:baseline;gap:8px;margin:0 0 10px}
-#center .vc .vt{font-size:1.05rem;font-weight:800;color:#0f172a;letter-spacing:-.01em}
-#center .vc .vs{font-size:.7rem;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
-#center .vc .vno{font-style:normal;font-size:.62rem;color:#cbd5e1;margin-left:auto}
-#center .vc .vm{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
-#center .vc .vm div,#center .vc .vall div{display:flex;flex-direction:column}
-#center .vc .vm span,#center .vc .vall span{font-size:.66rem;color:#94a3b8}
-#center .vc .vm b{font-size:1.05rem;font-weight:700;color:#0f172a;font-variant-numeric:tabular-nums}
-#center .vc .vm b small,#center .vc .vall b small{font-size:.65em;font-weight:500;color:#94a3b8;margin-left:2px}
-#center .vc b.p{color:#0b5a35!important}#center .vc b.n{color:#be185d!important}
-#center .vc .vall{display:none;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 14px;margin-top:12px;padding-top:12px;border-top:1px solid #f1f5f9}
-#center .vc .vall b{font-size:.95rem;font-weight:700;color:#0f172a;font-variant-numeric:tabular-nums}
-#center .vc .vco.op{grid-column:1/-1;box-shadow:0 0 0 2px #0b5a35,0 12px 28px rgba(15,23,42,.1)}
-#center .vc .vco.op .vall{display:grid}
-#center .vc .vco.op .vm{grid-template-columns:repeat(4,minmax(0,1fr))}
-#center .vc .tw{display:block;border:0;margin:0;width:100%;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.06)}#center .vc .t{width:100%}
-@media(max-width:700px){#center .vc .vgrid{grid-template-columns:1fr 1fr;gap:8px}#center .vc .vco{padding:12px}#center .vc .t th,#center .vc .t td{padding:7px 8px}#center .vc .vco.op .vm{grid-template-columns:1fr 1fr}}
-#center .vc .vgrid{grid-auto-flow:dense}
-@media(max-width:700px){#center .vc .vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}#center .vc .vt{font-size:.95rem}#center .vc .vs{display:none}#center .vc .vm b{font-size:.95rem}}
 #center .t small.full{white-space:normal;max-width:300px}
-/* 밸류 카드: 값마다 색을 조금, 간격 넓게, 그림자 (대표님 12/16 05:51) */
-#center .vc .vgrid{gap:18px}
-#center .vc .vco{box-shadow:0 2px 4px rgba(15,23,42,.06),0 10px 26px rgba(15,23,42,.09);border:1px solid #eef2f6}
-#center .vc .vm div span::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--mc,#94a3b8)}
-#center .vc .vm .per{--mc:#0f766e}#center .vc .vm .pbr{--mc:#b45309}#center .vc .vm .opm{--mc:#15803d}#center .vc .vm .roe{--mc:#57534e}#center .vc .vm .dy{--mc:#a16207}
-/* 값은 검정, 색은 이름 앞 점에만 (대표님 06:00 보라색 금지, 06:06 파랑은 하락에만) */
-#center .vc .vm div b{color:#0f172a!important}
-/* 나스닥100 대비 성과 그래프 */
-#center .vc .vpcard{background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 2px 4px rgba(15,23,42,.06),0 10px 26px rgba(15,23,42,.09)}
-#center .vc .vpb{columns:2 380px;column-gap:40px}
-#center .vc .vpr{break-inside:avoid;display:grid;grid-template-columns:76px minmax(0,1fr) 58px;align-items:center;gap:10px;height:27px;font-family:Inter,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
-#center .vc .vpr .tk{font-size:.82rem;font-weight:700;color:#0f172a;white-space:nowrap}#center .vc .vpr .tk i{font-style:normal;font-size:.56rem;font-weight:600;color:#94a3b8;margin-left:4px}
-#center .vc .vpr .tr{position:relative;height:13px}#center .vc .vpr .tr::before{content:'';position:absolute;left:50%;top:-5px;bottom:-5px;width:1px;background:#cbd5e1}
-#center .vc .vpr .tr i{position:absolute;top:0;height:100%;border-radius:2px}#center .vc .vpr .tr i.p{background:#0b5a35}#center .vc .vpr .tr i.n{background:#be185d}
-#center .vc .vpr .v{font-size:.82rem;text-align:right}#center .vc .vpr .v.p{color:#0b5a35}#center .vc .vpr .v.n{color:#be185d}
-#center .vc .vpr.e .tr i{opacity:.55}
 
 /* 바탕 = 미색(아이보리) 종이 결 (대표님 12/16 21:47 "배경 이걸로 바꿔", 모든 센터 같은 바탕). 그림 파일 없이 화면 코드로 결을 그림 */
 body{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27500%27%20height%3D%27500%27%3E%3Cfilter%20id%3D%27f%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.65%27%20numOctaves%3D%273%27%20seed%3D%273%27%20stitchTiles%3D%27stitch%27%20result%3D%27t%27/%3E%3CfeDiffuseLighting%20in%3D%27t%27%20surfaceScale%3D%271.4%27%20diffuseConstant%3D%271.1%27%20lighting-color%3D%27%23fff%27%3E%3CfeDistantLight%20azimuth%3D%27225%27%20elevation%3D%2760%27/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url%28%23f%29%27/%3E%3C/svg%3E")!important;background-color:#f6eedc!important;background-blend-mode:multiply!important}
 #cc .tabs{background:#f6eedc}
-/* 상승 빨강·하락 파랑 (한국 관례) */
-#center .vc b.p{color:#e0313b!important}#center .vc b.n{color:#1f5fd6!important}
-#center .vc .vpr .tr i.p{background:#e0313b}#center .vc .vpr .tr i.n{background:#1f5fd6}#center .vc .vpr .v.p{color:#e0313b}#center .vc .vpr .v.n{color:#1f5fd6}
+/* 밸류 센터: 대화로 종목을 고르고, 답에 여섯 칸(기업)·네 칸(ETF) (대표님 12/26). 붉은 글씨 = 그 기업에서 먼저 볼 지표 */
+#center .vc{color:#1c1f24;font:400 12.5px/1.6 Pretendard,'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',NanumGothic,sans-serif;word-break:keep-all}
+#center .vc *{box-sizing:border-box}
+#center .vc h2{font-size:15px;font-weight:600;margin:0 0 10px}
+#center .vc h2 span{color:#6b7280;font-weight:400;font-size:12px;margin-left:8px}
+#center .vc h4{display:block;border:0;font-size:12.5px;font-weight:600;font-family:inherit;color:#1c1f24;margin:0;padding:0;letter-spacing:0}
+#center .vc small{display:block;font-size:11px;color:#6b7280;font-weight:400}
+#center .vc table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#center .vc th{font-weight:400;color:#6b7280;font-size:11.5px;text-align:right;padding:7px 0 7px 7px;border-bottom:1px solid #e3e5e8;white-space:nowrap}
+#center .vc td{padding:7px 0 7px 7px;text-align:right;border-bottom:1px solid #f0f1f3;vertical-align:middle;white-space:nowrap}
+#center .vc th:first-child,#center .vc td:first-child{text-align:left;padding-left:0;white-space:normal}
+#center .vc td b{font-weight:600}
+#center .vc tr:last-child td{border-bottom:0}
+#center .vc .key td:first-child,#center .vc .key b,#center .vc .red{color:#b3261e}
+#center .vc .key td:first-child{font-weight:600}
+#center .vc svg{display:block;overflow:visible;width:100%;height:auto}
+#center .vc text{font-size:13px;fill:#6b7280;text-anchor:middle}
+#center .vc text.v{fill:#1c1f24;font-weight:600}
+#center .vc text.l{text-anchor:start}
+#center .vc text.r{text-anchor:end}
+#center .vc rect.b{fill:#a9cbb7}
+#center .vc rect.n{fill:#0b5a35}
+#center .vc rect.e{fill:#dfe9e3;stroke:#0b5a35;stroke-width:.8;stroke-dasharray:3 2}
+#center .vc line{stroke:#dfe2e6}
+#center .vc line.mk{stroke:#9aa0a8;stroke-dasharray:3 3}
+#center .vc polyline{fill:none;stroke:#0b5a35;stroke-width:1.9;stroke-linejoin:round}
+#center .vc polyline.o{stroke:#a5aab2}
+#center .vc .row{display:flex;gap:10px;margin:0 0 16px;align-items:flex-start;scroll-margin-top:12px}
+#center .vc .av{flex:0 0 34px;height:34px;border-radius:12px;background:#0b5a35;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+#center .vc .say{min-width:0;max-width:calc(100% - 44px)}
+#center .vc .wide{flex:1}
+#center .vc .nm{font-size:11px;color:#6b7280;margin:0 0 4px}
+#center .vc .tx{display:inline-block;background:#fff;border:1px solid #e3e5e8;border-radius:3px 12px 12px 12px;padding:9px 14px;line-height:1.65}
+#center .vc .me{justify-content:flex-end}
+#center .vc .me .tx{background:#0b5a35;border-color:#0b5a35;color:#fff;border-radius:12px 3px 12px 12px}
+#center .vc .bd{background:#fff;border:1px solid #e3e5e8;border-radius:12px;margin-top:8px;width:fit-content;max-width:100%;padding:18px 24px}
+#center .vc .bd.open{width:auto}
+#center .vc .tree{display:flex;gap:44px}
+#center .vc .sd{width:176px;text-align:center}
+#center .vc .br{height:20px;margin:6px 44px 0;border:1px solid #cdd2d8;border-bottom:0;position:relative}
+#center .vc .br::before{content:"";position:absolute;left:50%;top:-7px;height:6px;border-left:1px solid #cdd2d8}
+#center .vc .kk{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#center .vc button{font:inherit;color:#1c1f24;background:none;border:0;border-radius:8px;cursor:pointer}
+#center .vc button:focus-visible{outline:2px solid #0b5a35;outline-offset:1px}
+#center .vc .kk button{padding:7px 0;background:#f6f7f8;border:1px solid #d5d9de}
+#center .vc .kk button:hover,#center .vc .out button:hover{background:#eaf1ed}
+#center .vc .bd button.on{background:#0b5a35;border-color:#0b5a35;color:#fff}
+#center .vc .bd button.on i{color:#cfe3d8}
+#center .vc .out{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:2px 6px;margin:-6px -9px}
+#center .vc .out button{padding:7px 9px;text-align:left}
+#center .vc .out i{font-style:normal;color:#8b929b}
+#center .vc .hd{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin:10px 2px 0}
+#center .vc .hd b{font-size:17px;font-weight:600}
+#center .vc .hd b small{display:inline;font-size:12.5px;margin-left:8px}
+#center .vc .hd p{margin:0;color:#6b7280;font-size:12px;text-align:right}
+#center .vc .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+#center .vc .grid.e{grid-template-columns:minmax(0,5fr) minmax(0,5fr) minmax(0,4fr)}
+#center .vc .st{display:grid;gap:16px;align-content:start}
+#center .vc .box{background:#fff;border:1px solid #e3e5e8;border-radius:10px;padding:16px 16px 6px}
+#center .vc .ch{margin:0 0 6px}
+#center .vc .ch p{margin:0 0 4px;color:#6b7280;font-size:11.5px}
+#center .vc .call{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px 34px;margin-top:16px;padding-bottom:12px}
+#center .vc .ct{grid-column:1/-1}
+#center .vc .ct h2{margin-bottom:4px}
+#center .vc .ct p{margin:0;font-size:13px}
+#center .vc .sr{float:right;font-size:11.5px;font-weight:400;color:#0b5a35;text-decoration:none}
+#center .vc .sr:hover{text-decoration:underline}
+#center .vc h4.pos{color:#0b5a35}
+#center .vc h4.neg{color:#b3261e}
+#center .vc .call h4{padding-bottom:6px;border-bottom:1px solid #e3e5e8}
+#center .vc dl{margin:0 0 16px}
+#center .vc dt{font-weight:600;padding-top:9px;border-top:1px solid #f0f1f3}
+#center .vc dt:first-child{border-top:0}
+#center .vc dd{margin:1px 0 9px;color:#4b5563}
+#center .vc .why{margin:9px 0 10px;color:#4b5563}
+#center .vc .hb td{padding:5px 0;white-space:normal}
+#center .vc .hb td:nth-child(2){width:34%;padding:0 10px}
+#center .vc .hb td:last-child{width:48px;white-space:nowrap}
+#center .vc .hb i{display:block;height:7px;border-radius:2px;background:#8fbda2}
+#center .vc .hb small{display:inline;margin-left:6px}
+#center .vc h4.sh{margin:12px 0 2px}
+#center .vc .no{color:#6b7280;margin:12px 2px 14px}
+#center .vc .nt,#center .vc .foot{color:#6b7280;font-size:11.5px;margin:10px 2px 12px}
+#center .vc form{position:sticky;bottom:0;display:flex;gap:8px;padding:12px 0}
+#center .vc input{flex:1;min-width:0;font:inherit;border:1px solid #cdd2d8;border-radius:20px;padding:9px 16px;background:#fff;outline:0;box-shadow:0 2px 10px rgba(15,23,42,.08)}
+#center .vc input:focus{border-color:#0b5a35}
+#center .vc form button{border-radius:20px;background:#0b5a35;color:#fff;padding:0 20px}
+@media(max-width:900px){
+#center .vc .grid,#center .vc .grid.e,#center .vc .call{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+#center .vc .row:has(.ans){display:block}
+#center .vc .row:has(.ans) .av{display:none}
+#center .vc .ans{max-width:none}
+#center .vc .hd{display:block}
+#center .vc .hd p{text-align:left}
+#center .vc .tree{gap:16px}
+#center .vc .sd{width:128px}
+#center .vc .br{margin:6px 25% 0}
+#center .vc .bd{padding:14px}
+#center .vc .out{grid-template-columns:1fr 1fr}
+}
+/* 위·아래 Back 버튼 (대표님 12/26) */
+.bar button.close,button.close{min-height:0;display:inline-flex;align-items:center;gap:7px;padding:6px 14px 6px 11px;border:1px solid #d5d9de;border-radius:999px;background:#fff;color:#374151;font-size:13px;font-weight:400;cursor:pointer}
+.bar button.close:hover,button.close:hover{border-color:#0b5a35;color:#0b5a35}
+button.close svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
