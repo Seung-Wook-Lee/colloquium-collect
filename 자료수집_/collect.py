@@ -5,7 +5,8 @@
       (그날 장 중에 눌렀으면 다음 누를 때 마감 값으로 바뀜). 이틀 만에 누르면 이틀치가 채워진다.
   한투: 한국 종목·ETF 일봉, 코스피200·코스피, 미국 종목·ETF 일봉, S&P500·나스닥100, 투자자 순매수(한투가 준 날짜 그대로)
   밖: FRED(10년물·2년물·하이일드·SOFR·IORB), Cboe(VIX·VIX3M·OVX·풋콜), CFTC, 공포와 탐욕, 야후(MOVE·러셀2000·USD/JPY),
-      State Street(업종 ETF 6개 일별 상장 좌수·NAV)
+      State Street(업종 ETF 6개 일별 상장 좌수·NAV),
+      야후·미국 증권거래위원회·네이버(밸류 센터: 예상은 모든 종목 1번에, 재무제표는 발표한 기업만 → 밸류_재무.parquet)
   자료마다 구글드라이브에 있는 마지막 날부터 오늘까지만 받음 (2016년부터 채우는 코드는 지움, 대표님 12/22 09:21)
 
 어디서 읽고 어디에 올리나 (물리적 길 하나)
@@ -607,6 +608,253 @@ def move_rut(last):
     return pd.DataFrame(out, columns=COLS)
 
 
+# ---------------- 밸류 센터 자료 (대표님 12/26): 기업 재무·분석가 예상·배당, ETF 구성·보수 → 1_data/밸류_재무.parquet 파일 하나
+# 언제: 재무제표는 실적 발표 때만 바뀌므로 발표일이 지난 기업만 받음 (공개 코드 yfinance-cache와 같은 생각, 대표님 12/26 10:30 "자주 나오는 게 아닌데")
+#   누를 때마다  1번: 모든 종목의 올해·내년 이익 예상, 다음 발표일, 주식 수, ETF 보수·순자산을 야후에 한꺼번에
+#   발표한 기업만 4번: 재무제표 여섯 장(한 번에) · 분기 예상 · 발표 결과 · 배당. 야후에 새 분기가 아직 없으면 미국 증권거래위원회 1번, 그래도 비면 7일 뒤 다시
+#   ETF는 90일에 1번: 구성·업종·배당 (미국 야후 2번, 한국 네이버 1번)
+VAL = "밸류_재무.parquet"
+VCOLS = COLS + ["글"]
+YH = "https://query2.finance.yahoo.com"
+# 항목 이름: (s 재무상태 = 그날 값 / f 손익·현금흐름 = 석 달 값, 야후 이름, 미국 증권거래위원회 이름)
+FIN = {"매출": ("f", ["TotalRevenue"], ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues"]),
+       "영업이익": ("f", ["OperatingIncome", "TotalOperatingIncomeAsReported"], ["OperatingIncomeLoss"]),
+       "순이익": ("f", ["NetIncomeCommonStockholders", "NetIncome"], ["NetIncomeLoss", "ProfitLoss"]),
+       "주당이익": ("f", ["DilutedEPS"], ["EarningsPerShareDiluted"]),
+       "이자": ("f", ["InterestExpense", "InterestExpenseNonOperating"], ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt"]),
+       "감가상각": ("f", ["DepreciationAndAmortization", "DepreciationAmortizationDepletion"],
+                ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "DepreciationAmortizationAndAccretionNet"]),
+       "영업현금": ("f", ["OperatingCashFlow"], ["NetCashProvidedByUsedInOperatingActivities"]),
+       "설비투자": ("f", ["CapitalExpenditure"], ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"]),
+       "자본": ("s", ["StockholdersEquity", "CommonStockEquity"],
+              ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"]),
+       "자산": ("s", ["TotalAssets"], ["Assets"]),
+       "빚": ("s", ["TotalDebt"], []),
+       "현금": ("s", ["CashCashEquivalentsAndShortTermInvestments", "CashAndCashEquivalents"], ["CashAndCashEquivalentsAtCarryingValue"]),
+       "유동자산": ("s", ["CurrentAssets"], ["AssetsCurrent"]),
+       "유동부채": ("s", ["CurrentLiabilities"], ["LiabilitiesCurrent"]),
+       "소수주주": ("s", ["MinorityInterest"], ["MinorityInterest"]),
+       "우선주 자본": ("s", ["PreferredStockEquity", "PreferredStock"], []),
+       "주식수": ("s", ["OrdinarySharesNumber"], []),
+       "우선주": ("s", ["PreferredSharesNumber"], [])}
+# 야후가 매출·주당이익을 옛 이름으로 비워 줄 때가 있어 새 번호로도 함께 물음 (yfinance const.fundamentals_v2_fallback_keys)
+CODE = {"TotalRevenue": "EQ2CG", "DilutedEPS": "EQ4P8"}
+# 미국 증권거래위원회 회사 번호: 야후에 최근 분기 재무제표가 아직 없을 때만 씀
+CIK = {"NVDA": 1045810, "AVGO": 1730168, "MRVL": 1835632, "MU": 723125, "GOOGL": 1652044, "MSFT": 789019, "META": 1326801, "AAPL": 320193,
+       "AMZN": 1018724, "TSLA": 1318605, "PLTR": 1321655, "SPCX": 1181412, "SNOW": 1640147, "ORCL": 1341439, "JPM": 19617, "BLK": 2012383,
+       "MA": 1141391, "CB": 896159, "JNJ": 200406, "LLY": 59478, "KO": 21344, "WMT": 104169, "HLT": 1585689, "CCL": 815097, "CAT": 18230, "NEE": 37634}
+
+
+def ysym(t):
+    return t + ".KS" if t[0].isdigit() else t
+
+
+def yahoo(url, **params):
+    """야후에 1번 물음. 접속 방식(쿠키·열쇠 말)은 공개 라이브러리 yfinance 그대로"""
+    from yfinance.data import YfData
+    r = R.lib("야후 재무", lambda: YfData().get(url, params=params))
+    if r.status_code != 200:
+        raise R.Fail(f"HTTP {r.status_code} {r.text[:150]!r}")
+    return r.json()
+
+
+def sday(sec):
+    return pd.Timestamp(sec, unit="s").strftime("%Y-%m-%d")
+
+
+def val_quotes(ticks):
+    """모든 종목을 1번에: 이익 예상, 다음 발표일, 주식 수, ETF 보수·순자산, 대만달러 환율 → {티커: [(날짜, 항목, 값, 글)]}"""
+    back, out = {ysym(t): t for t in ticks}, {}
+    for x in yahoo("https://query1.finance.yahoo.com/v7/finance/quote", symbols=",".join([*back, "TWD=X"]), formatted="false")["quoteResponse"]["result"]:
+        if x["symbol"] == "TWD=X":
+            out["TWD=X"] = [(TODAY, "환율", float(x["regularMarketPrice"]), "")]
+            continue
+        rows = [(TODAY, n, float(x[k]), "") for n, k in (("예상 올해", "epsCurrentYear"), ("예상 내년", "epsForward"), ("발행 주식수", "impliedSharesOutstanding"),
+                                                         ("운용보수", "netExpenseRatio"), ("순자산", "netAssets")) if x.get(k) is not None]
+        nxt = x.get("earningsTimestampStart")
+        if nxt and sday(nxt) >= TODAY:
+            rows.append((sday(nxt), "다음 발표일", float(bool(x.get("isEarningsDateEstimate"))), ""))
+        out[back[x["symbol"]]] = rows
+    return out
+
+
+def val_fin(t):
+    """재무제표 여섯 장(손익·현금흐름·재무상태 × 분기·연도)을 1번에. 최근 분기가 비면 미국 증권거래위원회 숫자로 채움"""
+    want = {}
+    for k, (_, tags, _) in FIN.items():
+        for i, n in enumerate(tags):
+            for pre, end, per in (("annual", "12M", "연도"), ("quarterly", "3M", "분기")):
+                want[pre + n] = (per, k, 2 * i)
+                if n in CODE:
+                    want[f"{CODE[n]}_{end}"] = (per, k, 2 * i + 1)
+    s, got = ysym(t), {}
+    d = yahoo(f"{YH}/ws/fundamentals-timeseries/v1/finance/timeseries/{s}", symbol=s, type=",".join(want), period1=1483228800, period2=int(time.time()))
+    for x in d["timeseries"]["result"]:
+        for name in x.keys() & want.keys():
+            per, k, order = want[name]
+            for z in x[name] or []:
+                v = z and (z.get("reportedValue") or z.get("restatedValue"))
+                if v:
+                    got.setdefault((per, k, z["asOfDate"]), []).append((order, float(v["raw"])))
+    f = {k: min(v)[1] for k, v in got.items()}   # 이름이 여럿이면 앞 이름 먼저
+    qs = [d_ for per, _, d_ in f if per == "분기"]
+    if qs and t in CIK:
+        last = max(qs)
+        if ("분기", "순이익", last) not in f or ("분기", "자본", last) not in f:
+            miss = [k for k in FIN if ("분기", k, last) not in f]
+            f.update({("분기", k, last): v for k, v in (part(f"SEC {t}", val_sec, t, pd.Timestamp(last), miss) or {}).items()})
+    return [(d_, f"{per} {k}", v, "") for (per, k, d_), v in f.items()]
+
+
+def val_sec(t, end, miss):
+    """야후에 빈 분기 값(miss)을 미국 증권거래위원회 공시 숫자로 채움. 분기 값이 없는 항목은 누적 값에서 앞 누적 값을 뺌."""
+    if t not in CIK:
+        return {}
+    r = R.once("SEC", "GET", f"https://data.sec.gov/api/xbrl/companyfacts/CIK{CIK[t]:010d}.json", headers=UA)
+    G, out = r.json()["facts"].get("us-gaap", {}), {}
+    day = pd.Timestamp
+    span = lambda z: (day(z["end"]) - day(z["start"])).days   # noqa: E731
+    for k in miss:
+        for tag in FIN[k][2]:
+            z = [v for u in G.get(tag, {}).get("units", {}).values() for v in u]
+            now = [v for v in z if abs((day(v["end"]) - end).days) <= 8]
+            if not now:
+                continue
+            if FIN[k][0] == "s":
+                out[k] = now[-1]["val"]
+                break
+            q = [v for v in now if 80 <= span(v) <= 100]
+            if q:
+                out[k] = q[-1]["val"]
+                break
+            long = max(now, key=span)
+            before = [v for v in z if abs((day(v["start"]) - day(long["start"])).days) <= 3 and 80 <= span(long) - span(v) <= 100]
+            if before:
+                out[k] = long["val"] - before[-1]["val"]
+                break
+    if "설비투자" in out:
+        out["설비투자"] = -out["설비투자"]
+    return out
+
+
+def val_div(t):
+    """배당: 다섯 해 치 1번"""
+    d = yahoo(f"{YH}/v8/finance/chart/{ysym(t)}", range="5y", interval="3mo", events="div")
+    return [(sday(x["date"]), "주당배당", float(x["amount"]), "") for x in ((d["chart"]["result"][0].get("events") or {}).get("dividends") or {}).values()]
+
+
+def val_report(t):
+    """분기 예상과 발표 결과 (2번)"""
+    raw = lambda x: x.get("raw") if isinstance(x, dict) else x   # noqa: E731
+    d = yahoo(f"{YH}/v10/finance/quoteSummary/{ysym(t)}", modules="earningsTrend,earningsHistory,defaultKeyStatistics", formatted="false")["quoteSummary"]["result"][0]
+    out = []
+    for x in (d.get("earningsTrend") or {}).get("trend", []):
+        e = x.get("earningsEstimate") or {}
+        n = {"0q": "이번 분기", "+1q": "다음 분기", "0y": "올해", "+1y": "내년"}.get(x["period"])
+        if n and raw(e.get("avg")) is not None:
+            out.append((TODAY, f"예상 {n}", float(raw(e["avg"])), ""))
+        if x["period"] == "0y" and raw(e.get("yearAgoEps")) is not None:
+            out.append((TODAY, "예상 지난해", float(raw(e["yearAgoEps"])), ""))
+    end = raw((d.get("defaultKeyStatistics") or {}).get("lastFiscalYearEnd"))
+    if end:
+        out.append((sday(end), "회계연도 끝", 1.0, ""))
+    import yfinance as yf
+    D = R.lib("야후 재무", lambda: yf.Ticker(ysym(t)).get_earnings_dates(limit=16))
+    hist = [(sday(raw(h["quarter"])), raw(h.get("epsEstimate")), raw(h.get("epsActual"))) for h in (d.get("earningsHistory") or {}).get("history", []) if h.get("quarter")]
+    for i, r in (D[~D.index.duplicated()].iterrows() if D is not None else []):
+        day, est, act = str(i)[:10], r["EPS Estimate"], r["Reported EPS"]
+        if act != act and est == est and day < TODAY:   # 발표 결과가 비면 분기 결과 표에서, 같은 기준(예상이 거의 같음)일 때만 채움
+            act = next((float(a) for q, e, a in hist if 5 <= (pd.Timestamp(day) - pd.Timestamp(q)).days <= 75 and e and a is not None and abs(e - est) <= .05 * abs(est)), act)
+        out += [(day, n, float(v), "") for n, v in (("발표 예상", est), ("발표 이익", act)) if v == v]
+    return out
+
+
+def val_etf(t):
+    """미국 ETF 구성·업종·섹터 P/E (1번)"""
+    raw = lambda x: x.get("raw") if isinstance(x, dict) else x   # noqa: E731
+    h = yahoo(f"{YH}/v10/finance/quoteSummary/{t}", modules="topHoldings", formatted="false")["quoteSummary"]["result"][0]["topHoldings"]
+    out = [(TODAY, "구성", float(raw(x["holdingPercent"])) * 100, f"{x['holdingName']}|{x.get('symbol', '')}") for x in h.get("holdings") or []]
+    out += [(TODAY, "업종", float(raw(v)) * 100, k) for x in h.get("sectorWeightings") or [] for k, v in x.items() if raw(v) and raw(v) > .005]
+    eq = h.get("equityHoldings") or {}   # 야후는 거꾸로(이익 ÷ 주가) 줌
+    out += [(TODAY, n, 1 / float(raw(eq[k])), "") for n, k in (("섹터 P/E", "priceToEarnings"), ("섹터 P/B", "priceToBook")) if raw(eq.get(k))]
+    return out
+
+
+def val_naver(t):
+    """한국 ETF 구성·보수·배당: 네이버 증권 (야후에는 없음)"""
+    d = R.once("네이버", "GET", f"https://m.stock.naver.com/api/stock/{t}/etfAnalysis", headers=UA).json()
+    f = lambda v: float(str(v).strip("%").replace(",", ""))   # noqa: E731
+    out = [(TODAY, "구성", f(x["etfWeight"]), f"{x['itemName']}|{x['itemCode'] or ''}")
+           for x in d.get("etfTop10MajorConstituentAssets") or [] if x["etfWeight"] not in ("-", "", None)]
+    out += [(TODAY, n, f(v), "") for n, v in (("운용보수", d.get("totalFee")), ("배당수익률", (d.get("dividend") or {}).get("dividendYieldTtm")),
+                                              ("1년 배당", (d.get("dividend") or {}).get("dividendPerShareTtm"))) if v not in (None, "", "-")]
+    out.append((TODAY, "순자산", float("nan"), f"{d['marketValue']}원"))
+    return out
+
+
+def val_merge(old, new):
+    """새 줄을 옛 줄에 넣음. 재무·예상·발표·배당은 쌓고(같은 날짜는 새 값), 나머지(구성·보수·발표일 등)는 새 값으로 바꿈."""
+    if old is None or not len(old):
+        return new
+    grow = ("분기 ", "연도 ", "예상 ", "발표 ", "주당배당")
+    stack = new["항목"].str.startswith(grow)
+    a = set(zip(new["티커"][stack], new["항목"][stack], new["날짜"][stack]))
+    b = set(zip(new["티커"][~stack], new["항목"][~stack]))
+    keep = [(t, k, d) not in a and (t, k) not in b for t, k, d in zip(old["티커"], old["항목"], old["날짜"])]
+    return pd.concat([old[keep], new], ignore_index=True)
+
+
+def val_due(old, u):
+    """이번에 새로 받을 종목. 기업: 받은 뒤에 발표일이 지났거나, 발표했는데 새 분기 재무제표가 아직 비었으면 7일 뒤. ETF: 90일.
+    처음 보는 종목은 바로."""
+    x = old if old is not None else pd.DataFrame(columns=VCOLS)
+    last = lambda k: x[x["항목"] == k].groupby("티커")["날짜"].max().to_dict()   # noqa: E731
+    got, nxt, said, have = last("받은 날"), last("다음 발표일"), last("발표 이익"), last("분기 자본")
+    gap = lambda a, b: (pd.Timestamp(a) - pd.Timestamp(b)).days   # noqa: E731
+    out = []
+    for _, r in u.iterrows():
+        t = str(r["티커"])
+        if t not in got:
+            out.append(r)
+        elif r["구분"] == "ETF":
+            if gap(TODAY, got[t]) >= 90:
+                out.append(r)
+        elif got[t] <= nxt.get(t, "9999") < TODAY:
+            out.append(r)
+        elif gap(TODAY, got[t]) >= 7 and t in have and (gap(TODAY, have[t]) > 150 or gap(said.get(t, have[t]), have[t]) > 100):
+            out.append(r)
+    return out
+
+
+def values(u, names):
+    """밸류 센터 자료를 새로 받아 밸류_재무.parquet에 넣고 올림"""
+    CUR[0] = "야후 재무"
+    if VAL in SKIP:
+        raise R.Fail(f"{VAL}: 사본 맞추기에서 못 받아 이번엔 쓰지 않음")
+    old = pd.read_parquet(os.path.join(COPY, VAL)) if VAL in names else None
+    due, U = val_due(old, u), {str(r["티커"]): (r["번호"], r["기업이름"]) for _, r in u.iterrows()}   # 다음 발표일을 새로 적기 전에 고름
+    new, done = [], []
+    add = lambda t, rows: new.extend((*U.get(t, ("시장", "대만달러")), t, *x) for x in rows)   # noqa: E731
+    for t, rows in (part("밸류 한꺼번에", val_quotes, list(U)) or {}).items():
+        add(t, rows)
+    for r in due:
+        t, etf, kr = str(r["티커"]), r["구분"] == "ETF", r["시장"] == "한국"
+        asks = [val_naver] if etf and kr else [val_etf, val_div] if etf else [val_fin, val_report, val_div]
+        got = [part(f"밸류 {t}", f, t) for f in asks]
+        for rows in got:
+            add(t, rows or [])
+        if all(g is not None for g in got):   # 다 받은 종목만 받은 날을 적음 → 덜 받은 종목은 다음 실행 때 다시
+            add(t, [(TODAY, "받은 날", 1.0, "")])
+            done.append(t)
+    if not new:
+        raise R.Fail("받은 값 0줄 → 지난 값 그대로")
+    fresh = pd.DataFrame(new, columns=VCOLS).drop_duplicates(["티커", "항목", "날짜", "글"], keep="last")
+    df = val_merge(old, fresh).sort_values(["번호", "티커", "항목", "날짜"], kind="stable").reset_index(drop=True)
+    put_file(VAL, df)
+    names.add(VAL)
+    print(f"[밸류] 새로 받은 종목 {len(done)}개: {', '.join(done) or '없음 (발표한 기업 없음)'} (파일 전체 {len(df)}줄)", flush=True)
+
+
 # ---------------- DB 관리: 끝난 달·해 합치기 ----------------
 def merge_one(target, sources, names):
     """sources 파일들(+ 이미 있는 target)을 target 하나로: 올림 → 드라이브에서 다시 받아 줄 수·날짜 확인 → 그 뒤에 sources 휴지통.
@@ -782,6 +1030,7 @@ def main():
     part("시장 지표", lambda: save("시장", "시장지표_", market(lm), names))
     lv = last_dates("move_배당_", names)
     part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", move_rut(lv), names))
+    part("밸류 센터 자료", values, u, names)
     part("합치기", merge_all, names)
     fix_manifest()
     R.write_alerts("자료수집_", NOW)

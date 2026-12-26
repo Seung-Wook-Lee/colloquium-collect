@@ -3,3 +3,4 @@ pyarrow
 requests
 openpyxl
 cryptography
+yfinance==1.9.0
