@@ -119,16 +119,15 @@
     if (onHome()) return win("#c" + n, "tomsoo_c" + n);
     oCenter(n); title(); charts(); chartCenter(n); sortable(); valueChat(); industry();
   };
-  // 회의 원고(센터별 발언·질문)를 Meeting Room의 그 센터 보고서 위에 (12/4 의장 "이건 미팅룸에 넣으시죠")
-  const script = () => {
-    const S = D.meeting && D.meeting.script, c = D.reports.centers[REP];
-    const at = document.querySelector("#meet .pills");
-    if (!S || !c || !at || !S[String(c.no)]) return;
-    at.insertAdjacentHTML("afterend", S[String(c.no)]);
+  // 미팅 룸 (대표님 12/26 23:03 "이렇게 코딩하세요"): 뼈대의 Meeting Room 화면 위에 페르소나 대화방(page.room)을 덮어 보여 줌
+  const room = () => {
+    if (!D.meeting || !D.meeting.room || document.getElementById("room")) return;
+    document.body.insertAdjacentHTML("beforeend", D.meeting.room);
+    const m = document.querySelector("#room .msgs"); if (m) m.scrollTop = m.scrollHeight;
   };
   openMeet = function (i) {
     if (onHome()) return win("#m" + (i || 0), "tomsoo_meet");
-    oMeet(i); script(); title();
+    oMeet(i); room(); title();
   };
   home = function () {                     // 새 창에서 '닫기'는 창을 닫음
     if (window.opener && !window.opener.closed) { window.close(); return; }
@@ -136,20 +135,10 @@
   };
   // 주소(#c3, #m0)로 바로 열린 창은 닫기 단추가 새 동작을 쓰도록 다시 그림
   const h = location.hash;
-  // 첫 화면 Portfolio 판에서 종목을 누르면 #c3-티커 로 열림 → 차트 센터가 그 종목 보고서를 먼저 보여 줌 (대표님 12/18)
-  const hc = h.match(/^#c(\d)-(.+)$/);
-  if (hc) { window.__ccWant = decodeURIComponent(hc[2]); oCenter(+hc[1]); charts(); chartCenter(+hc[1]); sortable(); valueChat(); industry(); }
-  else if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); valueChat(); industry(); }
-  else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
-  else if (h === "#meet") { oMeet(0); script(); }
+  if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); valueChat(); industry(); }
+  else if (/^#m\d$/.test(h)) { oMeet(+h[2]); room(); }
+  else if (h === "#meet") { oMeet(0); room(); }
   title();
-  // 첫 화면 Portfolio 판: 단추로 포트폴리오 바꾸기, 종목 이름 누르면 새 창으로 차트 센터 그 종목
-  document.addEventListener("click", e => {
-    const b = e.target.closest("#home .pf .pft button[data-pf]");
-    if (b) { const pf = b.closest(".pf"); pf.querySelectorAll("[data-pf]").forEach(x => x.classList.toggle("on", x.dataset.pf === b.dataset.pf)); return; }
-    const t = e.target.closest("#home .pf li[data-t]");
-    if (t && !t.classList.contains("x")) win("#c3-" + encodeURIComponent(t.dataset.t), "tomsoo_c3_" + t.dataset.t);
-  });
   // 첫 화면 짜임은 page.home()이 다 만든다. 잠금 화면 뼈대가 따로 붙이는 'Meeting Room' 단추 줄(.links)은 첫 화면 판 안 Enter와 겹치므로 지움 (12/16).
   document.querySelectorAll(".links").forEach(x => x.remove());
 

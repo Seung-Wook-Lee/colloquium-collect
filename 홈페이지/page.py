@@ -3,12 +3,14 @@
 묶음(JSON): {made, meeting: {home, sections{"1".."4"}, figs[], bong[], script{}}, reports: {when, made, centers[{no,name,url,pages[png]}]}, ui: {css, js}}
 - 첫 화면(home): 센터 칸 다섯 개. 칸 제목은 잠금 화면이 "n. Market Center"처럼 붙이고, 모두 한 줄(대표님 01:33 "가운데만 2줄 거슬림").
 - 센터 화면(sections): 그래프는 그림(PNG)으로 넣음 — 인터넷 글꼴·그래프 프로그램이 안 열려도 늘 보이게.
-- Meeting Room(reports): 센터마다 그래프 그림을 한 장씩.
+- Meeting Room: 페르소나 다섯 명이 참여하는 대화방(room). 대화는 홈페이지/회의.json.
 """
 import base64
 import html
 import io
+import json
 import os
+import re
 
 import matplotlib
 matplotlib.use("Agg")
@@ -103,7 +105,6 @@ CSS = """
 # 센터끼리 또렷이 대비되게: 마켓 초록·밸류 빨강·차트 노랑·퀀트 보라 (대표님 12/22 01:00).
 CENTER = {"Market Center": ("#16a34a", "#4ade80"),
           "Value Center": ("#dc2626", "#f87171"), "Chart Center": ("#eab308", "#facc15"), "Quant Center": ("#a855f7", "#c084fc")}
-PERSONA = {"Chart Center": "#eab308", "News": "#0e7490", "Industry": "#4d7c0f"}   # 이름 쪽에 빨간색 쓰지 않음 (대표님 12/16 21:49)
 
 # 첫 화면 (대표님 12/16 06:05~06:19): 회사 이름만, 세 제목(Analysis Centers·Meeting Room·Personas)은 같은 크기,
 # 카드·판·명함·단추는 다크 모드, 센터 카드는 카드 안 위에서 센터 색 등이 비춤(위쪽 일직선 빛 띠 없음), 바탕은 한지(ui.css), 간격 넉넉하게.
@@ -113,7 +114,7 @@ HOME_CSS = """
 #home .made{font-size:.74rem;color:#78716c;margin:0 0 8px}
 #home .hlab{display:flex;align-items:baseline;gap:10px;margin:56px 0 20px}
 #home .hlab b{font:400 1.1rem 'Libre Baskerville',Georgia,serif;color:#1c1917}#home .hlab span{font-size:.74rem;color:#78716c}
-#home .hcols,#home .hpeople{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px}
+#home .hcols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px}#home .hpeople{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
 #home .hc{position:relative;display:flex;flex-direction:column;border-radius:16px;padding:24px 24px 22px;color:#fff;cursor:pointer;
   background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--a) 45%,#111a2c) 0%,#111a2c 70%);border:1px solid rgba(255,255,255,.06);
   box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s,box-shadow .15s}
@@ -126,21 +127,20 @@ HOME_CSS = """
 #home .hc .k{font-size:.68rem;color:#64748b;margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
 #home .hc .v{font-size:.84rem;font-weight:400;margin-top:6px;line-height:1.6}
 #home .hc .go{margin-top:auto;padding-top:16px;font-size:.74rem;font-weight:400;color:var(--a2)}
-#home .hroom{display:flex;justify-content:space-between;align-items:center;gap:16px;border-radius:16px;padding:22px 30px;background:#111a2c;color:#fff;
-  border:1px solid rgba(255,255,255,.06);box-shadow:0 16px 34px -12px rgba(28,25,23,.55)}
-#home .hroom .rs{font-size:.86rem;color:#94a3b8}#home .hroom .rs b{color:#f8fafc;margin-left:10px}
-#home .hroom button{background:#f8fafc!important;color:#0f172a!important;border:0!important;border-radius:999px!important;font:700 .86rem Inter,sans-serif!important;padding:11px 24px!important;cursor:pointer;white-space:nowrap;min-height:0!important}
-#home .pp{position:relative;border-radius:16px;padding:22px 24px;background:#111a2c;color:#fff;border:1px solid rgba(255,255,255,.06);box-shadow:0 16px 34px -12px rgba(28,25,23,.55)}
+#home .pp{position:relative;display:flex;gap:12px;align-items:center;border-radius:16px;padding:18px 16px 16px;background:#111a2c;color:#fff;border:1px solid rgba(255,255,255,.06);box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s}
 #home .pp.go{cursor:pointer}#home .pp.go:hover{transform:translateY(-3px)}
-#home .pp .mono{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 27px 'Noto Serif CJK JP','Noto Serif JP',serif;color:#fff;box-shadow:0 0 0 2px #111a2c,0 0 0 4px var(--pc)}
-#home .pp .tag{display:inline-block;margin-top:16px;font-size:.68rem;font-weight:700;color:var(--pc);border:1px solid color-mix(in srgb,var(--pc) 45%,transparent);border-radius:99px;padding:3px 10px}
-#home .pp .nm{font:700 1.15rem 'Noto Serif CJK JP','Noto Serif JP',serif;margin-top:10px}#home .pp .en{font:.74rem Georgia,serif;color:#94a3b8}
-#home .pp .today{font-size:.8rem;font-weight:700;margin-top:10px;line-height:1.5}#home .pp .today span{display:block;font-size:.68rem;font-weight:500;color:#64748b}
-#home .pp .op{position:absolute;right:20px;top:22px;font-size:.72rem;font-weight:600;color:var(--pc)}
-#home .pp.muted .nm,#home .pp.muted .today{color:#94a3b8}
+#home .pp .nm{font:700 1rem 'Noto Serif CJK JP','Noto Serif JP',serif}#home .pp .en{font-size:.72rem;color:#94a3b8}#home .pp .tag{font-size:.66rem;color:var(--pc);margin-top:4px}
+.fc{flex:none;border-radius:50%;overflow:hidden;background:#2a2f3a;box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--pc)}.fc img{width:100%;height:100%;object-fit:cover;display:block}
+#home .mr{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:28px;border-radius:18px;padding:22px 28px;color:#fff;cursor:pointer;background:#111a2c;box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s}
+#home .mr::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 120% at 0% 0%,rgba(77,124,15,.25),transparent 60%),radial-gradient(50% 120% at 100% 100%,rgba(14,116,144,.22),transparent 60%);pointer-events:none}
+#home .mr:hover{transform:translateY(-3px)}#home .mr .st{display:flex}#home .mr .st .fc{margin-left:-12px}#home .mr .st .fc:first-child{margin-left:0}
+#home .mr .la{position:relative;min-width:0}#home .mr .who{font-size:.74rem;color:#94a3b8}#home .mr .who b{color:#e2e8f0;font-weight:500;margin-right:8px}
+#home .mr .tx{margin-top:5px;font-size:.88rem;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#home .mr .gn{position:relative;display:flex;align-items:center;gap:16px;font-size:.74rem;color:#94a3b8;white-space:nowrap}#home .mr .gn i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80;display:inline-block;margin-right:6px}
+#home .mr .gn b{border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:9px 20px;color:#fff;font-weight:500}
 @media(max-width:1100px){#home .hcols,#home .hpeople{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}}
-@media(max-width:760px){#home .root{padding:26px 18px 48px}#home .root>h1{font-size:1.35rem!important}#home .pp .op{display:none}#home .hlab{margin:40px 0 16px}
-  #home .hcols{grid-template-columns:1fr;gap:18px}#home .hpeople{grid-template-columns:1fr 1fr;gap:14px}#home .hroom{padding:18px 20px}#home .hroom .rs b{display:block;margin:4px 0 0}}
+@media(max-width:760px){#home .root{padding:26px 18px 48px}#home .root>h1{font-size:1.35rem!important}#home .hlab{margin:40px 0 16px}
+  #home .hcols{grid-template-columns:1fr;gap:18px}#home .hpeople{grid-template-columns:1fr;gap:14px}#home .mr{grid-template-columns:1fr;gap:14px;padding:18px 20px}}
 """
 
 
@@ -154,28 +154,107 @@ def card(n, title, big, small, sub, rows):
             f"<div class='go'>Open ↗</div></div>")
 
 
-def person(k, name, en, role, line, grad, n=None):
-    """페르소나 명함 (다크). n이 있으면 누르면 그 센터 화면. 맡은 센터 색 = 얼굴 둘레·꼬리표."""
-    pc = next((c for key, c in PERSONA.items() if key in role), "#94a3b8")
-    tag, _, rest = role.partition(" · ")
-    go = f" go' data-open='{n}" if n else " muted"
-    today = f"<span>오늘</span>{esc(line)}" if n else f"<span>{esc(rest or line)}</span>"
-    op = "<div class='op'>Open ↗</div>" if n else ""
-    return (f"<div class='pp{go}' style='--pc:{pc}'><div class='mono' style='background:linear-gradient(135deg,{grad})'>{esc(k)}</div>"
-            f"<div class='tag'>{esc(tag)}</div><div class='nm'>{esc(name)}</div><div class='en'>{esc(en)}</div>"
-            f"<div class='today'>{today}</div>{op}</div>")
+# 페르소나 (대표님 12/26 23:00~23:03): 명함 다섯 장, 사진은 대표님이 주신 것(그림/인물), 직책 · 담당, 맨 끝은 이름 없이 Colloquium 대표.
+# 키: 명함 큰 글씨, 명함 작은 글씨, 직책, 담당, 테 색, 미팅 룸 이름
+PEOPLE = {"ran": ("堂島 蘭", "Dojima Ran", "부사장", "차트", "#eab308", "도지마 란(堂島 蘭) 부사장"),
+          "jin": ("陳價希", "Jin Gahee", "상무", "밸류", "#ef4444", "진가희(陳價希) 상무"),
+          "ye": ("葉知秋", "Ye Zhiqiu", "부장", "산업분석", "#84cc16", "예즈추(葉知秋) 부장"),
+          "son": ("숀 기자님", "Reporter Sean", "", "국제관계·뉴스", "#22d3ee", "숀 기자님"),
+          "ceo": ("Colloquium", "대표", "", "투자 책임자", "#e8e2d3", "대표님")}
+ORDER = ["ran", "jin", "ye", "son", "ceo"]
 
 
-def home(cards, staff=(), meet="", port=""):
-    """첫 화면 짜임을 여기 한 곳에서 다 만든다 (예전에는 ui.js가 나중에 뜯어고침)."""
+def face(k, size):
+    """대표님이 주신 사진(홈페이지/그림/인물/k.jpg)을 동그랗게. 테 색 = 그 사람 색."""
+    p = os.path.join(HERE, "그림", "인물", f"{k}.jpg")
+    src = "data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode() if os.path.exists(p) else ""
+    return f"<div class='fc' style='width:{size}px;height:{size}px;--pc:{PEOPLE[k][4]}'>" + (f"<img alt='' src='{src}'>" if src else "") + "</div>"
+
+
+def person(k, n=None):
+    """페르소나 명함 (다크). n이 있으면 누르면 그 화면."""
+    big, small, t, role, pc, _ = PEOPLE[k]
+    go = f" go' data-open='{n}" if n else ""
+    return (f"<div class='pp{go}' style='--pc:{pc}'>{face(k, 68)}<div><div class='nm'>{esc(big)}</div>"
+            f"<div class='en'>{esc(small)}</div><div class='tag'>{esc(t + ' · ' if t else '')}{esc(role)}</div></div></div>")
+
+
+def meeting():
+    """미팅 룸 대화(홈페이지/회의.json)를 읽음. 없으면 빈 대화."""
+    p = os.path.join(HERE, "회의.json")
+    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"day": "", "msgs": []}
+
+
+def panel(m):
+    """첫 화면 미팅 룸 판: 참여자 얼굴 · 마지막 말 · 참여자 수 · Enter (누르면 새 창)."""
+    last = next((x for x in reversed(m["msgs"]) if x["who"] != "ceo"), None)
+    who = f"<b>{esc(PEOPLE[last['who']][5])}</b>{esc(last.get('time', ''))}" if last else ""
+    li = re.search(r"<li>(.*?)</li>", last["html"], re.S) if last else None   # 첫째 줄(번호 글이면 1번)만
+    tx = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", li.group(1) if li else re.split(r"<(?:svg|div|br)", last["html"])[0])).strip() if last else ""
+    return (f"<div class='mr' onclick='openMeet()' role='button' tabindex='0'><div class='st'>{''.join(face(k, 46) for k in ORDER)}</div>"
+            f"<div class='la'><div class='who'>{who}</div><div class='tx'>{esc(tx)}</div></div>"
+            f"<div class='gn'><span><i></i>참여자 {len(ORDER)}명</span><b>Enter ↗</b></div></div>")
+
+
+ROOM_CSS = """
+#room{position:fixed;inset:0;z-index:50;background:#f5f1e8;padding:28px 40px;font:13px/1.7 Inter,'Noto Sans KR',system-ui,sans-serif;color:#1c1917}
+#room .rm{display:grid;grid-template-columns:250px minmax(0,1fr);height:100%;max-width:1320px;margin:0 auto;border-radius:20px;overflow:hidden;background:#fbf9f4;border:1px solid #e7e1d4;box-shadow:0 30px 60px -20px rgba(28,25,23,.45)}
+#room .fc{flex:none;border-radius:50%;overflow:hidden;background:#2a2f3a;box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--pc)}#room .fc img{width:100%;height:100%;object-fit:cover;display:block}
+#room .rail{background:#f3eee3;border-right:1px solid #e7e1d4;padding:22px 0}
+#room .rail h3{font:400 .95rem 'Libre Baskerville',Georgia,serif!important;margin:0 22px 2px!important;white-space:nowrap}#room .rail .c{font-size:.72rem;color:#64748b;margin:0 22px 18px}
+#room .mem{display:flex;align-items:center;gap:12px;padding:10px 22px}#room .mem b{display:block;font-weight:500;font-size:.84rem}#room .mem span{font-size:.7rem;color:#64748b}
+#room .main{display:flex;flex-direction:column;min-height:0}
+#room .top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 28px;border-bottom:1px solid #ece6da}#room .top b{font-weight:500}#room .top span{font-size:.74rem;color:#64748b;margin-left:auto}
+#room .top button{border:1px solid #d6cfbf;background:#fff;border-radius:999px;padding:5px 14px;font:inherit;font-size:.74rem;color:#1c1917;cursor:pointer}
+#room .msgs{flex:1;overflow:auto;padding:22px 28px}
+#room .day{display:flex;align-items:center;gap:12px;color:#64748b;font-size:.72rem;margin:4px 0 18px}#room .day::before,#room .day::after{content:"";flex:1;height:1px;background:#e7e1d4}
+#room .m{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;margin:0 0 20px}
+#room .m .hd{font-size:.78rem;color:#78716c;margin-bottom:6px}#room .m .hd b{color:#1c1917;font-weight:500;margin-right:8px}
+#room .m .hd s{text-decoration:none;color:var(--pc);border:1px solid color-mix(in srgb,var(--pc) 50%,transparent);border-radius:99px;padding:1px 8px;font-size:.66rem;margin-right:8px}
+#room .bd{background:#fff;border:1px solid #ece6da;box-shadow:0 2px 8px -4px rgba(28,25,23,.15);border-left:2px solid var(--pc);border-radius:4px 12px 12px 12px;padding:12px 16px;max-width:680px;line-height:1.85}
+#room .bd ol{margin:0;padding-left:18px}#room .bd .g{color:#1a8a4a}#room .bd .r{color:#d1291f}#room .bd .src{display:block;margin-top:6px;font-size:.7rem;color:#64748b}
+#room .bd img.pic{display:block;max-width:100%;border-radius:8px;margin-top:8px}
+#room .me{grid-template-columns:minmax(0,1fr)}#room .me .bd{margin-left:auto;background:#111a2c;color:#f8fafc;border:0;border-radius:12px 4px 12px 12px}#room .me .hd{text-align:right}
+#room .in{display:flex;gap:10px;align-items:center;margin:0 28px 22px;padding:10px 12px 10px 18px;border-radius:14px;background:#fff;border:1px solid #e7e1d4}
+#room .in input{flex:1;border:0;outline:0;background:transparent;font:inherit}#room .in button{border:0;border-radius:10px;background:#111a2c;color:#fff;padding:7px 16px;font:500 .8rem inherit;opacity:.5}
+@media(max-width:760px){#room{padding:0}#room .rm{grid-template-columns:1fr;border-radius:0}#room .rail{display:none}#room .msgs{padding:16px}#room .m{grid-template-columns:44px minmax(0,1fr)}#room .m.me{grid-template-columns:minmax(0,1fr)}#room .m .fc{width:44px!important;height:44px!important}#room .top{padding:12px 16px}#room .top b{display:none}#room .in{margin:0 12px 12px}}
+"""
+
+
+def room(m):
+    """미팅 룸 안 (Enter를 누르면 새 창으로): 왼쪽 참여자, 오른쪽 대화. 말풍선 안에 그래프·그림도 보임."""
+    mem = "".join(f"<div class='mem'>{face(k, 52)}<div><b>{esc(PEOPLE[k][5].split('(')[0] + (' ' + PEOPLE[k][2] if PEOPLE[k][2] else ''))}</b>"
+                  f"<span>{esc(PEOPLE[k][3])}</span></div></div>" for k in ["ceo"] + ORDER[:-1])
+    out = []
+    for x in m["msgs"]:
+        k, tm = x["who"], esc(x.get("time", ""))
+        pic = ""
+        if x.get("img") and os.path.exists(os.path.join(HERE, "그림", x["img"])):
+            ext = x["img"].rsplit(".", 1)[-1].lower().replace("jpg", "jpeg")
+            pic = f"<img class='pic' alt='' src='data:image/{ext};base64,{base64.b64encode(open(os.path.join(HERE, '그림', x['img']), 'rb').read()).decode()}'>"
+        if k == "ceo":
+            out.append(f"<div class='m me'><div><div class='hd'>대표님 · {tm}</div><div class='bd'>{x['html']}{pic}</div></div></div>")
+        else:
+            out.append(f"<div class='m' style='--pc:{PEOPLE[k][4]}'>{face(k, 64)}<div><div class='hd'><b>{esc(PEOPLE[k][5])}</b>"
+                       f"<s>{esc(PEOPLE[k][3])}</s>{tm}</div><div class='bd'>{x['html']}{pic}</div></div></div>")
+    day = m.get("day", "")
+    dd = pd.Timestamp(day) if day else None
+    dtxt = f"{dd.year}년 {dd.month}월 {dd.day}일" if dd is not None else ""
+    wk = "월화수목금토일"[dd.weekday()] + "요일" if dd is not None else ""
+    return (f"<style>{ROOM_CSS}</style><div id='room'><div class='rm'><aside class='rail'><h3>콜로키움_Colloquium</h3>"
+            f"<div class='c'>참여자 {len(ORDER)}명</div>{mem}</aside><section class='main'>"
+            f"<div class='top'><button class='close' onclick='home()'>Back</button><b>오늘의 미팅</b><span>{dtxt} {wk}</span></div>"
+            f"<div class='msgs'>{f'<div class=day>{dtxt}</div>' if dtxt else ''}{''.join(out)}</div>"
+            f"<div class='in'><input placeholder='준비 중입니다' disabled aria-label='보낼 말'><button disabled>보내기</button></div></section></div></div>")
+
+
+def home(cards, staff=(), panel_html=""):
+    """첫 화면 짜임을 여기 한 곳에서 다 만든다. 순서: 분석 센터 → 페르소나 → 미팅 룸 (대표님 12/26 22:28 "페르소나 밑에 미팅룸")."""
     lab = lambda en, ko: f"<div class='hlab'><b>{en}</b><span>{ko}</span></div>"   # noqa: E731
-    room = (f"<div class='hroom'><div class='rs'>오늘 회의<b>{esc(meet)}</b></div>"
-            f"<button onclick='openMeet()'>Enter ↗</button></div>")
     return (f"<style>{HOME_CSS}</style><div class='root'><h1>Studio Tom &amp; Soo</h1>"
             f"{lab('Analysis Centers', '분석 센터')}<div class='hcols'>{''.join(cards)}</div>"
-            f"{lab('Portfolio', '포트폴리오') if port else ''}{port}"
-            f"{lab('Meeting Room', '미팅 룸')}{room}"
-            f"{lab('Personas', '페르소나')}<div class='hpeople'>{''.join(staff)}</div></div>")
+            f"{lab('Personas', '페르소나')}<div class='hpeople'>{''.join(staff)}</div>"
+            f"{lab('Meeting Room', '미팅 룸')}{panel_html}</div>")
 
 
 BASE = None   # 자료 기준일 (build.main이 넣음)
