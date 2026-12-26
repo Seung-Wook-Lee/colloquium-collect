@@ -29,7 +29,6 @@ import page as P  # noqa: E402
 import 규칙 as R  # noqa: E402
 import ChartCenter  # noqa: E402
 import MarketCenter  # noqa: E402
-import Portfolio  # noqa: E402
 import QuantCenter  # noqa: E402
 import ValueCenter  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "페르소나", "차트분석", "도지마란"))
@@ -55,19 +54,6 @@ def lock_bytes(raw, pubkey_path):
     ek = pub.encrypt(key, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
     b = lambda x: base64.b64encode(x).decode()   # noqa: E731
     return {"key": b(ek), "iv": b(iv), "data": b(data)}
-
-
-WEEK = "월화수목금토일"
-
-
-def meet_at(now):
-    """첫 화면 Meeting Room에 적을 다음 회의 시각 — 회의는 매일 오전 10시·밤 10시 (프로젝트 지침 12번)."""
-    t = now.normalize() + pd.Timedelta(hours=10)
-    if now >= t:
-        t += pd.Timedelta(hours=12)
-    if now >= t:
-        t = now.normalize() + pd.Timedelta(days=1, hours=10)
-    return f"{t:%Y-%m-%d} ({WEEK[t.weekday()]}) {t:%H:%M}"
 
 
 def _child(name, run, ctx):
@@ -133,23 +119,22 @@ def main():
                 cards.append(r["card"])
                 if r.get("pages"):
                     pages.append(r["pages"])
-        pf = safe("포트폴리오", Portfolio.run, ctx)   # 첫 화면 Portfolio 판 (안 되면 그 판만 비움)
         bi = safe("도지마 란 BI", DojimaBI.run, ctx)   # 도지마 란 명함을 누르면 열리는 BI 화면 (안 되면 그 화면만 비움)
         if bi:
             sec[bi["key"]] = bi["section"]
         yz = safe("예즈추 산업분석", YeIndustry.run, ctx)   # 예즈추 명함을 누르면 열리는 보고 (안 되면 그 화면만 비움)
         if yz:
             sec[yz["key"]] = yz["section"]
-        # 첫 화면 페르소나 칸: 명함만 두고 내용 줄은 비움 (대표님 12/16 22:42). 도지마 란은 누르면 BI 화면 (대표님 12/24 22:17)
-        staff = [P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center", "", "#111111,#4b5563", n=6 if bi else None),
-                 P.person("葉", "葉知秋", "Ye Zhiqiu", "Industry Analysis", "", "#365314,#4d7c0f", n=7 if yz else None),
-                 P.person("孫", "손기자님", "Reporter Son", "News", "", "#0f3d4a,#0e7490")]
+        # 첫 화면 페르소나 명함 다섯 장 (대표님 12/26 23:00): 도지마 란은 누르면 BI 화면, 진가희는 밸류 센터, 예즈추는 산업분석 보고. 맨 끝은 Colloquium 대표
+        staff = [P.person("ran", n=6 if bi else None), P.person("jin", n=2 if "2" in sec else None),
+                 P.person("ye", n=7 if yz else None), P.person("son"), P.person("ceo")]
+        mt = P.meeting()   # 미팅 룸 대화 (홈페이지/회의.json)
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
         made = f"{NOW:%Y-%m-%d %H:%M}"
         payload = {"made": made,
-                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(sorted(cards, key=lambda c: (c.split("data-open='") + ["9"])[1][:1]), staff, meet_at(NOW), (pf or {}).get("home", "")), "sections": sec, "figs": [],
-                               "bong": [], "script": {}, "error": ""},
+                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(sorted(cards, key=lambda c: (c.split("data-open='") + ["9"])[1][:1]), staff, P.panel(mt)), "sections": sec, "figs": [],
+                               "bong": [], "script": {}, "error": "", "room": P.room(mt)},
                    "reports": {"when": f"{NOW:%Y-%m-%d} {'아침' if NOW.hour < 15 else '저녁'}", "made": made, "centers": pages},
                    "ui": ui}
         raw = gzip.compress(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())

@@ -1,0 +1,16 @@
+{
+ "_설명": "미팅 룸 대화. who = ran(도지마 란)·jin(진가희)·ye(예즈추)·son(숀 기자님)·ceo(대표님). html은 말풍선 안 글(그래프 그림 포함 가능), img는 홈페이지/그림 안 그림 파일 이름(말풍선 안에 보임).",
+ "day": "2026-12-26",
+ "msgs": [
+  {
+   "who": "ceo",
+   "time": "오후 10:20",
+   "html": "브로드컴, 지금 어떻게 봅니까?"
+  },
+  {
+   "who": "ye",
+   "time": "오후 10:20",
+   "html": "<ol><li>12월 24일 종가는 398.38달러로, 6월 2일 고점보다 <span class=\"r\">16.8% 낮습니다</span>.</li><li>대만 주문형 반도체 설계 회사 GUC의 11월 매출이 1년 전보다 <span class=\"g\">118.5%</span> 늘었습니다.</li><li>아마존·알파벳 주가가 1주 먼저 움직이는 경향이 있으나, 상관은 0.23~0.25로 약합니다.</li></ol><div style=\"margin-top:10px;background:#faf8f3;border-radius:8px;border:1px solid #efe9dd;padding:10px 10px 4px\"><div style=\"font-size:.72rem;color:#94a3b8;margin-bottom:2px\">대만 설계 회사 월 매출 증가율 (1년 전 대비, %)</div><svg viewBox=\"0 0 560 150\" style=\"width:100%;display:block\"><line x1=\"30\" x2=\"500\" y1=\"119.2\" y2=\"119.2\" stroke=\"#ebe5d8\"/><text x=\"25\" y=\"122.2\" font-size=\"9\" text-anchor=\"end\" fill=\"#64748b\">0</text><line x1=\"30\" x2=\"500\" y1=\"87.1\" y2=\"87.1\" stroke=\"#ebe5d8\"/><text x=\"25\" y=\"90.1\" font-size=\"9\" text-anchor=\"end\" fill=\"#64748b\">50</text><line x1=\"30\" x2=\"500\" y1=\"54.9\" y2=\"54.9\" stroke=\"#ebe5d8\"/><text x=\"25\" y=\"57.9\" font-size=\"9\" text-anchor=\"end\" fill=\"#64748b\">100</text><line x1=\"30\" x2=\"500\" y1=\"22.8\" y2=\"22.8\" stroke=\"#ebe5d8\"/><text x=\"25\" y=\"25.8\" font-size=\"9\" text-anchor=\"end\" fill=\"#64748b\">150</text><path d=\"M30.0,104.4L72.7,124.4L115.5,129.2L158.2,110.9L200.9,121.8L243.6,115.9L286.4,117.4L329.1,111.3L371.8,90.8L414.5,117.9L457.3,115.4L500.0,85.4\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"1.8\"/><text x=\"506.0\" y=\"89.4\" font-size=\"10\" fill=\"#94a3b8\">미디어텍</text><path d=\"M30.0,70.6L72.7,49.8L115.5,80.6L158.2,97.8L200.9,18.4L243.6,34.3L286.4,52.6L329.1,17.4L371.8,47.9L414.5,56.4L457.3,37.6L500.0,43.1\" fill=\"none\" stroke=\"#84cc16\" stroke-width=\"1.8\"/><text x=\"506.0\" y=\"47.1\" font-size=\"10\" fill=\"#84cc16\">GUC</text><text x=\"30.0\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">12월</text><text x=\"72.7\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">1월</text><text x=\"115.5\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">2월</text><text x=\"158.2\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">3월</text><text x=\"200.9\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">4월</text><text x=\"243.6\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">5월</text><text x=\"286.4\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">6월</text><text x=\"329.1\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">7월</text><text x=\"371.8\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">8월</text><text x=\"414.5\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">9월</text><text x=\"457.3\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">10월</text><text x=\"500.0\" y=\"146\" font-size=\"9\" text-anchor=\"middle\" fill=\"#64748b\">11월</text></svg></div><span class=\"src\">기준: 주가 12월 24일 · GUC 12월 7일 발표</span>"
+  }
+ ]
+}
