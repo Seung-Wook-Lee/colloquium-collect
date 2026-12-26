@@ -103,7 +103,7 @@ CSS = """
 # 센터끼리 또렷이 대비되게: 마켓 초록·밸류 빨강·차트 노랑·퀀트 보라 (대표님 12/22 01:00).
 CENTER = {"Market Center": ("#16a34a", "#4ade80"),
           "Value Center": ("#dc2626", "#f87171"), "Chart Center": ("#eab308", "#facc15"), "Quant Center": ("#a855f7", "#c084fc")}
-PERSONA = {"Chart Center": "#eab308", "News": "#0e7490"}   # 이름 쪽에 빨간색 쓰지 않음 (대표님 12/16 21:49)
+PERSONA = {"Chart Center": "#eab308", "News": "#0e7490", "Industry": "#4d7c0f"}   # 이름 쪽에 빨간색 쓰지 않음 (대표님 12/16 21:49)
 
 # 첫 화면 (대표님 12/16 06:05~06:19): 회사 이름만, 세 제목(Analysis Centers·Meeting Room·Personas)은 같은 크기,
 # 카드·판·명함·단추는 다크 모드, 센터 카드는 카드 안 위에서 센터 색 등이 비춤(위쪽 일직선 빛 띠 없음), 바탕은 한지(ui.css), 간격 넉넉하게.
@@ -193,7 +193,7 @@ def section(n, title, body, sub=None):
 def ui():
     d = os.path.join(HERE, "ui")
     r = lambda f: open(os.path.join(d, f), encoding="utf-8").read()   # noqa: E731
-    return {"css": r("ui.css"), "js": r("ui.js"), "chart": r("chart.js"), "chartcenter": r("chartcenter.js"), "lwc": r("lightweight-charts.js")}
+    return {"css": r("ui.css"), "js": r("ui.js"), "chart": r("chart.js"), "chartcenter": r("chartcenter.js"), "industry": r("industry.js"), "lwc": r("lightweight-charts.js")}
 
 
 UI_HOOK = ("<style id='ui-css'>{css}</style>"

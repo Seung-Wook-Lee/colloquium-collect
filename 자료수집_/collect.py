@@ -855,6 +855,133 @@ def values(u, names):
     print(f"[밸류] 새로 받은 종목 {len(done)}개: {', '.join(done) or '없음 (발표한 기업 없음)'} (파일 전체 {len(df)}줄)", flush=True)
 
 
+# ---------------- 예즈추 부장 산업분석 자료 (대표님 12/26 14:17): 저장된 마지막 날을 보고, 때가 된 것만 받음. 때가 아니면 바깥 요청 0번
+#   산업_보고.parquet  보고 글과 비교 주식 목록 (클로드가 씀, 코드는 읽기만)
+#   산업_가격.parquet  비교 주식 종가 (유니버스에 없는 것만). 마지막 주가가 7일 지나면 야후에 한꺼번에 1번
+#   산업_지표.parquet  아래 IND·대만 월 매출·빅테크 투자·받아 둔 주문
+IND_P, IND_V, IND_R = "산업_가격.parquet", "산업_지표.parquet", "산업_보고.parquet"
+# 번호: (이름, 출처, 몇 달 뒤, 며칠부터) — 어느 달 값이 그 달부터 몇 달 뒤 며칠에 나오는지
+IND = {"A35CNO": ("전기장비 새 주문", "FRED", 2, 3), "A33CNO": ("건설기계 새 주문", "FRED", 2, 3), "A33CUO": ("건설기계 수주 잔고", "FRED", 2, 3),
+       "CES2023800201": ("건설 인력", "FRED", 1, 3), "C30DC": ("데이터센터 건설비", "미국 통계국", 2, 1)}
+TWM = {"6669": "위윈", "3231": "위스트론", "2382": "콴타", "2376": "기가바이트", "8210": "첸브로", "2059": "킹슬라이드"}   # 대만 월 매출: 다음 달 11일부터
+BIG = ("MSFT", "GOOGL", "AMZN", "META")
+RPO = {"CAT": "캐터필러"}   # 받아 둔 주문: 새 분기 실적이 밸류_재무에 들어온 뒤
+
+
+def ind_due(last, asked, months, day):
+    """때가 됐나: 다음 달 값이 나올 날이 지났고, 물어본 지 3일이 지났으면"""
+    nxt = pd.Timestamp(last) + pd.DateOffset(months=1 + months, day=day)
+    return TODAY >= f"{nxt:%Y-%m-%d}" and (asked is None or (pd.Timestamp(TODAY) - pd.Timestamp(asked)).days >= 3)
+
+
+def ind_fred(sid, last):
+    since = f"{pd.Timestamp(last) - pd.DateOffset(months=6):%Y-%m-%d}"   # 지난 여섯 달은 고쳐 발표하므로 함께 덮어씀
+    r = R.once("FRED", "GET", "https://api.stlouisfed.org/fred/series/observations", timeout=(10, 20),
+               params={"series_id": sid, "api_key": os.environ["FRED_KEY"], "file_type": "json", "observation_start": since})
+    return [(sid, o["date"], float(o["value"])) for o in r.json()["observations"] if o["value"] != "."]
+
+
+def ind_c30(sid, last):
+    """미국 통계국 건설 지출 표(엑셀)의 'Data center' 칸"""
+    d = pd.read_excel(io.BytesIO(R.once("미국 통계국", "GET", "https://www.census.gov/construction/c30/xlsx/privsatime.xlsx", headers=UA).content), header=None)
+    top = next(i for i in d.index if d.iat[i, 0] == "Date")
+    col = next(c for c in d if str(d.at[top, c]).strip() == "Data center")
+    out = []
+    for m, v in zip(d.loc[top + 1:, 0], pd.to_numeric(d.loc[top + 1:, col], errors="coerce")):
+        day = pd.to_datetime(str(m)[:6], format="%b-%y", errors="coerce")
+        if day == day and v == v and day >= pd.Timestamp(last) - pd.DateOffset(months=6):
+            out.append((sid, f"{day:%Y-%m-%d}", float(v)))
+    return out
+
+
+def ind_tw():
+    """대만 증권거래소 공식 자료 1번에 전 회사: 그 달과 1년 전 같은 달 매출 (억 대만달러)"""
+    out = []
+    for x in R.once("대만 증권거래소", "GET", "https://openapi.twse.com.tw/v1/opendata/t187ap05_L", headers=UA).json():
+        if x["公司代號"] in TWM:
+            y, m = int(x["資料年月"][:-2]) + 1911, x["資料年月"][-2:]
+            out += [("TW" + x["公司代號"], f"{y - k}-{m}-01", float(x[c]) / 1e5) for k, c in ((0, "營業收入-當月營收"), (1, "營業收入-去年當月營收"))]
+    return out
+
+
+def ind_rpo(t):
+    r = R.once("SEC", "GET", f"https://data.sec.gov/api/xbrl/companyconcept/CIK{CIK[t]:010d}/us-gaap/RevenueRemainingPerformanceObligation.json", headers=UA)
+    return [(f"RPO_{t}", x["end"], x["val"] / 1e9) for x in r.json()["units"]["USD"]]
+
+
+def ind_values(names):
+    """월·분기 지표: 때가 된 것만 받아 산업_지표에 이어 붙임"""
+    old = read_copy(IND_V)
+    v = old[old["항목"] == "값"]
+    last, asked = v.groupby("티커")["날짜"].max().to_dict(), old[old["항목"] == "물어본 날"].set_index("티커")["날짜"].to_dict()
+    name = {**{k: x[0] for k, x in IND.items()}, **{"TW" + k: n for k, n in TWM.items()}, **{f"RPO_{t}": n for t, n in RPO.items()}, "빅테크": "빅테크 4곳 투자"}
+    new, ask = [], []
+
+    def get(key, src, fn, *a):
+        CUR[0] = src
+        rows = part(f"산업 {name.get(key, key)}", fn, *a)
+        if rows is not None:   # 안 된 것은 적지 않음 → 다음 실행 때 다시 물음
+            ask.append(key)
+            new.extend(rows)
+    for sid, (_, src, months, day) in IND.items():
+        if ind_due(last[sid], asked.get(sid), months, day):
+            get(sid, src, ind_fred if src == "FRED" else ind_c30, sid, last[sid])
+    if ind_due(min(last["TW" + k] for k in TWM), asked.get("대만"), 1, 11):
+        get("대만", "대만 증권거래소", ind_tw)
+    f = read_copy(VAL)
+    cap = f[(f["항목"] == "분기 설비투자") & f["티커"].isin(BIG)].pivot_table(index="날짜", columns="티커", values="값").reindex(columns=BIG).dropna()
+    new += [("빅테크", d, -x / 1e9) for d, x in cap.sum(axis=1).items() if d > last["빅테크"]]   # 밸류 센터가 이미 받은 값이라 요청 0번
+    for t in RPO:
+        k, q = f"RPO_{t}", f[(f["티커"] == t) & (f["항목"] == "분기 매출")]["날짜"].max()
+        if q > last[k] and (k not in asked or (pd.Timestamp(TODAY) - pd.Timestamp(asked[k])).days >= 3):
+            get(k, "SEC", ind_rpo, t)
+    if not new and not ask:
+        print("[산업] 지표: 새로 나온 것이 없어 받지 않음", flush=True)
+        return
+    rows = [("산업", name[t], t, d, "값", x) for t, d, x in new] + [("산업", name.get(k, k), k, TODAY, "물어본 날", 1.0) for k in ask]
+    ind_put(IND_V, old[~((old["항목"] == "물어본 날") & old["티커"].isin(ask))], rows, names)
+
+
+def ind_prices(u, names):
+    """비교 주식 종가: 마지막 주가가 7일 지났을 때만 야후에 한꺼번에 (20종목마다 1번)"""
+    CUR[0] = "야후 재무"
+    old, w = read_copy(IND_P), read_copy(IND_R)
+    want = {}
+    for g in w[w["항목"].str.startswith("주식 ")]["글"]:
+        t, n = g.split("|")[:2]
+        if t.split(".")[0] not in set(u["티커"].astype(str)):
+            want[t] = n
+    last = old.groupby("티커")["날짜"].max()
+    since = max(last[t] for t in want) if all(t in last for t in want) else "2024-12-31"   # 처음 보는 주식이 있으면 처음부터
+    gap = (pd.Timestamp(TODAY) - pd.Timestamp(since)).days
+    if gap < 7:
+        print(f"[산업] 비교 주식 {len(want)}개: 받은 지 7일이 안 되어 받지 않음", flush=True)
+        return
+    rng, rows, ts = next(r for n, r in ((25, "1mo"), (80, "3mo"), (350, "1y"), (9999, "5y")) if gap <= n), [], sorted(want)
+    for i in range(0, len(ts), 20):
+        for t, x in yahoo("https://query1.finance.yahoo.com/v8/finance/spark", symbols=",".join(ts[i:i + 20]), range=rng, interval="1d").items():
+            s = {sday(a): float(c) for a, c in zip(x["timestamp"], x["close"]) if c and sday(a) >= "2024-12-31"}
+            o = old[old["티커"] == t].set_index("날짜")["값"]
+            both = sorted(set(s) & set(o.index))[:-1]
+            k = pd.Series([s[d] / o[d] for d in both]).median() if both else 1.0
+            if abs(k - 1) > .2:   # 주식을 나누거나 합친 회사: 옛 가격을 새 기준으로 맞춤
+                old.loc[old["티커"] == t, "값"] *= k
+            rows += [("산업", want[t], t, d, "종가", c) for d, c in s.items()]
+    for t in set(ts) - {r[2] for r in rows}:
+        R.alert("야후 재무", f"산업 {want[t]}({t})", "빈 답")
+    ind_put(IND_P, old, rows, names)
+
+
+def ind_put(name, old, rows, names):
+    """옛 줄에 새 줄을 이어 붙임 (같은 티커·항목·날짜는 새 값)"""
+    if name in SKIP:
+        raise R.Fail(f"{name}: 사본 맞추기에서 못 받아 이번엔 쓰지 않음")
+    df = pd.concat([old, pd.DataFrame(rows, columns=COLS)]).drop_duplicates(["티커", "항목", "날짜"], keep="last")
+    put_file(name, df.sort_values(["티커", "항목", "날짜"]).reset_index(drop=True))
+    names.add(name)
+    print(f"[산업] {name}: 새로 받은 {len(rows)}줄 (전체 {len(df)}줄)", flush=True)
+
+
 # ---------------- DB 관리: 끝난 달·해 합치기 ----------------
 def merge_one(target, sources, names):
     """sources 파일들(+ 이미 있는 target)을 target 하나로: 올림 → 드라이브에서 다시 받아 줄 수·날짜 확인 → 그 뒤에 sources 휴지통.
@@ -1031,6 +1158,8 @@ def main():
     lv = last_dates("move_배당_", names)
     part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", move_rut(lv), names))
     part("밸류 센터 자료", values, u, names)
+    part("산업 비교 주식", ind_prices, u, names)
+    part("산업 지표", ind_values, names)
     part("합치기", merge_all, names)
     fix_manifest()
     R.write_alerts("자료수집_", NOW)

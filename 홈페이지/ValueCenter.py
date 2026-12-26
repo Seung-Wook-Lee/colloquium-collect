@@ -322,7 +322,7 @@ def earnings(B, won, y0, red):
         lab = [f"{x:%y}.{x.month}" for x in act.index]
         lab += [f"{x:%y}.{x.month}" for x in (nx, nx + pd.DateOffset(months=3))] if nx is not None else ["다음", "그다음"]
         out = bars("EPS, 분기", f"{money}, 발표한 달. 옅은 색은 분석가 예상", list(act) + fut, lab, f, len(act))
-        z = pd.concat([act, est], axis=1, keys="ae").dropna()
+        z = pd.concat([act, est], axis=1, keys=["a", "e"]).dropna()
         if len(z):
             k = int((z["a"] > z["e"]).sum())
             beat = (f"{k / len(z) * 100:.0f}% ({len(z)}번 중 {k}번)", f"지난 {len(z)}번 발표에서 예상을 넘은 비율")
