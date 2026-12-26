@@ -34,6 +34,12 @@
     if (!window.chartCenterDraw) new Function(D.ui.chartcenter)();
     el.dataset.on = 1; window.chartCenterDraw(el, JSON.parse(dd.textContent));
   };
+  // 예즈추 부장 산업분석 보고: 그래프는 ui/industry.js (대표님 12/26)
+  const industry = () => {
+    const el = document.querySelector("#center .yz"); if (!el || el.dataset.on) return;
+    if (!window.industryDraw) new Function(D.ui.industry)();
+    el.dataset.on = 1; window.industryDraw(el);
+  };
   // 표 정렬 (대표님 12/15 15:45 "솔팅이 되어야지"): 머리 칸을 누르면 큰 값부터, 한 번 더 누르면 작은 값부터. 빈 칸(—)은 늘 맨 아래
   const sortable = () => document.querySelectorAll("table.t:not([data-s])").forEach(t => {
     t.dataset.s = 1;
@@ -111,7 +117,7 @@
   };
   openCenter = function (n) {             // 첫 화면에서 누르면 새 창, 그 창 안에서는 그대로
     if (onHome()) return win("#c" + n, "tomsoo_c" + n);
-    oCenter(n); title(); charts(); chartCenter(n); sortable(); valueChat();
+    oCenter(n); title(); charts(); chartCenter(n); sortable(); valueChat(); industry();
   };
   // 회의 원고(센터별 발언·질문)를 Meeting Room의 그 센터 보고서 위에 (12/4 의장 "이건 미팅룸에 넣으시죠")
   const script = () => {
@@ -132,8 +138,8 @@
   const h = location.hash;
   // 첫 화면 Portfolio 판에서 종목을 누르면 #c3-티커 로 열림 → 차트 센터가 그 종목 보고서를 먼저 보여 줌 (대표님 12/18)
   const hc = h.match(/^#c(\d)-(.+)$/);
-  if (hc) { window.__ccWant = decodeURIComponent(hc[2]); oCenter(+hc[1]); charts(); chartCenter(+hc[1]); sortable(); valueChat(); }
-  else if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); valueChat(); }
+  if (hc) { window.__ccWant = decodeURIComponent(hc[2]); oCenter(+hc[1]); charts(); chartCenter(+hc[1]); sortable(); valueChat(); industry(); }
+  else if (/^#c\d$/.test(h)) { oCenter(+h[2]); charts(); chartCenter(+h[2]); sortable(); valueChat(); industry(); }
   else if (/^#m\d$/.test(h)) { oMeet(+h[2]); script(); }
   else if (h === "#meet") { oMeet(0); script(); }
   title();

@@ -34,6 +34,8 @@ import QuantCenter  # noqa: E402
 import ValueCenter  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "페르소나", "차트분석", "도지마란"))
 import bi as DojimaBI  # noqa: E402   도지마 란 BI (대표님 12/24 22:17)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "페르소나", "산업분석", "예즈추"))
+import 보고 as YeIndustry  # noqa: E402   예즈추 부장 산업분석 보고 (대표님 12/26)
 from 공용 import COPY, MISS, NOW, PUT, WARN, load, safe, wide  # noqa: E402
 
 # 블록 순서 = 화면 순서: 시장 → 기업 가치 → 차트 → 퀀트 (수급 센터는 마켓 센터로 합치고 지움, 대표님 12/20 23:37). 하나를 빼거나 고쳐도 나머지는 그대로.
@@ -135,8 +137,12 @@ def main():
         bi = safe("도지마 란 BI", DojimaBI.run, ctx)   # 도지마 란 명함을 누르면 열리는 BI 화면 (안 되면 그 화면만 비움)
         if bi:
             sec[bi["key"]] = bi["section"]
+        yz = safe("예즈추 산업분석", YeIndustry.run, ctx)   # 예즈추 명함을 누르면 열리는 보고 (안 되면 그 화면만 비움)
+        if yz:
+            sec[yz["key"]] = yz["section"]
         # 첫 화면 페르소나 칸: 명함만 두고 내용 줄은 비움 (대표님 12/16 22:42). 도지마 란은 누르면 BI 화면 (대표님 12/24 22:17)
         staff = [P.person("蘭", "堂島 蘭", "Dojima Ran", "Chart Center", "", "#111111,#4b5563", n=6 if bi else None),
+                 P.person("葉", "葉知秋", "Ye Zhiqiu", "Industry Analysis", "", "#365314,#4d7c0f", n=7 if yz else None),
                  P.person("孫", "손기자님", "Reporter Son", "News", "", "#0f3d4a,#0e7490")]
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()

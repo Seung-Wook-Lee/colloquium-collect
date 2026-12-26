@@ -402,3 +402,52 @@ body{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/
 .bar button.close,button.close{min-height:0;display:inline-flex;align-items:center;gap:7px;padding:6px 14px 6px 11px;border:1px solid #d5d9de;border-radius:999px;background:#fff;color:#374151;font-size:13px;font-weight:400;cursor:pointer}
 .bar button.close:hover,button.close:hover{border-color:#0b5a35;color:#0b5a35}
 button.close svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+/* 예즈추 부장 산업분석 보고 (대표님 12/26) */
+#center .yz{max-width:1080px;margin:0 auto;color:#23241f;font-size:13.5px;line-height:1.7;word-break:keep-all}
+#center .yz h1{font-size:19px;font-weight:600;margin:0}
+#center .yz .by,#center .yz .sub,#center .yz .src,#center .yz .m{color:#6b6c66;font-size:12px}
+#center .yz .by{margin:2px 0 18px}
+#center .yz section{background:#fff;border:1px solid #e4e4df;border-radius:12px;padding:18px 20px;margin:0 0 14px}
+#center .yz h2{font-size:15px;font-weight:600;margin:0 0 8px}
+#center .yz h4{font-size:13.5px;font-weight:600;margin:0 0 6px;color:inherit}
+#center .yz h2~h4{margin:18px 0 4px}
+#center .yz p{margin:0 0 6px;text-wrap:pretty}
+#center .yz p b,#center .yz .rd b{font-weight:600}
+#center .yz .g{color:#1c7a45}
+#center .yz .r{color:#c0392b}
+#center .yz .no{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#2b2c28;color:#fff;font-style:normal;font-size:9px;font-weight:600;line-height:1;margin-right:7px;vertical-align:1px;flex:none}
+#center .yz table{border-collapse:collapse;width:100%;font-size:12.5px}
+#center .yz th{font-weight:500;color:#6b6c66;text-align:left;font-size:11.5px;background:none}
+#center .yz td,#center .yz th{padding:6px 10px 6px 0;border:0;border-bottom:1px solid #e4e4df;vertical-align:top}
+#center .yz td:first-child{white-space:nowrap}
+#center .yz .n{text-align:right;padding-right:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#center .yz .scroll{overflow-x:auto}
+#center .yz .st{margin-top:14px}
+#center .yz .key{display:flex;gap:18px;font-size:11.5px;color:#6b6c66;margin:6px 0}
+#center .yz .key i{display:inline-block;width:16px;height:2px;vertical-align:middle;margin-right:6px;background:#2b2c28}
+#center .yz .key i.b{background:#a9aaa3}
+#center .yz .sm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 26px;margin-top:22px}
+#center .yz .sm h4{font-size:12.5px;margin:0}
+#center .yz .sm h4 span{font-weight:400;color:#6b6c66;margin-left:6px}
+#center .yz .cr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 34px;margin:6px 0 12px}
+#center .yz .it{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:6px 34px;padding:20px 0;border-top:1px solid #e4e4df}
+#center .yz .it.w{display:block}
+#center .yz h2+.it{border-top:0;padding-top:8px}
+#center .yz .it:last-child{padding-bottom:2px}
+#center .yz .it h4{display:flex;align-items:center;margin:0 0 6px}
+#center .yz .rd{min-height:20px;font-size:11.5px;line-height:20px;color:#6b6c66;font-variant-numeric:tabular-nums}
+#center .yz .rd b{color:#23241f;margin-left:3px}
+#center .yz .rd span{margin-left:12px;white-space:nowrap}
+#center .yz svg{display:block;width:100%;overflow:visible}
+#center .yz svg text{fill:#6b6c66;font-size:11px}
+#center .yz .src a{color:inherit}
+#center .yz nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+#center .yz nav button{min-height:0;border:1px solid #d5d9de;border-radius:999px;background:#fff;color:#374151;font-size:12.5px;font-weight:400;padding:5px 14px;cursor:pointer}
+#center .yz nav button.on{background:#2b2c28;border-color:#2b2c28;color:#fff}
+@media(max-width:760px){
+#center .yz section{padding:15px 14px}
+#center .yz .sm,#center .yz .cr,#center .yz .it{grid-template-columns:minmax(0,1fr)}
+#center .yz td,#center .yz th{padding-right:8px}
+#center .yz .n{padding-right:10px}
+#center .yz .st td:nth-child(2),#center .yz .st th:nth-child(2),#center .yz .ix td:nth-child(2),#center .yz .ix th:nth-child(2){display:none}
+}

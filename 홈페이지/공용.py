@@ -55,7 +55,7 @@ def load():
     """사본 전체 → L(긴 표: 가격·시장·MOVE·배당·수급), F(기업자료_ 분기 재무), U(유니버스50)"""
     parts, fin = [], []
     for name in sorted(os.listdir(COPY)):
-        if not name.endswith(".parquet") or name.startswith(("유니버스", "밸류_")):
+        if not name.endswith(".parquet") or name.startswith(("유니버스", "밸류_", "산업_")):
             continue
         d = pd.read_parquet(os.path.join(COPY, name))
         (fin if name.startswith("기업자료_") else parts).append(d)
