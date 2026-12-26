@@ -7,6 +7,7 @@
 빨라짐 = 석 달 평균의 1년 전 대비 증가율이 앞 달보다 높음. 주가 고점·저점 = 닷새 평균의 최근 1년 최고와 그 뒤 최저.
 나오는 것: {"key": "7", "section"} (첫 화면 예즈추 명함을 누르면 열림)
 """
+import base64
 import html
 import json
 import os
@@ -180,9 +181,18 @@ def run(ctx, copy="사본"):
     for tk in W.sort_values("번호")["티커"].unique():
         w = W[W["티커"] == tk]
         r = Report(tk, w[w["날짜"] == w["날짜"].max()], price, ind)   # 가장 최근에 쓴 보고
-        done.append((r.name, r.html(), r.charts))
-    tabs = "".join(f"<button data-i='{i}'{' class=on' if not i else ''}>{esc(n)}</button>" for i, (n, _, _) in enumerate(done)) if len(done) > 1 else ""
-    js = json.dumps([c for _, _, c in done], ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    pages = "".join(f"<div class='pg'{' hidden' if i else ''}>{h}</div>" for i, (_, h, _) in enumerate(done))
-    print(f"[예즈추] 보고 {len(done)}개: {', '.join(n for n, _, _ in done)}", flush=True)
-    return {"key": "7", "section": f"<div class='yz'>{f'<nav>{tabs}</nav>' if tabs else ''}{pages}<script type='application/json' class='yzd'>{js}</script></div>"}
+        done.append((r.name, tk, r.html(), r.charts))
+    here = os.path.dirname(os.path.abspath(__file__))   # 시안 보고서 (대표님 12/26 23:42 "기업 보고서들을 모두 올려, 클릭하면 대화형"): 숫자·그래프는 쓴 날 그대로
+    items = [{"n": n, "t": t, "a": [], "p": i} for i, (n, t, _, _) in enumerate(done)]
+    for x in json.load(open(os.path.join(here, "보고서", "목록.json"), encoding="utf-8")):
+        f = os.path.join(here, "보고서", f"{x['n']}.html")
+        if os.path.exists(f):
+            items.append({**x, "h": open(f, encoding="utf-8").read()})
+    face = os.path.join(os.path.dirname(os.path.dirname(here)), "..", "홈페이지", "그림", "인물", "ye.jpg")
+    face = "data:image/jpeg;base64," + base64.b64encode(open(face, "rb").read()).decode() if os.path.exists(face) else ""
+    js = json.dumps([c for _, _, _, c in done], ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    lst = json.dumps({"face": face, "items": items}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    pages = "".join(f"<div class='pg' hidden>{h}</div>" for _, _, h, _ in done)
+    print(f"[예즈추] 보고 {len(items)}개: {', '.join(x['n'] for x in items)}", flush=True)
+    return {"key": "7", "section": f"<div class='yz'><div class='log'></div>{pages}<script type='application/json' class='yzd'>{js}</script>"
+                                   f"<script type='application/json' class='yzl'>{lst}</script></div>"}
