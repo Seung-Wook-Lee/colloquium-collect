@@ -870,7 +870,7 @@ RPO = {"CAT": "캐터필러"}   # 받아 둔 주문: 새 분기 실적이 밸류
 EU = {"300439": "아일랜드 살빼는 약 완제품 수출", "293719": "아일랜드 호르몬 원료 수출"}   # 유럽 통계청 Comext: 두 달 뒤 20일부터, 1번에 모두
 EU_TO = {"WORLD": "전체", "US": "미국", "GB": "영국", "DE": "독일", "IT": "이탈리아", "FR": "프랑스", "BE": "벨기에", "ES": "스페인",
          "AU": "호주", "GR": "그리스", "PT": "포르투갈", "CZ": "체코", "KR": "한국", "JP": "일본"}
-GT = {"KR": "마운자로|위고비", "JP": "マンジャロ|ウゴービ", "US": "Mounjaro|Zepbound|Wegovy|Foundayo"}   # 구글 트렌드 검색량: 7일마다 나라마다 1번 (100 기준은 한 나라 검색어끼리 같음)
+GT = (("KR", "마운자로"), ("JP", "マンジャロ"), ("US", "Zepbound"), ("US", "Foundayo"))   # 구글 트렌드 검색량: 네 검색어를 한 번에, 1주일에 딱 1번 (대표님 12/26 16:41)
 FINQ = ("LLY",)   # 분기 매출·영업이익률 (SEC 공시 1번): 분기 끝나고 넉 달째 1일부터
 MD = {"MD_LLY": ("일라이릴리 처방", ("MOUNJ%", "ZEPBO%", "FOUNDA%")), "MD_NVO": ("노보 노디스크 처방", ("WEGOV%", "OZEMP%"))}   # 미국 메디케이드 분기 처방
 
@@ -934,17 +934,13 @@ def ind_eu(last):
     return out
 
 
-def ind_gt(cc):
-    """구글 트렌드 검색량 (주마다, 5년 중 가장 많았던 주 = 100). 받을 때마다 100 기준이 바뀌어 5년치를 통째로 덮어씀"""
-    from pytrends.request import TrendReq
-    kw = GT[cc].split("|")
-
-    def get():
-        t = TrendReq(hl="ko-KR", tz=-540, timeout=(10, 30), retries=0)
-        t.build_payload(kw, timeframe="today 5-y", geo=cc)
-        return t.interest_over_time()
-    d = R.lib("구글 트렌드", get)
-    return [(f"GT_{cc}_{k}", f"{i:%Y-%m-%d}", float(v)) for k in kw for i, v in d[k].items()]
+def ind_gt():
+    """구글 트렌드 검색량 (주마다, 네 검색어를 함께 물어 그중 5년 동안 가장 많았던 주 = 100). trendspy 1번 = 구글 요청 2번(받는 열쇠·자료), 다시 묻지 않음.
+    받을 때마다 100 기준이 바뀌어 5년치를 통째로 덮어씀"""
+    from trendspy import Trends
+    d = R.lib("구글 트렌드", lambda: Trends(language="ko", tzs=-540, request_delay=0, max_retries=1).interest_over_time(
+        [k for _, k in GT], timeframe="today 5-y", geo=[c for c, _ in GT]))
+    return [(f"GT_{c}_{k}", f"{i:%Y-%m-%d}", float(v)) for c, k in GT for i, v in d[k].items()]
 
 
 def ind_md(last):
@@ -1010,7 +1006,7 @@ def ind_values(names):
     last, asked = v.groupby("티커")["날짜"].max().to_dict(), old[old["항목"] == "물어본 날"].set_index("티커")["날짜"].to_dict()
     name = {**{k: x[0] for k, x in IND.items()}, **{"TW" + k: n for k, n in TWM.items()}, **{f"RPO_{t}": n for t, n in RPO.items()}, "빅테크": "빅테크 4곳 투자",
             **{f"IE{p}_{c}": f"{n} {k}" for p, n in EU.items() for c, k in EU_TO.items()}, **{f"IE293719_{c}_KG": f"아일랜드 호르몬 원료 무게 {k}" for c, k in EU_TO.items()},
-            **{f"GT_{c}_{k}": f"구글 검색량 {k}" for c, x in GT.items() for k in x.split("|")}, **{k: x[0] for k, x in MD.items()},
+            **{f"GT_{c}_{k}": f"구글 검색량 {k}" for c, k in GT}, **{k: x[0] for k, x in MD.items()},
             **{f"Q_{t}_{k}": f"분기 {k}" for t in FINQ for k in ("매출", "이익률")}}
     new, ask = [], []
 
@@ -1034,9 +1030,10 @@ def ind_values(names):
             get(k, "SEC", ind_rpo, t)
     if ind_due(last["IE300439_WORLD"], asked.get("유럽 통계청"), 2, 20):
         get("유럽 통계청", "유럽 통계청", ind_eu, last["IE300439_WORLD"])
-    for cc in GT:
-        if asked.get(f"GT_{cc}") is None or (pd.Timestamp(TODAY) - pd.Timestamp(asked[f"GT_{cc}"])).days >= 7:
-            get(f"GT_{cc}", "구글 트렌드", ind_gt, cc)
+    if asked.get("구글 트렌드") is None or (pd.Timestamp(TODAY) - pd.Timestamp(asked["구글 트렌드"])).days >= 7:
+        CUR[0] = "구글 트렌드"
+        new.extend(part("산업 구글 검색량", ind_gt) or [])
+        ask.append("구글 트렌드")   # 막혀도 물어본 날을 적어 그 주에는 다시 묻지 않음 (대표님 12/26 16:41 "막혀도 하지마")
     for t in FINQ:
         if ind_due(last[f"Q_{t}_매출"], asked.get(f"Q_{t}"), 4, 1):
             get(f"Q_{t}", "SEC", ind_finq, t)
