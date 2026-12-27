@@ -323,7 +323,8 @@ def quant_store(U, Cl, Vo, F):
             have = {name}
     C = Cl.iloc[-KEEP:]   # 당일 계산에 필요한 기간만 (1000일선 + 12개월)
     V = Vo.reindex(C.index)
-    H, miss = compute(U, C, V, F, since=C.index[-2])
+    since = min((C[i].dropna().index[-2] for i in IDX.values() if i in C), default=C.index[-2])   # 두 시장 지수의 마지막 거래일부터 (휴장일에 환율 한 줄만 있어도 비지 않게)
+    H, miss = compute(U, C, V, F, since=since)
     H = H[H["날짜"] == H.groupby("티커")["날짜"].transform("max")] if len(H) else H   # 종목마다 마지막 거래일
     MISS.extend(miss)
     cap = len(U) * len(NAMES)   # 올릴 줄 수 한도: 종목 수 × 공식 수 (대표님 12/14 05:46 "또 70만줄 돌아가지 않게")

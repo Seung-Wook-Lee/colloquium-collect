@@ -176,7 +176,7 @@ def run(ctx, copy="사본"):
     W, V, X = rd("산업_보고.parquet"), rd("산업_지표.parquet"), rd("산업_가격.parquet")
     ind = {t: g.set_index("날짜")["값"].sort_index() for t, g in V[V["항목"] == "값"].groupby("티커")}
     px = {t: g.set_index("날짜")["값"].sort_index() for t, g in X.groupby("티커")}
-    price = lambda t: px[t] if t in px else ctx["Cl"][t.split(".")[0]].dropna()   # noqa: E731
+    price = lambda t: ctx["Cl"][t.split(".")[0]].dropna() if t.split(".")[0] in ctx["Cl"] else px[t]   # noqa: E731  유니버스에 있으면 매일 받는 가격을 먼저
     done = []
     for tk in W.sort_values("번호")["티커"].unique():
         w = W[W["티커"] == tk]
