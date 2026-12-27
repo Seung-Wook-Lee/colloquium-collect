@@ -22,25 +22,27 @@ NAMES = {"SPYM": "S&P500|SPY,에센피", "QQQM": "나스닥100|QQQ,나스닥", "
          "SPCX": "스페이스X|SpaceX,스페이스엑스", "ANT": "앤트로픽|Anthropic", "SNOW": "스노우플레이크|Snowflake", "ORCL": "오라클|Oracle",
          "JPM": "JP모건|JPMorgan,제이피모건", "BLK": "블랙록|BlackRock", "MA": "마스터카드|Mastercard", "CB": "처브|Chubb",
          "JNJ": "존슨앤드존슨|존슨앤존슨,Johnson", "LLY": "일라이 릴리|릴리,Lilly", "KO": "코카콜라|Coca-Cola,코크", "WMT": "월마트|Walmart",
-         "HLT": "힐튼|Hilton", "CCL": "카니발|Carnival", "CAT": "캐터필러|Caterpillar", "NEE": "넥스트에라 에너지|NextEra,넥스트에라",
+         "HLT": "힐튼|Hilton", "CCL": "카니발|Carnival", "CAT": "캐터필러|Caterpillar",
+         "ANET": "아리스타 네트웍스|Arista,아리스타", "CSCO": "시스코|Cisco", "BE": "블룸에너지|Bloom",
+         "V": "비자|Visa", "GS": "골드만삭스|Goldman,골드만", "RCL": "로얄캐리비안|Royal Caribbean,로열캐리비안", "CVX": "쉐브론|Chevron,셰브론", "RTX": "RTX|레이시온", "MAR": "메리어트|Marriott",
          "0072R0": "TIGER KRX금현물|금현물", "455850": "SOL AI반도체소부장|소부장", "463250": "TIGER K방산&우주|방산", "434730": "HANARO 원자력iSelect|원자력",
          "466920": "SOL 조선TOP3플러스|조선", "305720": "KODEX 2차전지산업|2차전지", "005930": "삼성전자|삼전", "000660": "SK하이닉스|하이닉스",
          "316140": "우리금융지주|우리금융", "138040": "메리츠금융지주|메리츠", "278470": "에이피알|APR"}
 # 견줄 섹터 ETF (GICS)
-SECTOR = {t: k for k, v in {"XLK": "NVDA AVGO MRVL MU TSM MSFT AAPL PLTR SNOW ORCL ANT", "XLC": "GOOGL META", "XLY": "AMZN TSLA HLT CCL", "XLP": "KO WMT",
-                            "XLV": "JNJ LLY", "XLF": "JPM BLK MA CB", "XLI": "SPCX CAT", "XLU": "NEE"}.items() for t in v.split()}
-BANK = {"JPM", "CB", "105560", "316140", "138040"}   # 은행·보험: EV/EBITDA·유동비율·이자보상배율이 맞지 않아 뺌
+SECTOR = {t: k for k, v in {"XLK": "NVDA AVGO MRVL MU TSM MSFT AAPL PLTR SNOW ORCL ANT ANET CSCO", "XLC": "GOOGL META", "XLY": "AMZN TSLA HLT CCL RCL MAR", "XLP": "KO WMT",
+                            "XLV": "JNJ LLY", "XLF": "JPM BLK MA CB V GS", "XLI": "SPCX CAT BE RTX", "XLE": "CVX"}.items() for t in v.split()}
+BANK = {"JPM", "GS", "CB", "105560", "316140", "138040"}   # 은행·보험: EV/EBITDA·유동비율·이자보상배율이 맞지 않아 뺌
 GOLD = "0072R0"
 # 기업마다 먼저 볼 지표 (붉은 글씨)
 RED = {t: set(k.split(",")) for k, v in {
-    "Forward P/E,PEG,Operating Margin,EPS Growth": "NVDA AVGO MRVL TSM", "Forward P/E,P/B,Operating Margin": "MU 005930 000660",
+    "Forward P/E,PEG,Operating Margin,EPS Growth": "NVDA AVGO MRVL TSM ANET", "Forward P/E,P/B,Operating Margin": "MU 005930 000660",
     "P/B,Operating Margin,EPS Growth": "009150 006400", "Forward P/E,PEG,FCF Margin,EPS Growth": "MSFT GOOGL META AAPL AMZN",
     "Forward P/E,Revenue Growth,Debt to Equity": "ORCL", "Revenue Growth,FCF Margin": "PLTR SNOW ANT SPCX",
-    "Forward P/E,Operating Margin,Revenue Growth": "TSLA 003230 278470", "P/B,ROE,Dividend Yield": "JPM 105560 316140 138040", "P/B,ROE": "CB",
-    "Forward P/E,Operating Margin,EPS Growth": "BLK MA", "Forward P/E,EV/EBITDA,EPS Growth": "LLY JNJ",
-    "Forward P/E,Dividend Yield,Operating Margin": "KO 033780", "Forward P/E,EV/EBITDA,Revenue Growth": "WMT",
-    "EV/EBITDA,Operating Margin,EPS Growth": "CAT 298040", "EV/EBITDA,Interest Coverage": "HLT CCL",
-    "Forward P/E,Dividend Yield,Interest Coverage": "NEE"}.items() for t in v.split()}
+    "Forward P/E,Operating Margin,Revenue Growth": "TSLA BE 003230 278470", "P/B,ROE,Dividend Yield": "JPM GS 105560 316140 138040", "P/B,ROE": "CB",
+    "Forward P/E,Operating Margin,EPS Growth": "BLK MA V", "Forward P/E,EV/EBITDA,EPS Growth": "LLY JNJ",
+    "Forward P/E,Dividend Yield,Operating Margin": "KO 033780 CSCO", "Forward P/E,EV/EBITDA,Revenue Growth": "WMT",
+    "EV/EBITDA,Operating Margin,EPS Growth": "CAT RTX 298040", "EV/EBITDA,Interest Coverage": "HLT CCL RCL MAR",
+    "EV/EBITDA,FCF Margin,Dividend Yield": "CVX"}.items() for t in v.split()}
 AREA = {"realestate": "부동산", "consumer_cyclical": "경기소비재", "basic_materials": "소재", "consumer_defensive": "필수소비재", "technology": "정보기술",
         "communication_services": "커뮤니케이션", "financial_services": "금융", "utilities": "유틸리티", "industrials": "산업재", "energy": "에너지",
         "healthcare": "헬스케어"}

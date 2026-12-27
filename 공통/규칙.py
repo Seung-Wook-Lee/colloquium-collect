@@ -82,6 +82,7 @@ def lib(source, fn):
         raise Fail(f"{type(e).__name__}: {str(e)[:200]}")
     finally:
         T[source] = T.get(source, 0.0) + time.time() - t
+        time.sleep(1)   # 답을 받을 때마다 1초 쉼 (대표님 12/27 12:38)
 
 
 def count_get(nbytes, path):

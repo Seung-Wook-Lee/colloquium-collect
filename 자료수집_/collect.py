@@ -7,7 +7,7 @@
   밖: FRED(10년물·2년물·하이일드·SOFR·IORB), Cboe(VIX·VIX3M·OVX·풋콜), CFTC, 공포와 탐욕, 야후(MOVE·러셀2000·USD/JPY),
       State Street(업종 ETF 6개 일별 상장 좌수·NAV),
       야후·미국 증권거래위원회·네이버(밸류 센터: 예상은 모든 종목 1번에, 재무제표는 발표한 기업만 → 밸류_재무.parquet)
-  자료마다 구글드라이브에 있는 마지막 날부터 오늘까지만 받음 (2016년부터 채우는 코드는 지움, 대표님 12/22 09:21)
+  자료마다 구글드라이브에 있는 마지막 날부터 오늘까지만 받음 (예외: FILL에 적은 아홉 종목의 지난 가격을 한 번 채움, 대표님 12/27)
 
 어디서 읽고 어디에 올리나 (물리적 길 하나)
   0. 사본 맞추기: 드라이브 1_data 목록 1번 → 깃허브 작업 사본(사본/, Actions 캐시)에 없거나 바뀐 파일만 받음
@@ -56,14 +56,26 @@ DAILY = ("", "시장지표_", "move_배당_", "수급_")   # 매일 쌓는 자�
 #   DRAM: Cboe BZX 상장(Roundhill), 한투에서는 AMS(아멕스) (대표님 12/16 21:58 "dram은 아맥스").
 EXCH = {"NVDA": "NAS", "AVGO": "NAS", "MRVL": "NAS", "MU": "NAS", "GOOGL": "NAS", "MSFT": "NAS", "META": "NAS",
         "AAPL": "NAS", "AMZN": "NAS", "TSLA": "NAS", "PLTR": "NAS", "QQQM": "NAS", "SOXQ": "NAS", "WMT": "NAS",
-        "SPCX": "NAS", "ANT": "NAS", "ORCL": "NYS", "TSM": "NYS", "JPM": "NYS", "BLK": "NYS", "MA": "NYS", "CB": "NYS",
-        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NAS", "CCL": "NYS", "SNOW": "NYS", "NEE": "NYS", "CAT": "NYS", "DRAM": "AMS",
+        "SPCX": "NAS", "ANT": "NAS", "CSCO": "NAS", "MAR": "NAS", "ANET": "NYS", "BE": "NYS", "V": "NYS", "GS": "NYS", "RCL": "NYS", "CVX": "NYS", "RTX": "NYS",
+        "ORCL": "NYS", "TSM": "NYS", "JPM": "NYS", "BLK": "NYS", "MA": "NYS", "CB": "NYS",
+        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NAS", "CCL": "NYS", "SNOW": "NYS", "CAT": "NYS", "DRAM": "AMS",
         "SPYM": "AMS",
         "XLK": "AMS", "XLC": "AMS", "XLY": "AMS", "XLP": "AMS", "XLV": "AMS", "XLF": "AMS", "XLI": "AMS", "XLE": "AMS", "XLB": "AMS",
         "XLU": "AMS", "XLRE": "AMS"}   # 섹터 ETF 11개 (GICS, 대표님 12/25 06:56)
 
-# 유니버스에 넣을 종목 (번호, 기업이름, 티커, 시장, 구분) — 넣기가 끝나면 비움. 지금 65개 (한도 55에서 늘림, 대표님 12/25 06:56)
-UNI_ADD = []
+# 유니버스에 넣을 종목 (번호, 기업이름, 티커, 시장, 구분) — 넣기가 끝나면 비움. 넣고 뺀 뒤 73개 (대표님 12/27 12:38 아리스타·시스코, 23:42 블룸에너지, 23:43 비자·골드만삭스·로얄캐리비안·쉐브론·RTX, 23:46 메리어트)
+UNI_ADD = [("U8-15", "Arista Networks", "ANET", "미국", "개별주"),
+           ("U8-16", "Cisco Systems", "CSCO", "미국", "개별주"),
+           ("U8-17", "Bloom Energy", "BE", "미국", "개별주"),
+           ("U8-18", "Visa", "V", "미국", "개별주"),
+           ("U8-19", "Goldman Sachs", "GS", "미국", "개별주"),
+           ("U8-20", "Royal Caribbean", "RCL", "미국", "개별주"),
+           ("U8-21", "Chevron", "CVX", "미국", "개별주"),
+           ("U8-22", "RTX Corporation", "RTX", "미국", "개별주"),
+           ("U8-23", "Marriott International", "MAR", "미국", "개별주")]
+UNI_DEL = ("NEE",)   # 유니버스에서 뺄 종목 — 빼기가 끝나면 비움. 받아 둔 지난 자료는 지우지 않음 (대표님 12/27 23:37 넥스트에라)
+FILL = ("ANET", "CSCO", "BE", "V", "GS", "RCL", "CVX", "RTX", "MAR")   # [임시] 2016년부터의 가격을 야후 배당 답에서 함께 받을 종목 (채운 뒤 지움)
+PAST = {}   # [임시] 야후가 준 {티커: 날마다 가격}
 
 # 비교용 ETF와 코스피 (12/14 센터 목록 때문에 더함, 10년치는 12/14 01:20에 채움). 섹터 ETF는 12/25에 유니버스로 옮김
 NEW = [("시장", "코스피", "^KS11", "지수"),
@@ -642,7 +654,9 @@ CODE = {"TotalRevenue": "EQ2CG", "DilutedEPS": "EQ4P8"}
 # 미국 증권거래위원회 회사 번호: 야후에 최근 분기 재무제표가 아직 없을 때만 씀
 CIK = {"NVDA": 1045810, "AVGO": 1730168, "MRVL": 1835632, "MU": 723125, "GOOGL": 1652044, "MSFT": 789019, "META": 1326801, "AAPL": 320193,
        "AMZN": 1018724, "TSLA": 1318605, "PLTR": 1321655, "SPCX": 1181412, "SNOW": 1640147, "ORCL": 1341439, "JPM": 19617, "BLK": 2012383,
-       "MA": 1141391, "CB": 896159, "JNJ": 200406, "LLY": 59478, "KO": 21344, "WMT": 104169, "HLT": 1585689, "CCL": 815097, "CAT": 18230, "NEE": 37634}
+       "MA": 1141391, "CB": 896159, "JNJ": 200406, "LLY": 59478, "KO": 21344, "WMT": 104169, "HLT": 1585689, "CCL": 815097, "CAT": 18230,
+       "ANET": 1596532, "CSCO": 858877, "BE": 1664703, "V": 1403161, "GS": 886982, "RCL": 884887,
+       "CVX": 93410, "RTX": 101829, "MAR": 1048286}
 
 
 def ysym(t):
@@ -739,8 +753,35 @@ def val_sec(t, end, miss):
 
 def val_div(t):
     """배당: 다섯 해 치 1번"""
-    d = yahoo(f"{YH}/v8/finance/chart/{ysym(t)}", range="5y", interval="3mo", events="div")
+    past = {"period1": 1451606400, "period2": int(time.time()), "interval": "1d"} if t in FILL else {"range": "5y", "interval": "3mo"}   # [임시] FILL은 같은 1번에 2016년부터 날마다
+    d = yahoo(f"{YH}/v8/finance/chart/{ysym(t)}", events="div", **past)
+    if t in FILL:   # [임시]
+        PAST[t] = d["chart"]["result"][0]
     return [(sday(x["date"]), "주당배당", float(x["amount"]), "") for x in ((d["chart"]["result"][0].get("events") or {}).get("dividends") or {}).values()]
+
+
+def fill(U, names):
+    """[임시] FILL 종목의 지난 가격(야후, 주식 나눔이 맞춰진 값)을 한투가 준 첫날 앞까지 채움. 겹치는 날의 종가가 한투와 2% 넘게 다르면 그 종목은 넣지 않음.
+    못 올린 것이 있으면 멈춤 → 밸류도 올리지 않아 다음 실행이 처음부터 다시 받음"""
+    d = pd.concat([read_copy(n) for n in kind_files("", names)])
+    d = d[(d["항목"] == "종가") & d["티커"].isin(list(PAST))]
+    out, bad = [], len(R.ALERTS)
+    for t, x in PAST.items():
+        q = x["indicators"]["quote"][0]
+        y = {sday(a): v for a, *v in zip(x["timestamp"], *(q[c] for c in ("open", "high", "low", "close", "volume"))) if None not in v}
+        kis = d[d["티커"] == t].set_index("날짜")["값"]
+        both = [a for a in kis.index if a in y and a < TODAY]
+        if not need(both and all(abs(y[a][3] / kis[a] - 1) < .02 for a in both), f"{t} 지난 가격: 한투와 겹치는 날의 종가가 맞지 않음"):
+            continue
+        data = {a.replace("-", ""): v for a, v in y.items() if a < kis.index.min()}
+        c = [data[a][3] for a in sorted(data)]
+        print(f"[채우기] {t} {len(data)}일 {min(data)}~{max(data)} · 하루 가장 큰 움직임 {max(abs(b / a - 1) for a, b in zip(c, c[1:])):.0%}", flush=True)
+        out += rows_of(*U[t], t, data)
+    if out:
+        R.LIMIT["창구"] += 45   # 이번만: 연·월·하루 파일 약 40개 올리기
+        save("지난 가격", "", pd.DataFrame(out, columns=COLS), names)
+    if len(R.ALERTS) > bad:
+        raise R.Fail("지난 가격을 다 채우지 못함 → 밸류도 올리지 않고 다음 실행 때 다시")
 
 
 def val_report(t):
@@ -846,6 +887,8 @@ def values(u, names):
         if all(g is not None for g in got):   # 다 받은 종목만 받은 날을 적음 → 덜 받은 종목은 다음 실행 때 다시
             add(t, [(TODAY, "받은 날", 1.0, "")])
             done.append(t)
+    if PAST:   # [임시]
+        fill(U, names)
     if not new:
         raise R.Fail("받은 값 0줄 → 지난 값 그대로")
     fresh = pd.DataFrame(new, columns=VCOLS).drop_duplicates(["티커", "항목", "날짜", "글"], keep="last")
@@ -1231,14 +1274,16 @@ def main():
         open("멈춤.txt", "w").write(f"자료수집_ 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: 사본에 유니버스50.parquet 없음\n")
         sys.exit(1)
     u = pd.read_parquet(uni_p)
-    # 유니버스에 더할 종목 (대표님 12/18 20:31 "유니버스에 cat 넣고"): 사본·드라이브에 없을 때만 1줄 더해 올림. 넣은 뒤에는 UNI_ADD를 비움
+    # 유니버스에 더하고 뺄 종목 (대표님 12/18 20:31 "유니버스에 cat 넣고"): 바뀔 것이 있을 때만 올림. 끝난 뒤에는 UNI_ADD·UNI_DEL을 비움
+    cut = [t for t in u["티커"].astype(str) if t in UNI_DEL]
+    u = u[~u["티커"].astype(str).isin(cut)]
     add = [r for r in UNI_ADD if r[2] not in set(u["티커"].astype(str))]
-    if add:
+    if add or cut:
         nu = pd.concat([u, pd.DataFrame(add, columns=["번호", "기업이름", "티커", "시장", "구분"])], ignore_index=True)
         try:
             put_file("유니버스50.parquet", nu)
             u = nu
-            print(f"[유니버스] {', '.join(r[2] for r in add)} 더함 → {len(u)}개", flush=True)
+            print(f"[유니버스] 더함 {', '.join(r[2] for r in add) or '없음'} · 뺌 {', '.join(cut) or '없음'} → {len(u)}개", flush=True)
         except R.Fail as e:
             R.alert("창구", "유니버스50.parquet 올리기", f"{e} → 이번엔 {', '.join(r[2] for r in add)} 빼고 진행")
     allu = [(r["번호"], r["기업이름"], str(r["티커"]), r.get("시장", "")) for _, r in u.iterrows()]
