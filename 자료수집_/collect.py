@@ -7,7 +7,7 @@
   밖: FRED(10년물·2년물·하이일드·SOFR·IORB), Cboe(VIX·VIX3M·OVX·풋콜), CFTC, 공포와 탐욕, 야후(MOVE·러셀2000·USD/JPY),
       State Street(업종 ETF 6개 일별 상장 좌수·NAV),
       야후·미국 증권거래위원회·네이버(밸류 센터: 예상은 모든 종목 1번에, 재무제표는 발표한 기업만 → 밸류_재무.parquet)
-  자료마다 구글드라이브에 있는 마지막 날부터 오늘까지만 받음 (예외: FILL에 적은 아홉 종목의 지난 가격을 한 번 채움, 대표님 12/27)
+  자료마다 구글드라이브에 있는 마지막 날부터 오늘까지만 받음 (처음 넣은 종목만 지난 가격을 야후에서 1번 받음, 대표님 12/28 00:48)
 
 어디서 읽고 어디에 올리나 (물리적 길 하나)
   0. 사본 맞추기: 드라이브 1_data 목록 1번 → 깃허브 작업 사본(사본/, Actions 캐시)에 없거나 바뀐 파일만 받음
@@ -51,31 +51,14 @@ KIS = "https://openapi.koreainvestment.com:9443"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"}
 DAILY = ("", "시장지표_", "move_배당_", "수급_")   # 매일 쌓는 자료 (합치기 대상)
 
+# 종목 목록: 공통/유니버스.csv 한 줄이 종목 하나 (넣기 = 한 줄 더함, 빼기 = 그 줄 지움)
 # 미국 종목 거래소 (한투 해외 시세 EXCD: NAS 나스닥 · NYS 뉴욕 · AMS 아멕스/NYSE Arca) — 적힌 거래소에 1번만 묻는다 (찔러보기 없음)
 #   WMT: 2025-12-09 뉴욕 → 나스닥 이전. PLTR: 2024-11-26 나스닥 이전(SEC 8-K). HLT: 2026-11-05 나스닥 이전(SEC 8-A). SPYM: NYSE Arca(State Street) → AMS.
 #   DRAM: Cboe BZX 상장(Roundhill), 한투에서는 AMS(아멕스) (대표님 12/16 21:58 "dram은 아맥스").
-EXCH = {"NVDA": "NAS", "AVGO": "NAS", "MRVL": "NAS", "MU": "NAS", "GOOGL": "NAS", "MSFT": "NAS", "META": "NAS",
-        "AAPL": "NAS", "AMZN": "NAS", "TSLA": "NAS", "PLTR": "NAS", "QQQM": "NAS", "SOXQ": "NAS", "WMT": "NAS",
-        "SPCX": "NAS", "ANT": "NAS", "CSCO": "NAS", "MAR": "NAS", "ANET": "NYS", "BE": "NYS", "V": "NYS", "GS": "NYS", "RCL": "NYS", "CVX": "NYS", "RTX": "NYS",
-        "ORCL": "NYS", "TSM": "NYS", "JPM": "NYS", "BLK": "NYS", "MA": "NYS", "CB": "NYS",
-        "JNJ": "NYS", "LLY": "NYS", "KO": "NYS", "HLT": "NAS", "CCL": "NYS", "SNOW": "NYS", "CAT": "NYS", "DRAM": "AMS",
-        "SPYM": "AMS",
-        "XLK": "AMS", "XLC": "AMS", "XLY": "AMS", "XLP": "AMS", "XLV": "AMS", "XLF": "AMS", "XLI": "AMS", "XLE": "AMS", "XLB": "AMS",
-        "XLU": "AMS", "XLRE": "AMS"}   # 섹터 ETF 11개 (GICS, 대표님 12/25 06:56)
-
-# 유니버스에 넣을 종목 (번호, 기업이름, 티커, 시장, 구분) — 넣기가 끝나면 비움. 넣고 뺀 뒤 73개 (대표님 12/27 12:38 아리스타·시스코, 23:42 블룸에너지, 23:43 비자·골드만삭스·로얄캐리비안·쉐브론·RTX, 23:46 메리어트)
-UNI_ADD = [("U8-15", "Arista Networks", "ANET", "미국", "개별주"),
-           ("U8-16", "Cisco Systems", "CSCO", "미국", "개별주"),
-           ("U8-17", "Bloom Energy", "BE", "미국", "개별주"),
-           ("U8-18", "Visa", "V", "미국", "개별주"),
-           ("U8-19", "Goldman Sachs", "GS", "미국", "개별주"),
-           ("U8-20", "Royal Caribbean", "RCL", "미국", "개별주"),
-           ("U8-21", "Chevron", "CVX", "미국", "개별주"),
-           ("U8-22", "RTX Corporation", "RTX", "미국", "개별주"),
-           ("U8-23", "Marriott International", "MAR", "미국", "개별주")]
-UNI_DEL = ("NEE",)   # 유니버스에서 뺄 종목 — 빼기가 끝나면 비움. 받아 둔 지난 자료는 지우지 않음 (대표님 12/27 23:37 넥스트에라)
-FILL = ("ANET", "CSCO", "BE", "V", "GS", "RCL", "CVX", "RTX", "MAR")   # [임시] 2016년부터의 가격을 야후 배당 답에서 함께 받을 종목 (채운 뒤 지움)
-PAST = {}   # [임시] 야후가 준 {티커: 날마다 가격}
+UNI = R.universe()
+EXCH = {x["티커"]: x["거래소"] for x in UNI if x["거래소"]}
+CIK = {x["티커"]: int(x["회사번호"]) for x in UNI if x["회사번호"]}
+FIRST, PAST = set(), {}   # 처음 받는 종목, 야후가 준 {티커: 날마다 가격}
 
 # 비교용 ETF와 코스피 (12/14 센터 목록 때문에 더함, 10년치는 12/14 01:20에 채움). 섹터 ETF는 12/25에 유니버스로 옮김
 NEW = [("시장", "코스피", "^KS11", "지수"),
@@ -411,7 +394,7 @@ def prices(k, uni, since):
                     if x.get("stck_bsop_date", "") >= beg and str(x.get(ks[3])).strip() not in ("", "0")}
         else:
             ex = mkt if mkt in ("NAS", "NYS", "AMS") else EXCH.get(tick)
-            if not need(ex, f"{name}({tick}) 거래소를 모름 (EXCH에 없음)"):
+            if not need(ex, f"{name}({tick}) 거래소를 모름 (유니버스.csv)"):
                 return []
             data = {d: v for d, v in us_daily(k, ex, tick, beg).items() if d >= beg}
         return rows_of(no, name, tick, data) if need(data, f"{name}({tick}) {since}~ 가격") else []
@@ -652,11 +635,6 @@ FIN = {"매출": ("f", ["TotalRevenue"], ["RevenueFromContractWithCustomerExclud
 # 야후가 매출·주당이익을 옛 이름으로 비워 줄 때가 있어 새 번호로도 함께 물음 (yfinance const.fundamentals_v2_fallback_keys)
 CODE = {"TotalRevenue": "EQ2CG", "DilutedEPS": "EQ4P8"}
 # 미국 증권거래위원회 회사 번호: 야후에 최근 분기 재무제표가 아직 없을 때만 씀
-CIK = {"NVDA": 1045810, "AVGO": 1730168, "MRVL": 1835632, "MU": 723125, "GOOGL": 1652044, "MSFT": 789019, "META": 1326801, "AAPL": 320193,
-       "AMZN": 1018724, "TSLA": 1318605, "PLTR": 1321655, "SPCX": 1181412, "SNOW": 1640147, "ORCL": 1341439, "JPM": 19617, "BLK": 2012383,
-       "MA": 1141391, "CB": 896159, "JNJ": 200406, "LLY": 59478, "KO": 21344, "WMT": 104169, "HLT": 1585689, "CCL": 815097, "CAT": 18230,
-       "ANET": 1596532, "CSCO": 858877, "BE": 1664703, "V": 1403161, "GS": 886982, "RCL": 884887,
-       "CVX": 93410, "RTX": 101829, "MAR": 1048286}
 
 
 def ysym(t):
@@ -752,36 +730,38 @@ def val_sec(t, end, miss):
 
 
 def val_div(t):
-    """배당: 다섯 해 치 1번"""
-    past = {"period1": 1451606400, "period2": int(time.time()), "interval": "1d"} if t in FILL else {"range": "5y", "interval": "3mo"}   # [임시] FILL은 같은 1번에 2016년부터 날마다
+    """배당: 다섯 해 치 1번. 처음 받는 종목은 같은 1번에 2016년부터의 날마다 가격도 함께 받음"""
+    past = {"period1": 1451606400, "period2": int(time.time()), "interval": "1d"} if t in FIRST else {"range": "5y", "interval": "3mo"}
     d = yahoo(f"{YH}/v8/finance/chart/{ysym(t)}", events="div", **past)
-    if t in FILL:   # [임시]
+    if t in FIRST:
         PAST[t] = d["chart"]["result"][0]
     return [(sday(x["date"]), "주당배당", float(x["amount"]), "") for x in ((d["chart"]["result"][0].get("events") or {}).get("dividends") or {}).values()]
 
 
 def fill(U, names):
-    """[임시] FILL 종목의 지난 가격(야후, 주식 나눔이 맞춰진 값)을 한투가 준 첫날 앞까지 채움. 겹치는 날의 종가가 한투와 2% 넘게 다르면 그 종목은 넣지 않음.
-    못 올린 것이 있으면 멈춤 → 밸류도 올리지 않아 다음 실행이 처음부터 다시 받음"""
+    """처음 받은 종목의 지난 가격(야후, 주식 나눔이 맞춰진 값)에서 드라이브에 없는 날만 채움. 한투가 막혀도 그대로 넣음 (대표님 12/28 00:48).
+    한투와 겹치는 날의 종가가 2% 넘게 다르면 알리기만 함. 모두 올렸으면 True"""
     d = pd.concat([read_copy(n) for n in kind_files("", names)])
     d = d[(d["항목"] == "종가") & d["티커"].isin(list(PAST))]
-    out, bad = [], len(R.ALERTS)
+    out = []
     for t, x in PAST.items():
         q = x["indicators"]["quote"][0]
-        y = {sday(a): v for a, *v in zip(x["timestamp"], *(q[c] for c in ("open", "high", "low", "close", "volume"))) if None not in v}
-        kis = d[d["티커"] == t].set_index("날짜")["값"]
-        both = [a for a in kis.index if a in y and a < TODAY]
-        if not need(both and all(abs(y[a][3] / kis[a] - 1) < .02 for a in both), f"{t} 지난 가격: 한투와 겹치는 날의 종가가 맞지 않음"):
-            continue
-        data = {a.replace("-", ""): v for a, v in y.items() if a < kis.index.min()}
+        now = x["meta"]["currentTradingPeriod"]["regular"]   # 아직 끝나지 않은 장의 값은 뺌
+        y = {sday(a): v for a, *v in zip(x["timestamp"], *(q[c] for c in ("open", "high", "low", "close", "volume")))
+             if None not in v and (a < now["start"] or time.time() > now["end"])}
+        have = d[d["티커"] == t].set_index("날짜")["값"]
+        far = [a for a in have.index if a in y and a < TODAY and abs(y[a][3] / have[a] - 1) > .02]
+        if far:
+            R.alert("야후 재무", f"{t} 지난 가격", f"한투와 종가가 2% 넘게 다른 날 {len(far)}일 ({far[0]}) → 넣고 알림")
+        data = {a.replace("-", ""): v for a, v in y.items() if a < TODAY and a not in have.index}
         c = [data[a][3] for a in sorted(data)]
-        print(f"[채우기] {t} {len(data)}일 {min(data)}~{max(data)} · 하루 가장 큰 움직임 {max(abs(b / a - 1) for a, b in zip(c, c[1:])):.0%}", flush=True)
+        print(f"[지난 가격] {t} {len(data)}일 {min(data, default='-')}~{max(data, default='-')} · 하루 가장 큰 움직임 {max((abs(b / a - 1) for a, b in zip(c, c[1:])), default=0):.0%}", flush=True)
         out += rows_of(*U[t], t, data)
+    bad = len(R.ALERTS)
     if out:
-        R.LIMIT["창구"] += 45   # 이번만: 연·월·하루 파일 약 40개 올리기
+        R.LIMIT["창구"] += 45   # 새 종목을 넣은 이번만: 연·월·하루 파일 약 40개 올리기
         save("지난 가격", "", pd.DataFrame(out, columns=COLS), names)
-    if len(R.ALERTS) > bad:
-        raise R.Fail("지난 가격을 다 채우지 못함 → 밸류도 올리지 않고 다음 실행 때 다시")
+    return len(R.ALERTS) == bad
 
 
 def val_report(t):
@@ -878,17 +858,21 @@ def values(u, names):
     add = lambda t, rows: new.extend((*U.get(t, ("시장", "대만달러")), t, *x) for x in rows)   # noqa: E731
     for t, rows in (part("밸류 한꺼번에", val_quotes, list(U)) or {}).items():
         add(t, rows)
+    marks = set() if old is None else set(zip(old["티커"].astype(str), old["항목"]))
+    FIRST.update(t for t in (str(r["티커"]) for r in due) if (t, "받은 날") not in marks)
     for r in due:
         t, etf, kr = str(r["티커"]), r["구분"] == "ETF", r["시장"] == "한국"
         asks = [val_naver] if etf and kr else [val_etf, val_div] if etf else [val_fin, val_report, val_div]
+        if t in FIRST:   # 처음 넣은 종목: 지난 가격도 받음. 앞 실행에서 이미 받은 것은 다시 받지 않음 (대표님 12/28 00:48)
+            asks = [f for f in dict.fromkeys(asks + [val_div]) if (t, f"받음 {f.__name__}") not in marks]
         got = [part(f"밸류 {t}", f, t) for f in asks]
-        for rows in got:
-            add(t, rows or [])
+        for f, rows in zip(asks, got):
+            add(t, (rows or []) + ([(TODAY, f"받음 {f.__name__}", 1.0, "")] if t in FIRST and rows is not None else []))
         if all(g is not None for g in got):   # 다 받은 종목만 받은 날을 적음 → 덜 받은 종목은 다음 실행 때 다시
             add(t, [(TODAY, "받은 날", 1.0, "")])
             done.append(t)
-    if PAST:   # [임시]
-        fill(U, names)
+    if PAST and not fill(U, names):   # 드라이브에 못 올린 날이 있으면 가격만 다음 실행 때 다시 1번 받음
+        new = [x for x in new if not (x[2] in PAST and x[4] in ("받은 날", "받음 val_div"))]
     if not new:
         raise R.Fail("받은 값 0줄 → 지난 값 그대로")
     fresh = pd.DataFrame(new, columns=VCOLS).drop_duplicates(["티커", "항목", "날짜", "글"], keep="last")
@@ -1274,18 +1258,15 @@ def main():
         open("멈춤.txt", "w").write(f"자료수집_ 멈춤 ({NOW:%Y-%m-%d %H:%M} 서울)\n까닭: 사본에 유니버스50.parquet 없음\n")
         sys.exit(1)
     u = pd.read_parquet(uni_p)
-    # 유니버스에 더하고 뺄 종목 (대표님 12/18 20:31 "유니버스에 cat 넣고"): 바뀔 것이 있을 때만 올림. 끝난 뒤에는 UNI_ADD·UNI_DEL을 비움
-    cut = [t for t in u["티커"].astype(str) if t in UNI_DEL]
-    u = u[~u["티커"].astype(str).isin(cut)]
-    add = [r for r in UNI_ADD if r[2] not in set(u["티커"].astype(str))]
-    if add or cut:
-        nu = pd.concat([u, pd.DataFrame(add, columns=["번호", "기업이름", "티커", "시장", "구분"])], ignore_index=True)
+    # 공통/유니버스.csv와 다르면 드라이브 목록을 맞춤 (바뀐 때만 1번 올림). 뺀 종목의 지난 자료는 지우지 않음
+    old, u = u, pd.DataFrame(UNI)[["번호", "기업이름", "티커", "시장", "구분"]]
+    a, b = set(old["티커"].astype(str)), set(u["티커"])
+    if not u.astype(str).equals(old[u.columns].astype(str).reset_index(drop=True)):
         try:
-            put_file("유니버스50.parquet", nu)
-            u = nu
-            print(f"[유니버스] 더함 {', '.join(r[2] for r in add) or '없음'} · 뺌 {', '.join(cut) or '없음'} → {len(u)}개", flush=True)
+            put_file("유니버스50.parquet", u)
+            print(f"[유니버스] 더함 {', '.join(sorted(b - a)) or '없음'} · 뺌 {', '.join(sorted(a - b)) or '없음'} → {len(u)}개", flush=True)
         except R.Fail as e:
-            R.alert("창구", "유니버스50.parquet 올리기", f"{e} → 이번엔 {', '.join(r[2] for r in add)} 빼고 진행")
+            R.alert("창구", "유니버스50.parquet 올리기", str(e))
     allu = [(r["번호"], r["기업이름"], str(r["티커"]), r.get("시장", "")) for _, r in u.iterrows()]
     kr = [x for x in allu if x[3] == "한국"]
     kr_all = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]

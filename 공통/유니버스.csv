@@ -1,0 +1,74 @@
+번호,티커,기업이름,한글이름,별명,시장,구분,거래소,섹터,회사번호,중요지표
+U0-1,SPYM,SPDR Portfolio S&P 500 ETF,S&P500,SPY;에센피,미국,ETF,AMS,,,
+U0-2,QQQM,Invesco NASDAQ 100 ETF,나스닥100,QQQ;나스닥,미국,ETF,NAS,,,
+U1-1,SOXQ,Invesco PHLX Semiconductor ETF,반도체 ETF,필라델피아 반도체,미국,ETF,NAS,,,
+U1-3,DRAM,Roundhill Memory ETF,메모리 ETF,디램,미국,ETF,AMS,,,
+U1-4,NVDA,NVIDIA,엔비디아,NVIDIA,미국,개별주,NAS,XLK,1045810,Forward P/E;PEG;Operating Margin;EPS Growth
+U1-6,AVGO,Broadcom,브로드컴,Broadcom,미국,개별주,NAS,XLK,1730168,Forward P/E;PEG;Operating Margin;EPS Growth
+U1-7,MRVL,Marvell Technology,마벨,Marvell,미국,개별주,NAS,XLK,1835632,Forward P/E;PEG;Operating Margin;EPS Growth
+U1-10,MU,Micron Technology,마이크론,Micron,미국,개별주,NAS,XLK,723125,Forward P/E;P/B;Operating Margin
+U1-13,TSM,Taiwan Semiconductor (ADR),TSMC,타이완 반도체,미국,개별주,NYS,XLK,,Forward P/E;PEG;Operating Margin;EPS Growth
+U2-4,GOOGL,Alphabet,알파벳,구글;Google;Alphabet,미국,개별주,NAS,XLC,1652044,Forward P/E;PEG;FCF Margin;EPS Growth
+U2-5,MSFT,Microsoft,마이크로소프트,Microsoft;마소,미국,개별주,NAS,XLK,789019,Forward P/E;PEG;FCF Margin;EPS Growth
+U2-6,META,Meta Platforms,메타,Meta;페이스북,미국,개별주,NAS,XLC,1326801,Forward P/E;PEG;FCF Margin;EPS Growth
+U2-7,AAPL,Apple,애플,Apple,미국,개별주,NAS,XLK,320193,Forward P/E;PEG;FCF Margin;EPS Growth
+U2-8,AMZN,Amazon,아마존,Amazon,미국,개별주,NAS,XLY,1018724,Forward P/E;PEG;FCF Margin;EPS Growth
+U2-9,TSLA,Tesla,테슬라,Tesla,미국,개별주,NAS,XLY,1318605,Forward P/E;Operating Margin;Revenue Growth
+U2-12,PLTR,Palantir Technologies,팔란티어,Palantir,미국,개별주,NAS,XLK,1321655,Revenue Growth;FCF Margin
+U2-19,SPCX,Space Exploration Technologies,스페이스X,SpaceX;스페이스엑스,미국,개별주,NAS,XLI,1181412,Revenue Growth;FCF Margin
+U2-20,ANT,"Anthropic, PBC",앤트로픽,Anthropic,미국,개별주,NAS,XLK,,Revenue Growth;FCF Margin
+U2-21,SNOW,Snowflake Inc.,스노우플레이크,Snowflake,미국,개별주,NYS,XLK,1640147,Revenue Growth;FCF Margin
+U4-3,JPM,JPMorgan Chase,JP모건,JPMorgan;제이피모건,미국,개별주,NYS,XLF,19617,P/B;ROE;Dividend Yield
+U4-9,BLK,BlackRock,블랙록,BlackRock,미국,개별주,NYS,XLF,2012383,Forward P/E;Operating Margin;EPS Growth
+U4-13,MA,Mastercard,마스터카드,Mastercard,미국,개별주,NYS,XLF,1141391,Forward P/E;Operating Margin;EPS Growth
+U4-17,CB,Chubb Limited,처브,Chubb,미국,개별주,NYS,XLF,896159,P/B;ROE
+U5-3,JNJ,Johnson & Johnson,존슨앤드존슨,존슨앤존슨;Johnson,미국,개별주,NYS,XLV,200406,Forward P/E;EV/EBITDA;EPS Growth
+U5-4,LLY,Eli Lilly,일라이 릴리,릴리;Lilly,미국,개별주,NYS,XLV,59478,Forward P/E;EV/EBITDA;EPS Growth
+U6-5,KO,Coca-Cola,코카콜라,Coca-Cola;코크,미국,개별주,NYS,XLP,21344,Forward P/E;Dividend Yield;Operating Margin
+U6-10,WMT,Walmart,월마트,Walmart,미국,개별주,NAS,XLP,104169,Forward P/E;EV/EBITDA;Revenue Growth
+U7-8,HLT,Hilton Worldwide Holdings,힐튼,Hilton,미국,개별주,NAS,XLY,1585689,EV/EBITDA;Interest Coverage
+U7-9,CCL,Carnival,카니발,Carnival,미국,개별주,NYS,XLY,815097,EV/EBITDA;Interest Coverage
+K0-1,102110,TIGER 200,TIGER 200,,한국,ETF,,,,
+K0-5,0072R0,TIGER KRX금현물,TIGER KRX금현물,금현물,한국,ETF,,,,
+K1-1,091230,TIGER 반도체,TIGER 반도체,,한국,ETF,,,,
+K1-4,455850,SOL AI반도체소부장,SOL AI반도체소부장,소부장,한국,ETF,,,,
+K1-9,005930,삼성전자,삼성전자,삼전,한국,개별주,,,,Forward P/E;P/B;Operating Margin
+K1-10,000660,SK하이닉스,SK하이닉스,하이닉스,한국,개별주,,,,Forward P/E;P/B;Operating Margin
+K1-11,009150,삼성전기,삼성전기,,한국,개별주,,,,P/B;Operating Margin;EPS Growth
+K2-2,463250,TIGER K방산&우주,TIGER K방산&우주,방산,한국,ETF,,,,
+K2-4,434730,HANARO 원자력iSelect,HANARO 원자력iSelect,원자력,한국,ETF,,,,
+K2-8,298040,효성중공업,효성중공업,,한국,개별주,,,,EV/EBITDA;Operating Margin;EPS Growth
+K3-8,006400,삼성SDI,삼성SDI,,한국,개별주,,,,P/B;Operating Margin;EPS Growth
+K4-2,157500,TIGER 증권,TIGER 증권,,한국,ETF,,,,
+K4-4,105560,KB금융,KB금융,,한국,개별주,,,,P/B;ROE;Dividend Yield
+K4-6,316140,우리금융지주,우리금융지주,우리금융,한국,개별주,,,,P/B;ROE;Dividend Yield
+K5-1,228790,TIGER 화장품,TIGER 화장품,,한국,ETF,,,,
+K5-5,278470,에이피알,에이피알,APR,한국,개별주,,,,Forward P/E;Operating Margin;Revenue Growth
+K5-7,003230,삼양식품,삼양식품,,한국,개별주,,,,Forward P/E;Operating Margin;Revenue Growth
+K5-8,033780,KT&G,KT&G,,한국,개별주,,,,Forward P/E;Dividend Yield;Operating Margin
+K2-1,466920,SOL 조선TOP3플러스,SOL 조선TOP3플러스,조선,한국,ETF,,,,
+K3-11,305720,KODEX 2차전지산업,KODEX 2차전지산업,2차전지,한국,ETF,,,,
+K4-12,307520,TIGER 지주회사,TIGER 지주회사,,한국,ETF,,,,
+U8-2,ORCL,Oracle,오라클,Oracle,미국,개별주,NYS,XLK,1341439,Forward P/E;Revenue Growth;Debt to Equity
+K4-13,138040,메리츠금융지주,메리츠금융지주,메리츠,한국,개별주,,,,P/B;ROE;Dividend Yield
+U8-3,CAT,Caterpillar Inc.,캐터필러,Caterpillar,미국,개별주,NYS,XLI,18230,EV/EBITDA;Operating Margin;EPS Growth
+U8-4,XLF,Financial Select Sector SPDR,금융 섹터,금융주,미국,ETF,AMS,,,
+U8-5,XLK,Technology Select Sector SPDR,정보기술 섹터,기술주;테크,미국,ETF,AMS,,,
+U8-6,XLC,Communication Services Select Sector SPDR,커뮤니케이션 섹터,통신,미국,ETF,AMS,,,
+U8-7,XLY,Consumer Discretionary Select Sector SPDR,경기소비재 섹터,,미국,ETF,AMS,,,
+U8-8,XLP,Consumer Staples Select Sector SPDR,필수소비재 섹터,,미국,ETF,AMS,,,
+U8-9,XLV,Health Care Select Sector SPDR,헬스케어 섹터,제약,미국,ETF,AMS,,,
+U8-10,XLU,Utilities Select Sector SPDR,유틸리티 섹터,전력,미국,ETF,AMS,,,
+U8-11,XLI,Industrial Select Sector SPDR,산업재 섹터,,미국,ETF,AMS,,,
+U8-12,XLE,Energy Select Sector SPDR,에너지 섹터,정유,미국,ETF,AMS,,,
+U8-13,XLB,Materials Select Sector SPDR,소재 섹터,,미국,ETF,AMS,,,
+U8-14,XLRE,Real Estate Select Sector SPDR,부동산 섹터,리츠,미국,ETF,AMS,,,
+U8-15,ANET,Arista Networks,아리스타 네트웍스,Arista;아리스타,미국,개별주,NYS,XLK,1596532,Forward P/E;PEG;Operating Margin;EPS Growth
+U8-16,CSCO,Cisco Systems,시스코,Cisco,미국,개별주,NAS,XLK,858877,Forward P/E;Dividend Yield;Operating Margin
+U8-17,BE,Bloom Energy,블룸에너지,Bloom,미국,개별주,NYS,XLI,1664703,Forward P/E;Operating Margin;Revenue Growth
+U8-18,V,Visa,비자,Visa,미국,개별주,NYS,XLF,1403161,Forward P/E;Operating Margin;EPS Growth
+U8-19,GS,Goldman Sachs,골드만삭스,Goldman;골드만,미국,개별주,NYS,XLF,886982,P/B;ROE;Dividend Yield
+U8-20,RCL,Royal Caribbean,로얄캐리비안,Royal Caribbean;로열캐리비안,미국,개별주,NYS,XLY,884887,EV/EBITDA;Interest Coverage
+U8-21,CVX,Chevron,쉐브론,Chevron;셰브론,미국,개별주,NYS,XLE,93410,EV/EBITDA;FCF Margin;Dividend Yield
+U8-22,RTX,RTX Corporation,RTX,레이시온,미국,개별주,NYS,XLI,101829,EV/EBITDA;Operating Margin;EPS Growth
+U8-23,MAR,Marriott International,메리어트,Marriott,미국,개별주,NAS,XLY,1048286,EV/EBITDA;Interest Coverage
