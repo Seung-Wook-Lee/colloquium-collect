@@ -35,6 +35,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import bi as DojimaBI  # noqa: E402   도지마 란 BI (대표님 12/24 22:17)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "페르소나", "산업분석", "예즈추"))
 import 보고 as YeIndustry  # noqa: E402   예즈추 부장 산업분석 보고 (대표님 12/26)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "페르소나", "뉴스", "숀기자님"))
+import 방 as SeanRoom  # noqa: E402   숀 기자님 방 (대표님 12/28 01:10)
 from 공용 import COPY, MISS, NOW, PUT, WARN, load, safe, wide  # noqa: E402
 
 # 블록 순서 = 화면 순서: 시장 → 기업 가치 → 차트 → 퀀트 (수급 센터는 마켓 센터로 합치고 지움, 대표님 12/20 23:37). 하나를 빼거나 고쳐도 나머지는 그대로.
@@ -125,9 +127,12 @@ def main():
         yz = safe("예즈추 산업분석", YeIndustry.run, ctx)   # 예즈추 명함을 누르면 열리는 보고 (안 되면 그 화면만 비움)
         if yz:
             sec[yz["key"]] = yz["section"]
+        sn = safe("숀 기자님 방", SeanRoom.run, ctx)   # 숀 기자님 명함을 누르면 열리는 해야 할 일 (안 되면 그 화면만 비움)
+        if sn:
+            sec[sn["key"]] = sn["section"]
         # 첫 화면 페르소나 명함 다섯 장 (대표님 12/26 23:00): 도지마 란은 누르면 BI 화면, 진가희는 밸류 센터, 예즈추는 산업분석 보고. 맨 끝은 Colloquium 대표
         staff = [P.person("ran", n=6 if bi else None), P.person("jin", n=2 if "2" in sec else None),
-                 P.person("ye", n=7 if yz else None), P.person("son"), P.person("ceo")]
+                 P.person("ye", n=7 if yz else None), P.person("son", n=8 if sn else None), P.person("ceo")]
         mt = P.meeting()   # 미팅 룸 대화 (홈페이지/회의.json)
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
