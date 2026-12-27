@@ -406,6 +406,29 @@ button.close svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-wid
 /* 예즈추 부장 산업분석 보고 (대표님 12/26) */
 #center .yz{max-width:1080px;margin:0 auto;color:#23241f;font-size:13.5px;line-height:1.9;word-break:keep-all}
 #center .yz h1{font-size:19px;font-weight:600;margin:0}
+/* 예즈추 대화형 (대표님 12/26 23:42): 밸류 센터 대화창과 같은 모양, 동그라미에 예즈추 사진 */
+#center .yz .row{display:flex;gap:10px;margin:0 0 16px;align-items:flex-start;scroll-margin-top:12px}
+#center .yz .av{flex:0 0 38px;height:38px;border-radius:50%;overflow:hidden;background:#2b2c28;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
+#center .yz .av img{width:100%;height:100%;object-fit:cover}
+#center .yz .say{min-width:0;max-width:calc(100% - 48px)}
+#center .yz .wide{flex:1}
+#center .yz .nm{font-size:11px;color:#6b6c66;margin:0 0 4px}
+#center .yz .tx{display:inline-block;background:#fff;border:1px solid #e4e4df;border-radius:3px 12px 12px 12px;padding:9px 14px;line-height:1.65;font-size:12.5px}
+#center .yz .me{justify-content:flex-end}
+#center .yz .me .tx{background:#2b2c28;border-color:#2b2c28;color:#fff;border-radius:12px 3px 12px 12px}
+#center .yz .bd{background:#fff;border:1px solid #e4e4df;border-radius:12px;margin-top:8px;padding:14px 18px}
+#center .yz .out{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 6px;margin:-4px -8px}
+#center .yz button{font:inherit;font-size:12.5px;color:#23241f;background:none;border:0;border-radius:8px;cursor:pointer;padding:7px 9px;text-align:left}
+#center .yz .out button:hover{background:#f1f1ec}
+#center .yz .out button.on{background:#2b2c28;color:#fff}
+#center .yz .out i{font-style:normal;color:#8b8c86;margin-left:4px}
+#center .yz .out button.on i{color:#cfcfc8}
+#center .yz .rp{margin-top:10px}
+#center .yz .rp iframe{display:block;width:100%;height:1600px;border:1px solid #e4e4df;border-radius:12px;background:#fff}
+#center .yz form{position:sticky;bottom:12px;display:flex;gap:8px;margin-top:8px;background:#fff;border:1px solid #e4e4df;border-radius:12px;padding:8px}
+#center .yz form input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:12.5px;padding:4px 8px;background:none}
+#center .yz form button{background:#2b2c28;color:#fff;padding:6px 14px}
+@media(max-width:700px){#center .yz .out{grid-template-columns:1fr 1fr}#center .yz .say{max-width:100%}#center .yz .row:not(.me) .av{display:none}}
 #center .yz .by,#center .yz .sub,#center .yz .src,#center .yz .m{color:#6b6c66;font-size:12px}
 #center .yz .by{margin:2px 0 18px}
 #center .yz h1 span{font-size:13px;font-weight:400;color:#6b6c66;margin-left:6px}

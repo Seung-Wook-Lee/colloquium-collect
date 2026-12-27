@@ -66,12 +66,48 @@ window.industryDraw = function (root) {
     });
   }
 
-  const pages = [...root.querySelectorAll(".pg")];
-  const draw = () => pages.forEach((pg, i) => { if (!pg.hidden) pg.querySelectorAll(".ch").forEach(b => { const o = D[i][+b.dataset.c]; (o.k == "bar" ? bar : line)(b, o); }); });
-  root.querySelectorAll("nav button").forEach(b => b.onclick = () => {   // 기업 고르기 (보고가 둘 이상일 때)
-    root.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
-    pages.forEach((p, i) => { p.hidden = i != b.dataset.i; }); draw();
-  });
-  let tm; window.addEventListener("resize", () => { clearTimeout(tm); tm = setTimeout(draw, 150); });
-  draw();
+  // 대화형 (대표님 12/26 23:42 "기업 보고서들을 모두 올려, 클릭하면 대화형"): 기업을 고르면 그 보고가 대화 안에 펼쳐짐
+  const pages = [...root.querySelectorAll(".pg")], {face, items} = JSON.parse(root.querySelector(".yzl").textContent), log = root.querySelector(".log");
+  const shown = [];   // 대화에 펼친 보고 [상자, 보고 번호] (창 크기가 바뀌면 다시 그림)
+  const drawPg = (pg, i) => pg.querySelectorAll(".ch").forEach(b => { const o = D[i][+b.dataset.c]; (o.k == "bar" ? bar : line)(b, o); });
+  const mk = (c, h, tag) => { const e = document.createElement(tag || "div"); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const down = e => e.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
+  const me = t => { const r = mk("row me"); r.append(mk("tx", esc(t))); log.append(r); return r; };
+  const say = html => {
+    const r = mk("row"), b = mk("say"), av = mk("av");
+    if (face) { const im = mk("", undefined, "img"); im.src = face; im.alt = ""; av.append(im); } else av.textContent = "葉";
+    b.append(mk("nm", "예즈추(葉知秋) 부장"), mk("tx", html)); r.append(av, b); log.append(r); return b;
+  };
+  const board = b => {                    // 기업 버튼
+    const o = mk("bd"), out = mk("out"); b.classList.add("wide");
+    items.forEach(u => { const y = mk("", `${esc(u.n)} <i>${esc(u.t)}</i>`, "button"); y.onclick = () => { out.querySelectorAll(".on").forEach(z => z.classList.remove("on")); y.classList.add("on"); answer(u, me(u.n)); }; out.append(y); });
+    o.append(out); b.append(o);
+  };
+  const answer = (u, from) => {
+    const b = say(`${esc(u.n)} 산업 보고입니다.`); b.classList.add("wide");
+    const box = mk("rp"); b.append(box);
+    if (u.p !== undefined) {              // 표·그래프가 Run workflow 때마다 새로워지는 보고
+      const pg = pages[u.p].cloneNode(true); pg.hidden = false; box.append(pg); shown.push([pg, u.p]); drawPg(pg, u.p);
+    } else {                              // 시안 보고: 액자 안에 그대로 (글씨·그래프가 홈페이지 모양과 섞이지 않게)
+      const f = mk("", undefined, "iframe"); f.title = `${u.n} 산업 보고`; f.srcdoc = u.h; f.loading = "lazy";
+      const fit = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + "px"; } catch (e) { f.style.height = "1600px"; } };
+      f.onload = () => { fit(); setTimeout(fit, 400); new ResizeObserver(fit).observe(f.contentDocument.body); };
+      box.append(f);
+    }
+    board(say("다른 기업도 보시겠습니까?")); down(from);
+  };
+  const nz = s => s.toLowerCase().replace(/\s+/g, "");
+  const find = t => { const z = nz(t); return items.filter(u => [u.n, u.t, ...u.a].some(k => z.includes(nz(k)) || nz(k).includes(z))); };
+  const f = mk("", '<input autocomplete="off" aria-label="기업 이름" placeholder="기업 이름이나 티커 (예: 테슬라, TSLA)"><button>보내기</button>', "form");
+  f.onsubmit = e => {
+    e.preventDefault();
+    const q = f.querySelector("input"), t = q.value.trim(); if (!t) return;
+    q.value = ""; const m = me(t), r = t.length > 1 ? find(t) : [];
+    if (r.length == 1) answer(r[0], m);
+    else { board(say(r.length ? "이 가운데 어느 기업입니까?" : "아직 보고가 없는 기업입니다. 아래에서 골라 주시겠습니까?")); down(m); }
+  };
+  root.append(f);
+  board(say("어느 기업의 산업 보고를 보시겠습니까?"));
+  let tm; window.addEventListener("resize", () => { clearTimeout(tm); tm = setTimeout(() => shown.forEach(([pg, i]) => drawPg(pg, i)), 150); });
 };
