@@ -129,7 +129,8 @@ HOME_CSS = """
 #home .hc .go{margin-top:auto;padding-top:16px;font-size:.74rem;font-weight:400;color:var(--a2)}
 #home .pp{position:relative;display:flex;gap:12px;align-items:center;border-radius:16px;padding:18px 16px 16px;background:#111a2c;color:#fff;border:1px solid rgba(255,255,255,.06);box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s}
 #home .pp.go{cursor:pointer}#home .pp.go:hover{transform:translateY(-3px)}
-#home .pp .nm{font:700 1rem 'Noto Serif CJK JP','Noto Serif JP',serif}#home .pp .en{font-size:.72rem;color:#94a3b8}#home .pp .tag{font-size:.66rem;color:var(--pc);margin-top:4px}
+#home .pp{container-type:inline-size;white-space:nowrap}#home .pp .fc{width:clamp(44px,30cqw,68px)!important;height:clamp(44px,30cqw,68px)!important}   /* 명함 글자는 명함 폭에 맞춰 모두 한 줄 (대표님 12/28 01:37) */
+#home .pp .nm{font:700 min(1rem,9cqw) 'Noto Serif CJK JP','Noto Serif JP',serif}#home .pp .en{font-size:min(.72rem,7cqw);color:#94a3b8}#home .pp .tag{font-size:min(.66rem,6.6cqw);color:var(--pc);margin-top:4px}
 .fc{flex:none;border-radius:50%;overflow:hidden;background:#2a2f3a;box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--pc)}.fc img{width:100%;height:100%;object-fit:cover;display:block}
 #home .mr{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:28px;border-radius:18px;padding:22px 28px;color:#fff;cursor:pointer;background:#111a2c;box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s}
 #home .mr::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 120% at 0% 0%,rgba(77,124,15,.25),transparent 60%),radial-gradient(50% 120% at 100% 100%,rgba(14,116,144,.22),transparent 60%);pointer-events:none}
