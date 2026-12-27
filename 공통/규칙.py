@@ -14,6 +14,7 @@
   - 워크플로가 단추(workflow_dispatch)로만 도는지 (schedule·push 등 자동 실행이 있으면 멈춤)
   - 실행 순서에 든 코드(자료수집_·홈페이지)가 이 파일을 거치지 않고 바깥에 요청하거나(requests·urllib), 기다리는 코드(sleep)가 있는지
 """
+import csv
 import os
 import re
 import sys
@@ -30,6 +31,35 @@ N, T, GOT = {}, {}, [0]   # 출처별 요청 수, 출처별 걸린 시간, 드�
 ALERTS = []               # 실패 (출처, 무엇, 까닭)
 S = []                    # 요청 세션: 첫 요청 때 만듦 (검사 단계는 설치 전에 돌아 requests를 맨 위에서 불러오지 않음)
 _lock = threading.Lock()
+
+
+def universe():
+    """종목 목록 공통/유니버스.csv → [{칸: 값}]. 종목을 넣으려면 한 줄을 더하고, 빼려면 그 줄을 지우면 끝 (대표님 12/28 00:48 "공식처럼 아주 쉽게").
+    칸: 번호, 티커, 기업이름, 한글이름, 별명(;로 나눔), 시장(미국·한국), 구분(개별주·ETF), 거래소(미국만: NAS 나스닥, NYS 뉴욕, AMS 아멕스),
+        섹터(미국 기업만: 견줄 섹터 ETF), 회사번호(미국 기업만: 미국 증권거래위원회 CIK), 중요지표(;로 나눔, 붉은 글씨)"""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "유니버스.csv"), encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+
+
+def check_universe(rows):
+    """명단에 잘못 적은 줄이 있으면 까닭을 돌려줌 → 실행 전 검사에서 멈춤 (자료를 받기 전)"""
+    bad, seen = [], {x["티커"] for x in rows}
+    for k in ("번호", "티커"):
+        v = [x[k] for x in rows]
+        bad += [f"유니버스.csv: {k} {x}가 두 번 적힘" for x in sorted(set(v)) if v.count(x) > 1]
+    for x in rows:
+        us, co = x["시장"] == "미국", x["구분"] == "개별주"
+        must = ["번호", "티커", "기업이름", "한글이름"] + ["거래소"] * us + ["섹터", "중요지표"] * (us and co)
+        why = ("칸 수가 맞지 않음" if None in x or None in x.values() else
+               f"빈칸: {', '.join(k for k in must if not x[k])}" if not all(x[k] for k in must) else
+               "시장은 미국·한국만" if x["시장"] not in ("미국", "한국") else
+               "구분은 개별주·ETF만" if x["구분"] not in ("개별주", "ETF") else
+               "거래소는 NAS·NYS·AMS만" if us and x["거래소"] not in ("NAS", "NYS", "AMS") else
+               "섹터 ETF가 명단에 없음" if x["섹터"] and x["섹터"] not in seen else
+               "회사번호는 숫자만" if x["회사번호"] and not x["회사번호"].isdigit() else "")
+        if why:
+            bad.append(f"유니버스.csv: {x['티커']} 줄 — {why}")
+    return bad
 
 
 class Fail(Exception):
@@ -51,7 +81,7 @@ def once(source, method, url, **kw):
     if N.get(source, 0) >= LIMIT.get(source, 10):
         raise Fail(f"{source} 요청 수 한도 {LIMIT.get(source, 10)}번에 닿음 → 더 묻지 않음")
     N[source] = N.get(source, 0) + 1
-    kw.setdefault("timeout", (20, 120))
+    kw.setdefault("timeout", (None if source == "한투" else 20, 120))   # 한투는 공식 kis_auth.py처럼 접속을 기다리는 시간에 제한을 두지 않음
     import requests
     with _lock:
         if not S:
@@ -137,6 +167,7 @@ def check():
                     for i, line in enumerate(open(os.path.join(base, n), encoding="utf-8"), 1):
                         if BAD.search(line.split("#", 1)[0]):
                             bad.append(f"{os.path.relpath(os.path.join(base, n), root)}:{i} 규칙 파일을 거치지 않는 요청·기다림: {line.strip()[:80]}")
+    bad += check_universe(universe())
     for b in bad:
         print(f"[검사 안 맞음] {b}", flush=True)
     if bad:
