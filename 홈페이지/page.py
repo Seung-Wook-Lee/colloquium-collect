@@ -106,52 +106,64 @@ CSS = """
 CENTER = {"Market Center": ("#16a34a", "#4ade80"),
           "Value Center": ("#dc2626", "#f87171"), "Chart Center": ("#eab308", "#facc15"), "Quant Center": ("#a855f7", "#c084fc")}
 
-# 첫 화면 (대표님 12/16 06:05~06:19): 회사 이름만, 세 제목(Analysis Centers·Meeting Room·Personas)은 같은 크기,
-# 카드·판·명함·단추는 다크 모드, 센터 카드는 카드 안 위에서 센터 색 등이 비춤(위쪽 일직선 빛 띠 없음), 바탕은 한지(ui.css), 간격 넉넉하게.
+# 첫 화면 (대표님 12/28 12:25~12:33): 센터 = 어두운 박스 네 개 한 줄, 페르소나 = 명함 한 줄에 두 장, 맨 아래 미팅 룸. 바탕은 한지(ui.css).
 HOME_CSS = """
-#home .root{max-width:1400px;margin:0 auto;padding:40px 48px 72px}
-#home .root>h1{font:400 1.6rem 'Libre Baskerville',Georgia,serif!important;color:#1c1917;margin:0 0 4px!important}
-#home .made{font-size:.74rem;color:#78716c;margin:0 0 8px}
-#home .hlab{display:flex;align-items:baseline;gap:10px;margin:56px 0 20px}
-#home .hlab b{font:400 1.1rem 'Libre Baskerville',Georgia,serif;color:#1c1917}#home .hlab span{font-size:.74rem;color:#78716c}
-#home .hcols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px}#home .hpeople{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
-#home .hc{position:relative;display:flex;flex-direction:column;border-radius:16px;padding:24px 24px 22px;color:#fff;cursor:pointer;
+#home .root{max-width:1180px;margin:0 auto;padding:40px 48px 72px;font-family:Inter,'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+#home .root>h1{font:400 2.15rem 'Libre Baskerville',Georgia,serif!important;color:#1c1917;margin:0 0 4px!important}
+#home .hlab{display:flex;align-items:baseline;gap:10px;margin:52px 0 20px}
+#home .hlab b{font:400 1.45rem 'Libre Baskerville',Georgia,serif;color:#1c1917}#home .hlab span{font-size:.82rem;color:#78716c}
+#home .hcols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}#home .hpeople{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+#home .base{margin-top:18px;font-size:.72rem;color:#78716c}
+#home .hc{position:relative;display:flex;flex-direction:column;border-radius:12px;padding:22px 22px 18px;color:#fff;cursor:pointer;white-space:nowrap;
   background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--a) 45%,#111a2c) 0%,#111a2c 70%);border:1px solid rgba(255,255,255,.06);
   box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s,box-shadow .15s}
 #home .hc:hover{transform:translateY(-3px);box-shadow:0 22px 40px -12px rgba(28,25,23,.6)}
-#home .hc .n{font:400 .68rem Inter,sans-serif;letter-spacing:.08em;color:var(--a2)}
-#home .hc .w{font:400 1rem 'Libre Baskerville',Georgia,serif;margin-top:4px;line-height:1.35}
-#home .hc .big{font:400 1.05rem Inter,'Noto Sans KR',sans-serif;margin-top:22px;line-height:1.4;letter-spacing:0;color:#f8fafc}
-#home .hc .big small{font:500 .76rem Inter,'Noto Sans KR',sans-serif;color:#94a3b8;margin-left:4px;letter-spacing:0}
-#home .hc .s{font-size:.76rem;color:#cbd5e1;margin-top:10px;line-height:1.5}
-#home .hc .k{font-size:.68rem;color:#64748b;margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
-#home .hc .v{font-size:.84rem;font-weight:400;margin-top:6px;line-height:1.6}
-#home .hc .go{margin-top:auto;padding-top:16px;font-size:.74rem;font-weight:400;color:var(--a2)}
-#home .pp{position:relative;display:flex;gap:12px;align-items:center;border-radius:16px;padding:18px 16px 16px;background:#111a2c;color:#fff;border:1px solid rgba(255,255,255,.06);box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s}
+#home .hc .w{display:flex;align-items:center;gap:9px;font:400 .95rem/1.35 'Libre Baskerville',Georgia,serif}#home .hc .w i{width:7px;height:7px;border-radius:50%;background:var(--a2)}
+#home .hc .k,#home .hc .s{font-size:.72rem;line-height:18px;color:#94a3b8}#home .hc .k{margin-top:24px}#home .hc .s{margin-top:4px;min-height:18px}
+#home .hc .big{margin-top:4px;font-size:1.5rem;line-height:36px;color:#f8fafc;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}#home .hc .big.sm{font-size:.95rem}
+#home .hc .rs{margin-top:20px;border-top:1px solid rgba(255,255,255,.1)}
+#home .hc .rw{display:flex;justify-content:space-between;gap:12px;height:38px;line-height:37px;font-size:.76rem;color:#94a3b8;border-bottom:1px solid rgba(255,255,255,.06)}
+#home .hc .rw b{font-weight:400;font-size:.82rem;color:#f1f5f9;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+#home .hc .go{margin-top:auto;padding-top:14px;text-align:right;font-size:.74rem;color:var(--a2)}
+#home .pp{position:relative;display:flex;align-items:center;gap:24px;height:150px;padding:0 28px;border-radius:4px;color:#1c1917;white-space:nowrap;background:linear-gradient(135deg,#fffefb,#f6f1e6);border:1px solid #e6dfd0;box-shadow:0 1px 2px rgba(60,50,30,.12),0 12px 24px -14px rgba(60,50,30,.4);transition:transform .15s}
 #home .pp.go{cursor:pointer}#home .pp.go:hover{transform:translateY(-3px)}
-#home .pp .nm{font:700 1rem 'Noto Serif CJK JP','Noto Serif JP',serif}#home .pp .en{font-size:.72rem;color:#94a3b8}#home .pp .tag{font-size:.66rem;color:var(--pc);margin-top:4px}
+#home .pp img{width:84px;height:104px;object-fit:cover;border-radius:3px}
+#home .pp .nm{font:600 1.05rem/1.3 'Libre Baskerville','Noto Serif CJK JP','Noto Serif KR','Noto Serif JP',serif}#home .pp .en{font-size:.74rem;color:#78716c;margin-top:2px}
+#home .pp .tag{display:inline-block;min-width:130px;margin-top:12px;padding-top:9px;border-top:1.5px solid var(--pc);font-size:.76rem}#home .pp .co{position:absolute;right:20px;top:16px;font:400 .62rem 'Libre Baskerville',Georgia,serif;color:#a59b87}
 .fc{flex:none;border-radius:50%;overflow:hidden;background:#2a2f3a;box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--pc)}.fc img{width:100%;height:100%;object-fit:cover;display:block}
-#home .mr{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:28px;border-radius:18px;padding:22px 28px;color:#fff;cursor:pointer;background:#111a2c;box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s}
+#home .mr{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:28px;border-radius:12px;padding:22px 28px;color:#fff;cursor:pointer;background:#111a2c;box-shadow:0 16px 34px -12px rgba(28,25,23,.55);transition:transform .15s}
 #home .mr::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 120% at 0% 0%,rgba(77,124,15,.25),transparent 60%),radial-gradient(50% 120% at 100% 100%,rgba(14,116,144,.22),transparent 60%);pointer-events:none}
 #home .mr:hover{transform:translateY(-3px)}#home .mr .st{display:flex}#home .mr .st .fc{margin-left:-12px}#home .mr .st .fc:first-child{margin-left:0}
 #home .mr .la{position:relative;min-width:0}#home .mr .who{font-size:.74rem;color:#94a3b8}#home .mr .who b{color:#e2e8f0;font-weight:500;margin-right:8px}
 #home .mr .tx{margin-top:5px;font-size:.88rem;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #home .mr .gn{position:relative;display:flex;align-items:center;gap:16px;font-size:.74rem;color:#94a3b8;white-space:nowrap}#home .mr .gn i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80;display:inline-block;margin-right:6px}
 #home .mr .gn b{border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:9px 20px;color:#fff;font-weight:500}
-@media(max-width:1100px){#home .hcols,#home .hpeople{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}}
-@media(max-width:760px){#home .root{padding:26px 18px 48px}#home .root>h1{font-size:1.35rem!important}#home .hlab{margin:40px 0 16px}
-  #home .hcols{grid-template-columns:1fr;gap:18px}#home .hpeople{grid-template-columns:1fr;gap:14px}#home .mr{grid-template-columns:1fr;gap:14px;padding:18px 20px}}
+@media(max-width:1140px){#home .hcols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){#home .root{padding:26px 18px 48px}#home .root>h1{font-size:1.7rem!important}#home .hlab{margin:40px 0 16px}#home .hlab b{font-size:1.25rem}
+  #home .hcols,#home .hpeople{grid-template-columns:minmax(0,1fr);gap:16px}#home .pp{height:134px;padding:0 20px;gap:18px}#home .pp img{width:72px;height:90px}#home .pp .co{display:none}#home .mr{grid-template-columns:1fr;gap:14px;padding:18px 20px}}
 """
 
 
-def card(n, title, big, small, sub, rows):
-    """센터 카드 하나. n = 센터 화면 번호(누르면 그 화면), 색은 센터 이름으로."""
+def card(n, title, name, big, sub, rows, day):
+    """센터 박스 하나 (대표님 12/28 12:25). n = 센터 화면 번호(누르면 그 화면), name = 큰 값의 이름, rows = 아래 두 줄 (이름, 값), day = 큰 값의 날짜."""
     a, b = CENTER.get(title, ("#64748b", "#94a3b8"))
-    rr = "".join(f"<div class='k'>{esc(k)}</div><div class='v'>{esc(v)}</div>" for k, v in rows[:1])
-    return (f"<div class='hc' data-open='{n}' role='button' tabindex='0' style='--a:{a};--a2:{b}'>"
-            f"<div class='n'>{n:02d}</div><div class='w'>{esc(title)}</div>"
-            f"<div class='big'>{esc(big)}<small>{esc(small)}</small></div><div class='s'>{esc(sub)}</div>{rr}"
+    rr = "".join(f"<div class='rw'><span>{esc(k)}</span><b>{esc(v)}</b></div>" for k, v in rows)
+    dd = f"{day.year}년 {day.month}월 {day.day}일" if day is not None and day == day else ""
+    return (f"<div class='hc' data-open='{n}' role='button' tabindex='0' data-day='{dd}' data-name='{esc(title)}' style='--a:{a};--a2:{b}'>"
+            f"<div class='w'><i></i>{esc(title)}</div><div class='k'>{esc(name)}</div>"
+            f"<div class='big{' sm' if len(str(big)) > 13 else ''}'>{esc(big)}</div><div class='s'>{esc(sub)}</div><div class='rs'>{rr}</div>"
             f"<div class='go'>Open ↗</div></div>")
+
+
+def base(cards):
+    """박스 아래 한 줄: 자료 기준일. 날짜가 다른 센터만 괄호에 따로 적음."""
+    ds = [x for x in re.findall(r"data-day='(.*?)' data-name='(.*?)'", "".join(cards)) if x[0]]
+    if not ds:
+        return ""
+    days = [d for d, _ in ds]
+    top = max(days, key=days.count)
+    etc = ", ".join(f"{t}는 {d.split('년 ')[1]}" for d, t in ds if d != top)
+    return f"<div class='base'>자료 기준 : {top}{f' ({etc})' if etc else ''}</div>"
 
 
 # 페르소나 (대표님 12/26 23:00~23:03): 명함 다섯 장, 사진은 대표님이 주신 것(그림/인물), 직책 · 담당, 맨 끝은 이름 없이 Colloquium 대표.
@@ -164,19 +176,23 @@ PEOPLE = {"ran": ("堂島 蘭", "Dojima Ran", "부사장", "차트", "#eab308", 
 ORDER = ["ran", "jin", "ye", "son", "ceo"]
 
 
-def face(k, size):
-    """대표님이 주신 사진(홈페이지/그림/인물/k.jpg)을 동그랗게. 테 색 = 그 사람 색."""
+def photo(k):
+    """대표님이 주신 사진(홈페이지/그림/인물/k.jpg)"""
     p = os.path.join(HERE, "그림", "인물", f"{k}.jpg")
-    src = "data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode() if os.path.exists(p) else ""
-    return f"<div class='fc' style='width:{size}px;height:{size}px;--pc:{PEOPLE[k][4]}'>" + (f"<img alt='' src='{src}'>" if src else "") + "</div>"
+    return f"<img alt='' src='data:image/jpeg;base64,{base64.b64encode(open(p, 'rb').read()).decode()}'>" if os.path.exists(p) else ""
+
+
+def face(k, size):
+    """미팅 룸의 동그란 사진. 테 색 = 그 사람 색."""
+    return f"<div class='fc' style='width:{size}px;height:{size}px;--pc:{PEOPLE[k][4]}'>{photo(k)}</div>"
 
 
 def person(k, n=None):
-    """페르소나 명함 (다크). n이 있으면 누르면 그 화면."""
+    """페르소나 명함, 한 줄에 두 장 (대표님 12/27 12:44). n이 있으면 누르면 그 화면."""
     big, small, t, role, pc, _ = PEOPLE[k]
     go = f" go' data-open='{n}" if n else ""
-    return (f"<div class='pp{go}' style='--pc:{pc}'>{face(k, 68)}<div><div class='nm'>{esc(big)}</div>"
-            f"<div class='en'>{esc(small)}</div><div class='tag'>{esc(t + ' · ' if t else '')}{esc(role)}</div></div></div>")
+    return (f"<div class='pp{go}' style='--pc:{pc}'>{photo(k)}<div><div class='nm'>{esc(big)}</div>"
+            f"<div class='en'>{esc(small)}</div><div class='tag'>{esc(t + ' · ' if t else '')}{esc(role)}</div></div><div class='co'>Studio Tom &amp; Soo</div></div>")
 
 
 def meeting():
@@ -252,7 +268,7 @@ def home(cards, staff=(), panel_html=""):
     """첫 화면 짜임을 여기 한 곳에서 다 만든다. 순서: 분석 센터 → 페르소나 → 미팅 룸 (대표님 12/26 22:28 "페르소나 밑에 미팅룸")."""
     lab = lambda en, ko: f"<div class='hlab'><b>{en}</b><span>{ko}</span></div>"   # noqa: E731
     return (f"<style>{HOME_CSS}</style><div class='root'><h1>Studio Tom &amp; Soo</h1>"
-            f"{lab('Analysis Centers', '분석 센터')}<div class='hcols'>{''.join(cards)}</div>"
+            f"{lab('Analysis Centers', '분석 센터')}<div class='hcols'>{''.join(cards)}</div>{base(cards)}"
             f"{lab('Personas', '페르소나')}<div class='hpeople'>{''.join(staff)}</div>"
             f"{lab('Meeting Room', '미팅 룸')}{panel_html}</div>")
 

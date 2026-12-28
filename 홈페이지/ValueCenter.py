@@ -436,7 +436,7 @@ def run(ctx):
         WARN.append(f"밸류 센터 {len(bad)}종목 비움: " + " / ".join(bad))
     js = json.dumps({"A": ans, "U": lst}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("-0.0%", "0.0%")
     body = f"<div class='vc'><div class='log' aria-live='polite'></div><script type='application/json' class='vcd'>{js}</script></div>"
-    co = [x for x in lst if x["k"] == "S"]
-    card = P.card(2, "Value Center", f"{len(co)}", f" + ETF {len(lst) - len(co)}", "종목을 고르면 가치 평가",
-                  [("미국 · 한국 기업", f"{sum(x['m'] == 'US' for x in co)} · {sum(x['m'] == 'KR' for x in co)}")])
+    pe = lambda t: P.num(books[t].last("섹터 P/E")) or "—" if t in books else "—"   # noqa: E731
+    card = P.card(2, "Value Center", "정보기술 P/E", pe("XLK"), "섹터 평균", [("금융 P/E", pe("XLF")), ("헬스케어 P/E", pe("XLV"))],
+                  F.loc[(F["티커"] == "XLK") & (F["항목"] == "섹터 P/E"), "날짜"].max())
     return {"key": "2", "section": P.section(2, "Value Center", body), "card": card}

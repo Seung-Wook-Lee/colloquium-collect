@@ -136,7 +136,7 @@ def build(L, Cl):
               (cot <= 20) | (cot >= 90), [90, 20], "20 이하 바닥, 90 이상 과열", kind="band"),
           ind("Cboe Equity Put/Call Ratio", "주식 옵션 풋 ÷ 콜 거래량", pc, "", 2, (pc >= 0.9) | (pc10 <= 0.5), [0.9, 0.5],
               "하루 0.9 이상, 10일 평균 0.5 이하", kind="pcr", ma=pc10),
-          ind("VIX", "Cboe Volatility Index · S&P500 30일 예상 변동성", vix, "", 2, latch(vix, 30, 25), [30, 25], "30 이상 켜짐, 25 아래 꺼짐"),
+          ind("VIX", "Cboe Volatility Index · S&P500 30일 예상 변동성", vix, "", 2, latch(vix, 30, 25), [30, 25], "30 이상이면 공포, 25 아래로 내려오면 끝"),
           ind("VIX ÷ VIX3M", "VIX3M = 3개월 예상 변동성", vr, "", 2, vr >= 1, [1], "1 이상"),
           ind("MOVE", "ICE BofA MOVE Index · 미국 국채 예상 변동성", mv, "", 1,
               (mv >= 106).astype(float).rolling(5, min_periods=5).min() > 0, [106], "106 이상, 5거래일 이어짐"),
@@ -291,7 +291,7 @@ def card(x, k):
         return fmt(x, s.iloc[-1] - old.iloc[-1], True) if len(old) else "—"
     s3 = s[s.index >= s.index[-1] - pd.DateOffset(years=3)]
     dl = [("옅은 선", x["ovname"])] if x.get("ov") is not None else []
-    dl.append(("켜짐 기준", x["rule"]))
+    dl.append(("기준", x["rule"]))
     if x.get("kind") == "flow":
         dl += [("어제 대비", fmt(x, s.iloc[-1] - s.iloc[-2], True) if len(s) > 1 else "—"),
                ("20일 누적", fmt(x, s.iloc[-20:].sum(), True)), ("그래프", "20거래일 누적")]
@@ -334,17 +334,19 @@ def updated(now):
 def section(us, kr, now):
     ends = sorted(x["s"].index[-1] for x in us if len(x["s"]))
     last = ends[len(ends) // 2] if ends else None   # 지표 대부분의 마지막 날 (가운데 값) — 이보다 4일 넘게 늦은 자료만 날짜를 적음
-    cnt = lambda xs: (sum(1 for x in xs if state(x)), sum(1 for x in xs if state(x) is not None))   # noqa: E731
-    (n_us, h_us), (n_kr, h_kr) = cnt(us), cnt(kr)
     body = (f"<style>{CSS}</style><div class=mc>"
             f"<h4 class=en>1. 미국 시장</h4>{table(us, last)}" + "".join(card(x, f"us{i}") for i, x in enumerate(us))
             + f"<h4 class=en>2. 한국 시장</h4>{table(kr, last)}" + "".join(card(x, f"kr{i}") for i, x in enumerate(kr))
-            + "<div class='ts-note'>신호등: 빨강 = 켜짐, 초록 = 꺼짐, 회색 = 기준 정하는 중 또는 자료 없음. "
-              "외국인·기관·연기금은 어제보다 순매수가 줄면 켜지고, 개인은 어제보다 순매수가 늘면 켜집니다. "
-              "그래프는 3년, 붉은 띠 = 켜졌던 날, 회색 실선 = 기준. CTA는 +3σ 위 초록, −3σ 아래 분홍, 옅은 선 = 지수.</div></div>")
-    lit = [x["n"] for x in us if state(x)]
-    card_ = P.card(1, "Market Center", f"{n_us}", f"/{h_us}", f"미국 켜짐 · 한국 {n_kr}/{h_kr}",
-                   [("켜진 것 (미국)", ", ".join(lit) or "없음")])
+            + "<div class='ts-note'>신호등: 빨강 = 기준에 닿음, 초록 = 닿지 않음, 회색 = 기준 정하는 중 또는 자료 없음. "
+              "외국인·기관·연기금은 어제보다 순매수가 줄면 빨강, 개인은 어제보다 순매수가 늘면 빨강입니다. "
+              "그래프는 3년, 붉은 띠 = 기준에 닿았던 날, 회색 실선 = 기준. CTA는 +3σ 위 초록, −3σ 아래 분홍, 옅은 선 = 지수.</div></div>")
+    X = {x["n"]: x for x in us}
+    end = lambda k: X[k]["s"].iloc[-1] if len(X[k]["s"]) else None   # noqa: E731
+    c = end("CTA")
+    say = ("" if c is None else "−3σ 아래, 매수 기회 구간" if c <= -3 else BREAK_TXT if state(X["CTA"]) else "매수 기회 기준은 −3σ 이하")
+    card_ = P.card(1, "Market Center", "CTA", "—" if c is None else f"{c:+.1f}σ".replace("-", "−"), say,
+                   [("Fear & Greed", P.num(end("Fear & Greed"), "{:.0f}") or "—"), ("VIX", P.num(end("VIX")) or "—")],
+                   None if c is None else X["CTA"]["s"].index[-1])
     return P.section(1, "Market Center", body, sub=updated(now)), card_
 
 

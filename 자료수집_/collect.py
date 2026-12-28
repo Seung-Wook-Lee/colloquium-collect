@@ -1,13 +1,14 @@
 """자료 수집 → 구글 드라이브 '콜로키움 수집데이터/1_data' (단추 하나 실행의 1단계, 대표님 12/16 21:13)
 
 언제: 대표님이 단추를 누를 때만 (자동 실행 없음). 누를 때마다 한국·미국을 한꺼번에.
-무엇: 드라이브(= 작업 사본) 자료마다 마지막 날부터 오늘까지만 묻는다. 마지막 날은 새 값으로 덮어쓴다
-      (그날 장 중에 눌렀으면 다음 누를 때 마감 값으로 바뀜). 이틀 만에 누르면 이틀치가 채워진다.
+무엇: 드라이브(= 작업 사본)에 없는 날만 묻는다.
+      한투 가격·순매수는 장이 끝난 날만 받아 저장하므로 저장된 날은 다시 묻지 않는다 (대표님 12/28 01:36). 이틀 만에 누르면 이틀치가 채워진다.
+      한투 밖 자료는 마지막 날부터 물어 그날을 새 값으로 덮어쓴다.
   한투: 한국 종목·ETF 일봉, 코스피200·코스피, 미국 종목·ETF 일봉, S&P500·나스닥100, 투자자 순매수(한투가 준 날짜 그대로)
   밖: FRED(10년물·2년물·하이일드·SOFR·IORB), Cboe(VIX·VIX3M·OVX·풋콜), CFTC, 공포와 탐욕, 야후(MOVE·러셀2000·USD/JPY),
       State Street(업종 ETF 6개 일별 상장 좌수·NAV),
       야후·미국 증권거래위원회·네이버(밸류 센터: 예상은 모든 종목 1번에, 재무제표는 발표한 기업만 → 밸류_재무.parquet)
-  자료마다 구글드라이브에 있는 마지막 날부터 오늘까지만 받음 (처음 넣은 종목만 지난 가격을 야후에서 1번 받음, 대표님 12/28 00:48)
+  (처음 넣은 종목만 지난 가격을 야후에서 1번 받음, 대표님 12/28 00:48)
 
 어디서 읽고 어디에 올리나 (물리적 길 하나)
   0. 사본 맞추기: 드라이브 1_data 목록 1번 → 깃허브 작업 사본(사본/, Actions 캐시)에 없거나 바뀐 파일만 받음
@@ -18,7 +19,7 @@
 
 한투 요청 (한투 공식 코드 open-trading-api kis_auth.py와 같은 논리)
   - 모든 한투 요청은 한 곳(Kis.get)을 지나고, 한 번에 하나씩, 답을 받을 때마다 0.1초 쉰다 (공통/규칙.py once).
-  - 다시 묻지 않는다. 한 번 묻고 안 되면 그 종목만 비우고(결측) 알린다.
+  - 다시 묻지 않는다. 한 번 묻고 안 되면 그 종목만 비우고(결측) 알린다. 종목별 순매수는 첫 거절에서 멈춘다.
   - 토큰은 공식 kis_auth.py처럼 저장해 만료 전까지 다시 쓴다 (대표님 12/22 00:31 "한투 API 기준 코드가 있는데 다 고쳐야지").
   - 미국은 종목마다 거래소를 적어 그 거래소에 1번만 묻는다.
 
@@ -164,10 +165,17 @@ def last_dates(prefix, names):
     return d.groupby(d["티커"].astype(str))["날짜"].max().to_dict()
 
 
-def since_of(last, ticks):
-    """이 묶음의 시작일: 묶음 안 종목의 마지막 날 중 가장 이른 날 (그날은 덮어씀). 처음 보는 종목만 있으면 오늘."""
-    ds = [last[t] for t in ticks if t in last]
-    return min(ds) if ds else TODAY
+def closed_day(tz, end):
+    """마감 시각(end)이 지난 가장 최근 평일. 이날까지만 받고 저장하므로, 저장된 날은 모두 확정된 값 → 다시 묻지 않음 (대표님 12/28 01:36)"""
+    t = pd.Timestamp.now(tz=tz)
+    d = t if t.strftime("%H:%M") >= end else t - pd.Timedelta(days=1)
+    while d.weekday() > 4:
+        d -= pd.Timedelta(days=1)
+    return d.strftime("%Y-%m-%d")
+
+
+def next_day(d):
+    return (pd.Timestamp(d) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
 
 
 def file_for(prefix, d, names):
@@ -223,14 +231,6 @@ def save(kind, prefix, new, names):
             print(f"[{kind}] {nm} 올림: 넣은 줄 {len(part_)} (파일 전체 {len(out)}줄, 날짜 {part_['날짜'].min()}~{part_['날짜'].max()})", flush=True)
     print(f"[{kind}] 넣은 줄 합계 {total}", flush=True)
     return total
-
-
-def keep_since(df, last, default):
-    """티커마다 그 티커의 마지막 날부터만 남긴다 (처음 보는 티커는 default부터)."""
-    if df.empty:
-        return df
-    lo = df["티커"].astype(str).map(lambda t: last.get(t, default))
-    return df[df["날짜"].astype(str).str[:10] >= lo]
 
 
 # ---------------- 한투 (공식 open-trading-api examples_llm/kis_auth.py와 같은 논리) ----------------
@@ -345,61 +345,46 @@ def rows_of(no, name, tick, data):
     return [(no, name, tick, ymd(d), PRICE[i], v[i]) for d, v in data.items() for i in range(5)]
 
 
-def kr_today_multi(k, kr):
-    """한국 종목 오늘 하루치: 관심종목(멀티종목) 시세 FHKST11300006 — 한 번에 최대 30종목 (공식 examples_llm/domestic_stock/intstock_multprice)."""
-    out = []
-    for i in range(0, len(kr), 30):
-        grp = kr[i:i + 30]
-        params = {}
-        for n, (_, _, tick, _) in enumerate(grp, 1):
-            params[f"FID_COND_MRKT_DIV_CODE_{n}"] = "J"
-            params[f"FID_INPUT_ISCD_{n}"] = tick
-        j = k.get("/uapi/domestic-stock/v1/quotations/intstock-multprice", "FHKST11300006", params, f"한국 멀티 시세 {len(grp)}종목")
-        got = {str(x.get("inter_shrn_iscd")): x for x in j.get("output") or []}
-        ks = ("inter2_oprc", "inter2_hgpr", "inter2_lwpr", "inter2_prpr", "acml_vol")
-        for no, name, tick, _ in grp:
-            x = got.get(tick)
-            ok = x is not None and str(x.get("inter2_prpr")).strip() not in ("", "0") and str(x.get("inter2_oprc")).strip() not in ("", "0")
-            if need(ok, f"{name}({tick}) 멀티 시세 오늘 값 없음"):
-                out += rows_of(no, name, tick, {NOW.strftime("%Y%m%d"): [num(x[c]) for c in ks]})
-    return out
+def price_one(k, no, name, tick, mkt, since, fin):
+    """한 종목 가격 1번: since부터 fin까지 (한국 일봉·지수는 구간으로, 미국 종목은 최근 100일 중 그 구간만)"""
+    beg, end = since.replace("-", ""), fin.replace("-", "")
+    if tick in ("^KS200", "^KS11"):
+        data = kr_index(k, {"^KS200": "2001", "^KS11": "0001"}[tick], beg, end, tick)
+    elif tick in ("^GSPC", "^NDX"):
+        j = k.get("/uapi/overseas-price/v1/quotations/inquire-daily-chartprice", "FHKST03030100", {
+            "FID_COND_MRKT_DIV_CODE": "N", "FID_INPUT_ISCD": {"^GSPC": "SPX", "^NDX": "NDX"}[tick],
+            "FID_INPUT_DATE_1": beg, "FID_INPUT_DATE_2": end, "FID_PERIOD_DIV_CODE": "D"}, tick, pages=True, enough=older("stck_bsop_date", beg))
+        ks = ("ovrs_nmix_oprc", "ovrs_nmix_hgpr", "ovrs_nmix_lwpr", "ovrs_nmix_prpr", "acml_vol")
+        data = {x["stck_bsop_date"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
+                if x.get("stck_bsop_date") and str(x.get(ks[3])).strip() not in ("", "0")}
+    elif mkt == "한국":
+        j = k.get("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", "FHKST03010100", {
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": beg,
+            "FID_INPUT_DATE_2": end, "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"}, f"{name}({tick})")
+        ks = ("stck_oprc", "stck_hgpr", "stck_lwpr", "stck_clpr", "acml_vol")
+        data = {x["stck_bsop_date"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
+                if x.get("stck_bsop_date") and str(x.get(ks[3])).strip() not in ("", "0")}
+    else:
+        ex = mkt if mkt in ("NAS", "NYS", "AMS") else EXCH.get(tick)
+        if not need(ex, f"{name}({tick}) 거래소를 모름 (유니버스.csv)"):
+            return []
+        data = us_daily(k, ex, tick, beg)
+    return rows_of(no, name, tick, {d: v for d, v in data.items() if beg <= d <= end})
 
 
-def prices(k, uni, since):
-    """가격: 종목마다 1번, since(드라이브 마지막 날)부터 오늘까지 한 번에. 한국 일봉·지수는 구간으로, 미국은 최근 100일 중 since부터."""
-    beg, end = since.replace("-", ""), NOW.strftime("%Y%m%d")
-    us_end = pd.Timestamp.now(tz="America/New_York").strftime("%Y%m%d")
-    out = []
-    if since == TODAY and NOW.strftime("%H:%M") >= "09:00":   # 오늘 하루만 채우면 한국 종목은 멀티 시세 1번 (빈 날이 있으면 종목별 일봉)
-        kr = [x for x in uni if x[3] == "한국"]
-        if kr:
-            out += kr_today_multi(k, kr)
-            uni = [x for x in uni if x[3] != "한국"]
-    def one(no, name, tick, mkt):
-        if tick in ("^KS200", "^KS11"):
-            data = kr_index(k, {"^KS200": "2001", "^KS11": "0001"}[tick], beg, end, tick)
-        elif tick in ("^GSPC", "^NDX"):
-            j = k.get("/uapi/overseas-price/v1/quotations/inquire-daily-chartprice", "FHKST03030100", {
-                "FID_COND_MRKT_DIV_CODE": "N", "FID_INPUT_ISCD": {"^GSPC": "SPX", "^NDX": "NDX"}[tick],
-                "FID_INPUT_DATE_1": beg, "FID_INPUT_DATE_2": us_end, "FID_PERIOD_DIV_CODE": "D"}, tick, pages=True, enough=older("stck_bsop_date", beg))
-            ks = ("ovrs_nmix_oprc", "ovrs_nmix_hgpr", "ovrs_nmix_lwpr", "ovrs_nmix_prpr", "acml_vol")
-            data = {x["stck_bsop_date"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
-                    if x.get("stck_bsop_date", "") >= beg and str(x.get(ks[3])).strip() not in ("", "0")}
-        elif mkt == "한국":
-            j = k.get("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", "FHKST03010100", {
-                "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": beg,
-                "FID_INPUT_DATE_2": end, "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"}, f"{name}({tick})")
-            ks = ("stck_oprc", "stck_hgpr", "stck_lwpr", "stck_clpr", "acml_vol")
-            data = {x["stck_bsop_date"]: [num(x[c]) for c in ks] for x in j.get("output2") or []
-                    if x.get("stck_bsop_date", "") >= beg and str(x.get(ks[3])).strip() not in ("", "0")}
-        else:
-            ex = mkt if mkt in ("NAS", "NYS", "AMS") else EXCH.get(tick)
-            if not need(ex, f"{name}({tick}) 거래소를 모름 (유니버스.csv)"):
-                return []
-            data = {d: v for d, v in us_daily(k, ex, tick, beg).items() if d >= beg}
-        return rows_of(no, name, tick, data) if need(data, f"{name}({tick}) {since}~ 가격") else []
-    for x in uni:   # 한투 공식 kis_auth._url_fetch처럼 한 번에 하나: 답을 받은 뒤 다음 요청 (함께 보내면 "초당 거래건수 초과")
-        out += one(*x)
+def prices(k, uni, last, fin):
+    """가격: 드라이브에 없는 날만 1번. uni의 맨 앞은 지수.
+    ① 지수에 fin까지 있으면 새로 끝난 날이 없음 ② 없으면 지수만 1번 물어, 새 거래일이 없으면(휴장) 거기서 멈춤 ③ 새 거래일이 있으면 그날이 없는 종목만 1번씩"""
+    idx, day, out = uni[0], last.get(uni[0][2], ""), []
+    if day < fin:
+        out = price_one(k, *idx, next_day(day) if day else fin, fin)
+        day = max([x[3] for x in out], default=day)
+    todo = [x for x in uni[1:] if last.get(x[2], "") < day]
+    print(f"[한투] {idx[2]} 마지막 거래일 {day} · 그날이 없는 종목 {len(todo)}개만 물음", flush=True)
+    since = lambda t: next_day(last[t]) if t in last else day   # noqa: E731   처음 보는 종목은 day 하루 (지난 가격은 야후가 채움)
+    for x in todo:   # 한투 공식 kis_auth._url_fetch처럼 한 번에 하나: 답을 받은 뒤 다음 요청 (함께 보내면 "초당 거래건수 초과")
+        rows = price_one(k, *x, since(x[2]), day)
+        out += rows if need(rows, f"{x[1]}({x[2]}) {since(x[2])}~{day} 가격") else []
     return pd.DataFrame(out, columns=COLS)
 
 
@@ -408,12 +393,12 @@ FLOW = {"frgn_ntby_tr_pbmn": "외국인 순매수(백만원)", "orgn_ntby_tr_pbm
 MKT_FLOW = (("코스피", "KOSPI", "0001", "KSP"), ("코스닥", "KOSDAQ", "1001", "KSQ"))
 
 
-def flow_rows(no, name, tick, rows, since):
-    """한투 투자자 순매수 줄 → 6칸 (since부터, 값이 비거나 모두 0인 줄은 결측으로 둠)"""
+def flow_rows(no, name, tick, rows, since, day):
+    """한투 투자자 순매수 줄 → 6칸 (since부터 day까지, 값이 비거나 모두 0인 줄은 결측으로 둠)"""
     out = []
     for x in ([rows] if isinstance(rows, dict) else (rows or [])):
         d = str(x.get("stck_bsop_date") or "")
-        if len(d) != 8 or ymd(d) < since:
+        if len(d) != 8 or not since <= ymd(d) <= day:
             continue
         v = {}
         for c, it in FLOW.items():
@@ -426,26 +411,28 @@ def flow_rows(no, name, tick, rows, since):
     return out
 
 
-def flows(k, kr, since, mkt_since):
-    """투자자별 순매수(외국인·기관·개인·연기금): 시장 전체(코스피·코스닥) + 한국 종목마다 1번, since부터 한투가 준 날짜 그대로.
-    시장 전체는 mkt_since부터 (연기금 칸을 처음 받을 때는 한투가 주는 만큼 1번). 한투가 거절하거나 빈 답이면 결측으로 두고 다음 단추 때 채움."""
-    end = NOW.strftime("%Y%m%d")
-    out = []
+def flows(k, kr, last, day):
+    """투자자별 순매수(외국인·기관·개인·연기금): 드라이브에 day(마지막 거래일)가 없는 것만 1번씩, 없는 날부터 day까지.
+    종목별은 한투가 답하는 15:40 뒤 실행에서만 묻고, 한 번이라도 거절되면 거기서 멈춤 (대표님 12/28 01:36). 빠진 날은 다음 저녁 실행이 한꺼번에 채움"""
+    end, out = day.replace("-", ""), []
+    since = lambda t: next_day(last[t]) if t in last else day   # noqa: E731
     for name, tick, iscd, m in MKT_FLOW:   # 시장 전체 (FHPTJ04040000): 날짜1·날짜2 = 같은 날 (한투 공식 예시), 그날부터 거슬러 여러 날을 줌
+        if last.get(tick, "") >= day:
+            continue
         j = k.get("/uapi/domestic-stock/v1/quotations/inquire-investor-daily-by-market", "FHPTJ04040000", {
             "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_INPUT_DATE_1": end,
             "FID_INPUT_ISCD_1": m, "FID_INPUT_DATE_2": end, "FID_INPUT_ISCD_2": iscd}, f"{name} 시장 순매수")
-        rows = flow_rows("시장", name, tick, j.get("output") or j.get("output1"), mkt_since)
-        if need(rows, f"{name} 시장 순매수 {mkt_since}~"):
-            out += rows
-    def one(no, name, tick, _):          # 종목마다 (FHPTJ04160001, 오늘부터 거슬러 여러 날)
+        rows = flow_rows("시장", name, tick, j.get("output") or j.get("output1"), since(tick), day)
+        out += rows if need(rows, f"{name} 시장 순매수 {since(tick)}~{day}") else []
+    todo = [x for x in kr if last.get(x[2], "") < day] if NOW.strftime("%H:%M") >= "15:40" else []
+    for no, name, tick, _ in todo:   # 종목마다 (FHPTJ04160001, day부터 거슬러 여러 날)
         j = k.get("/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily", "FHPTJ04160001", {
             "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": end,
-            "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""}, f"{name}({tick}) 순매수", pages=True, enough=older("stck_bsop_date", since.replace("-", "")))
-        rows = flow_rows(no, name, tick, j.get("output2"), since)
-        return rows if need(rows, f"{name}({tick}) 순매수 {since}~") else []
-    for x in kr:    # 한 번에 하나 (위와 같음)
-        out += one(*x)
+            "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""}, f"{name}({tick}) 순매수", pages=True, enough=older("stck_bsop_date", since(tick).replace("-", "")))
+        if not j:
+            break   # 첫 거절에서 멈춤
+        rows = flow_rows(no, name, tick, j.get("output2"), since(tick), day)
+        out += rows if need(rows, f"{name}({tick}) 순매수 {since(tick)}~{day}") else []
     return pd.DataFrame(out, columns=COLS)
 
 
@@ -1269,21 +1256,19 @@ def main():
             R.alert("창구", "유니버스50.parquet 올리기", str(e))
     allu = [(r["번호"], r["기업이름"], str(r["티커"]), r.get("시장", "")) for _, r in u.iterrows()]
     kr = [x for x in allu if x[3] == "한국"]
-    kr_all = kr + [("시장", "^KS200", "^KS200", ""), ("시장", "코스피", "^KS11", "지수")]
-    us = [x for x in allu if x[3] != "한국"] + [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")]
+    kr_all = [("시장", "코스피", "^KS11", "지수"), ("시장", "^KS200", "^KS200", "")] + kr   # 맨 앞 지수로 새 거래일이 있는지 봄
+    us = [("시장", "^GSPC", "^GSPC", ""), ("시장", "^NDX", "^NDX", "")] + [x for x in allu if x[3] != "한국"]
     us += [x for x in NEW if x[2] != "^KS11"]
     lp = last_dates("", names)
-    kr_since, us_since = since_of(lp, [x[2] for x in kr_all]), since_of(lp, [x[2] for x in us])
-    print(f"[시작] 서울 {NOW:%Y-%m-%d %H:%M} · 사본 1_data {len(names)}개 · 한국 {kr_since}부터 · 미국 {us_since}부터 (그날은 덮어씀)", flush=True)
+    kr_fin, us_fin = closed_day("Asia/Seoul", "20:00"), closed_day("America/New_York", "16:30")   # 한국거래소 애프터마켓(20:00)까지 끝난 뒤, 미국 정규장이 끝나고 30분 뒤
+    print(f"[시작] 서울 {NOW:%Y-%m-%d %H:%M} · 사본 1_data {len(names)}개 · 끝난 날: 한국 {kr_fin} · 미국 {us_fin}", flush=True)
 
     k = part("한투 토큰", Kis)
     if k is not None:
         # 한국·미국 가격을 다 받은 뒤 한 번에 올림 (같은 날 파일을 두 번 올리지 않음)
-        part("한투 가격(한국·미국)", lambda: save("가격", "", pd.concat([prices(k, kr_all, kr_since), prices(k, us, us_since)]), names))
-        lf = last_dates("수급_", names)   # 순매수: 누를 때 늘 묻고, 한투가 준 날짜 그대로 채움 (대표님 12/16 21:22)
-        f_since = since_of(lf, [x[2] for x in kr]) if lf else TODAY
-        m_since = since_of(lf, ["KOSPI", "KOSDAQ"]) if lf else TODAY
-        part("한투 순매수", lambda: save("순매수", "수급_", flows(k, kr, f_since, m_since), names))
+        part("한투 가격(한국·미국)", lambda: save("가격", "", pd.concat([prices(k, kr_all, lp, kr_fin), prices(k, us, lp, us_fin)]), names))
+        day = last_dates("", names)["^KS11"]   # 순매수도 이날까지만
+        part("한투 순매수", lambda: save("순매수", "수급_", flows(k, kr, last_dates("수급_", names), day), names))
     lm = last_dates("시장지표_", names)
     part("시장 지표", lambda: save("시장", "시장지표_", market(lm), names))
     lv = last_dates("move_배당_", names)
