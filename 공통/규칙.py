@@ -2,11 +2,13 @@
 
 규칙 (코드가 지킨다, 클로드의 기억에 맡기지 않는다)
   1. 다시 요청하지 않는다. 바깥(한투·드라이브 창구·FRED·Cboe·CFTC·공포와 탐욕·야후)에 요청은 1번이다.
-  2. 하나가 안 되면 그것만 비우고(결측) 나머지는 계속한다. 실패는 출처·종목·까닭과 함께 모두 알린다(경고.txt → 알림 PR #684).
+  2. 접속이 안 되거나 거절당하면(401·403·429·5xx) 그 사이트에는 이번 실행에서 더 묻지 않는다. 드라이브 창구가 막히면 다른 곳에도 더 묻지 않는다
+     (대표님 12/28 23:32 "접속 안되면, 거부당하면 바로 그만두는 점"). 자료가 없다는 답(404 등)은 그것만 비우고(결측) 계속한다. 실패는 출처·종목·까닭과 함께 모두 알린다(경고.txt → 알림 PR #684).
   3. 받은 것은 올린다. 전체를 멈추는 것은 맨 처음 드라이브 목록이 안 될 때뿐이다(무엇이 있는지 모르면 덮어쓸 위험).
   4. 횟수 한도: 한 실행에서 출처마다 요청 수 한도(LIMIT)를 넘으면 그 출처는 더 묻지 않는다(알림).
   5. 받는 양 한도: 드라이브에서 한 실행에 1MB 넘게 받지 않는다(대표님 12/14 05:09). 대표님 허락(단추 입력 '예') 때만 늘린다.
-  6. 한투 요청 간격: 한투 공식 open-trading-api examples_llm/kis_auth.py와 같다 — 요청은 한 번에 하나(답을 받은 뒤 다음),
+  6. 요청 간격: 요청은 한 번에 하나, 답을 받을 때마다 1초 쉰다(드라이브 창구도 같음). 한투만 한투 공식대로 0.1초.
+     한투: 한투 공식 open-trading-api examples_llm/kis_auth.py와 같다 — 요청은 한 번에 하나(답을 받은 뒤 다음),
      답을 받을 때마다 무조건 0.1초 쉰다 (once의 finally, 대표님 12/25 07:10).
   7. 실행이 끝나면 단계마다 걸린 시간·요청 수·받은 양·실패 수를 깃허브 실행 요약 표(Job Summary)에 남긴다.
 
@@ -29,6 +31,8 @@ GET_LIMIT = [1_000_000]   # 드라이브에서 받는 양 한도 (바이트)
 KIS_SMART_SLEEP = 0.1   # 한투 공식 kis_auth.py _smartSleep = 0.1 (실전 0.05 줄은 changeTREnv 함수 안 변수라 실제로 쓰이는 값은 0.1)
 N, T, GOT = {}, {}, [0]   # 출처별 요청 수, 출처별 걸린 시간, 드라이브에서 받은 바이트
 ALERTS = []               # 실패 (출처, 무엇, 까닭)
+STOP = {}                 # 막힌 사이트: 까닭 (이번 실행에서 더 묻지 않음)
+LEFT = "앞에서 막혀 이번 실행에서는 더 묻지 않음"
 S = []                    # 요청 세션: 첫 요청 때 만듦 (검사 단계는 설치 전에 돌아 requests를 맨 위에서 불러오지 않음)
 _lock = threading.Lock()
 
@@ -39,6 +43,17 @@ def universe():
         섹터(미국 기업만: 견줄 섹터 ETF), 회사번호(미국 기업만: 미국 증권거래위원회 CIK), 중요지표(;로 나눔, 붉은 글씨)"""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "유니버스.csv"), encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
+
+
+def calendar():
+    """365일 날짜표 공통/날짜표.csv → {자료 이름: [(받을 날, 그날 나올 값의 날짜)]}. 하루가 한 줄, 받을 자료는 ;로 나눔 (대표님 12/28 23:44)"""
+    out = {}
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "날짜표.csv"), encoding="utf-8-sig") as f:
+        for r in csv.DictReader(f):
+            for x in filter(None, r["받을 자료"].split(";")):
+                name, val = x.rsplit(" ", 1)
+                out.setdefault(name, []).append((r["날짜"], val))
+    return out
 
 
 def check_universe(rows):
@@ -67,20 +82,39 @@ class Fail(Exception):
 
 
 def alert(source, what, reason):
+    if LEFT in reason and any(a[0] == source and LEFT in a[2] for a in ALERTS):
+        return   # 막힌 뒤 묻지 않은 것은 사이트마다 한 줄만 알림
     ALERTS.append((source, what, reason))
     print(f"[알림] {source} · {what} · {reason} → 비워 두고 계속", flush=True)
 
 
-def smart_sleep():
-    """한투 공식 kis_auth.smart_sleep 그대로 0.1초 쉼. once가 한투 답을 받을 때마다 부름."""
-    time.sleep(KIS_SMART_SLEEP)
+def rest(source):
+    """답을 받을 때마다 쉼: 한투는 공식 kis_auth.smart_sleep 그대로 0.1초, 나머지는 모두 1초"""
+    time.sleep(KIS_SMART_SLEEP if source == "한투" else 1)
+
+
+def site(source):
+    return source.split()[0]   # '야후'와 '야후 재무'는 같은 사이트
+
+
+def refuse(source, code):
+    """거절 답이면 그 사이트를 막힌 것으로 적음. code: HTTP 번호, 접속이 안 됐으면 None"""
+    if code is None or code in (401, 403, 429) or code >= 500:
+        STOP.setdefault(site(source), code)
+
+
+def ask(source):
+    """묻기 전 검사: 막힌 사이트이거나 한도에 닿았으면 묻지 않음"""
+    if site(source) in STOP or "창구" in STOP:
+        raise Fail(LEFT)
+    if N.get(source, 0) >= LIMIT.get(source, 10):
+        raise Fail(f"{source} 요청 수 한도 {LIMIT.get(source, 10)}번에 닿음 → 더 묻지 않음")
+    N[source] = N.get(source, 0) + 1
 
 
 def once(source, method, url, **kw):
     """바깥 요청 1번. HTTP 200이 아니거나 접속이 안 되면 Fail (다시 묻지 않음)."""
-    if N.get(source, 0) >= LIMIT.get(source, 10):
-        raise Fail(f"{source} 요청 수 한도 {LIMIT.get(source, 10)}번에 닿음 → 더 묻지 않음")
-    N[source] = N.get(source, 0) + 1
+    ask(source)
     kw.setdefault("timeout", (None if source == "한투" else 20, 120))   # 한투는 공식 kis_auth.py처럼 접속을 기다리는 시간에 제한을 두지 않음
     import requests
     with _lock:
@@ -90,29 +124,30 @@ def once(source, method, url, **kw):
     try:
         r = S[0].request(method, url, **kw)
     except requests.RequestException as e:
+        refuse(source, None)
         raise Fail(f"접속 실패 {type(e).__name__}: {str(e)[:200]}")
     finally:
         T[source] = T.get(source, 0.0) + time.time() - t
-        if source == "한투":
-            smart_sleep()   # 답을 받을 때마다 0.1초 쉼 (거절·접속 실패 때도)
+        rest(source)
     if r.status_code != 200:
+        refuse(source, r.status_code)
         raise Fail(f"HTTP {r.status_code} {r.text[:200]!r}")
     return r
 
 
 def lib(source, fn):
     """공개 라이브러리(yfinance)가 하는 요청 1번: 횟수·시간을 세고, 안 되면 Fail (다시 묻지 않음)"""
-    if N.get(source, 0) >= LIMIT.get(source, 10):
-        raise Fail(f"{source} 요청 수 한도 {LIMIT.get(source, 10)}번에 닿음 → 더 묻지 않음")
-    N[source] = N.get(source, 0) + 1
+    ask(source)
     t = time.time()
     try:
         return fn()
     except Exception as e:   # noqa: BLE001   라이브러리마다 오류 종류가 달라 모두 받음
+        if re.search(r"RateLimit|TooMany|Connection|Timeout|\b(401|403|429|5\d\d)\b", f"{type(e).__name__} {e}"):
+            refuse(source, None)
         raise Fail(f"{type(e).__name__}: {str(e)[:200]}")
     finally:
         T[source] = T.get(source, 0.0) + time.time() - t
-        time.sleep(1)   # 답을 받을 때마다 1초 쉼 (대표님 12/27 12:38)
+        rest(source)
 
 
 def count_get(nbytes, path):

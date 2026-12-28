@@ -23,7 +23,7 @@
   - 토큰은 공식 kis_auth.py처럼 저장해 만료 전까지 다시 쓴다 (대표님 12/22 00:31 "한투 API 기준 코드가 있는데 다 고쳐야지").
   - 미국은 종목마다 거래소를 적어 그 거래소에 1번만 묻는다.
 
-모든 코드의 기본 (공통/규칙.py, 대표님 12/16 21:36): 어느 것도 다시 묻지 않음, 하나가 안 되면 그것만 비우고 나머지 계속,
+모든 코드의 기본 (공통/규칙.py, 대표님 12/16 21:36): 어느 것도 다시 묻지 않음, 막힌 사이트는 그 실행에서 더 묻지 않고 나머지 계속,
   안 된 것은 출처·종목·까닭과 함께 모두 알림(경고.txt → 알림 PR #684), 받은 것은 올림.
   전체를 멈추는 것은 맨 처음 드라이브 목록이 안 될 때와 사본이 없을 때(대표님 허락 필요)뿐.
 저장 모양 (1_data 그대로): Parquet 6칸 번호·기업이름·티커·날짜·항목·값
@@ -57,6 +57,7 @@ DAILY = ("", "시장지표_", "move_배당_", "수급_")   # 매일 쌓는 자�
 #   WMT: 2025-12-09 뉴욕 → 나스닥 이전. PLTR: 2024-11-26 나스닥 이전(SEC 8-K). HLT: 2026-11-05 나스닥 이전(SEC 8-A). SPYM: NYSE Arca(State Street) → AMS.
 #   DRAM: Cboe BZX 상장(Roundhill), 한투에서는 AMS(아멕스) (대표님 12/16 21:58 "dram은 아맥스").
 UNI = R.universe()
+NAME = {x["티커"]: x["한글이름"] for x in UNI}
 EXCH = {x["티커"]: x["거래소"] for x in UNI if x["거래소"]}
 CIK = {x["티커"]: int(x["회사번호"]) for x in UNI if x["회사번호"]}
 FIRST, PAST = set(), {}   # 처음 받는 종목, 야후가 준 {티커: 날마다 가격}
@@ -212,7 +213,7 @@ def save(kind, prefix, new, names):
         jobs.append((nm, out.sort_values(["번호", "티커", "날짜", "항목"]).reset_index(drop=True), part_))
 
     def up(job):
-        """파일 하나 올리기 (창구 1번 약 4초라 파일들을 동시에 보냄)"""
+        """파일 하나 올리기"""
         nm, out, part_ = job
         try:
             put_file(nm, out)
@@ -220,9 +221,7 @@ def save(kind, prefix, new, names):
         except R.Fail as e:
             R.alert("창구", f"{kind} {nm} 올리기", f"{e} → 받은 {len(part_)}줄 이번엔 못 올림")
             return False
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        oks = list(ex.map(up, jobs))
+    oks = [up(j) for j in jobs]   # 한 번에 하나씩
     total = 0
     for (nm, out, part_), ok in zip(jobs, oks):
         if ok:
@@ -563,7 +562,8 @@ def market(last):
     out = []
     m_fred(out, last)
     m_cboe(out, last)
-    part("CFTC", m_cftc, out, last)
+    if ind_due("CFTC 선물 포지션", last.get("13874A", ""), None):
+        part("CFTC", m_cftc, out, last)
     part("공포와 탐욕", m_fg, out, last)
     m_ssga(out, last)
     part("야후 JPY=X", m_jpy, out, last)
@@ -633,6 +633,7 @@ def yahoo(url, **params):
     from yfinance.data import YfData
     r = R.lib("야후 재무", lambda: YfData().get(url, params=params))
     if r.status_code != 200:
+        R.refuse("야후 재무", r.status_code)
         raise R.Fail(f"HTTP {r.status_code} {r.text[:150]!r}")
     return r.json()
 
@@ -813,7 +814,8 @@ def val_merge(old, new):
 
 
 def val_due(old, u):
-    """이번에 새로 받을 종목. 기업: 받은 뒤에 발표일이 지났거나, 발표했는데 새 분기 재무제표가 아직 비었으면 7일 뒤. ETF: 90일.
+    """이번에 새로 받을 종목. 기업: 받은 뒤에 발표일이 지났거나, 발표했는데 새 분기 재무제표가 아직 비었으면 7일 뒤.
+    발표일을 야후가 안 주는 기업과 ETF: 날짜표에 적힌 날.
     처음 보는 종목은 바로."""
     x = old if old is not None else pd.DataFrame(columns=VCOLS)
     last = lambda k: x[x["항목"] == k].groupby("티커")["날짜"].max().to_dict()   # noqa: E731
@@ -825,9 +827,9 @@ def val_due(old, u):
         if t not in got:
             out.append(r)
         elif r["구분"] == "ETF":
-            if gap(TODAY, got[t]) >= 90:
+            if ind_due("ETF 구성", "", got[t]):
                 out.append(r)
-        elif got[t] <= nxt.get(t, "9999") < TODAY:
+        elif got[t] <= nxt[t] < TODAY if t in nxt else ind_due(f"실적 {NAME[t]}", "", got[t]):
             out.append(r)
         elif gap(TODAY, got[t]) >= 7 and t in have and (gap(TODAY, have[t]) > 150 or gap(said.get(t, have[t]), have[t]) > 100):
             out.append(r)
@@ -869,30 +871,31 @@ def values(u, names):
     print(f"[밸류] 새로 받은 종목 {len(done)}개: {', '.join(done) or '없음 (발표한 기업 없음)'} (파일 전체 {len(df)}줄)", flush=True)
 
 
-# ---------------- 예즈추 부장 산업분석 자료 (대표님 12/26 14:17): 저장된 마지막 날을 보고, 때가 된 것만 받음. 때가 아니면 바깥 요청 0번
+# ---------------- 예즈추 부장 산업분석 자료 (대표님 12/26 14:17): 공통/날짜표.csv에 적힌 날이 되면 받음. 적힌 날이 아니면 바깥 요청 0번
 #   산업_보고.parquet  보고 글과 비교 주식 목록 (클로드가 씀, 코드는 읽기만)
-#   산업_가격.parquet  비교 주식 종가 (유니버스에 없는 것만). 마지막 주가가 7일 지나면 야후에 한꺼번에 1번
+#   산업_가격.parquet  비교 주식 종가 (유니버스에 없는 것만). 날짜표의 토요일마다 야후에 한꺼번에 1번
 #   산업_지표.parquet  아래 IND·대만 월 매출·빅테크 투자·받아 둔 주문
 IND_P, IND_V, IND_R = "산업_가격.parquet", "산업_지표.parquet", "산업_보고.parquet"
-# 번호: (이름, 출처, 몇 달 뒤, 며칠부터) — 어느 달 값이 그 달부터 몇 달 뒤 며칠에 나오는지
-IND = {"A35CNO": ("전기장비 새 주문", "FRED", 2, 3), "A33CNO": ("건설기계 새 주문", "FRED", 2, 3), "A33CUO": ("건설기계 수주 잔고", "FRED", 2, 3),
-       "CES2023800201": ("건설 인력", "FRED", 1, 3), "C30DC": ("데이터센터 건설비", "미국 통계국", 2, 1)}
-TWM = {"6669": "위윈", "3231": "위스트론", "2382": "콴타", "2376": "기가바이트", "8210": "첸브로", "2059": "킹슬라이드"}   # 대만 월 매출: 다음 달 11일부터
+CAL = R.calendar()   # 365일 날짜표 (대표님 12/28 23:44)
+# 번호: (이름, 출처, 날짜표에 적힌 이름)
+IND = {"A35CNO": ("전기장비 새 주문", "FRED", "공장 주문"), "A33CNO": ("건설기계 새 주문", "FRED", "공장 주문"), "A33CUO": ("건설기계 수주 잔고", "FRED", "공장 주문"),
+       "CES2023800201": ("건설 인력", "FRED", "건설 인력"), "C30DC": ("데이터센터 건설비", "미국 통계국", "데이터센터 건설비")}
+TWM = {"6669": "위윈", "3231": "위스트론", "2382": "콴타", "2376": "기가바이트", "8210": "첸브로", "2059": "킹슬라이드"}   # 대만 월 매출
 BIG = ("MSFT", "GOOGL", "AMZN", "META")
-RPO = {"CAT": "캐터필러"}   # 받아 둔 주문: 새 분기 실적이 밸류_재무에 들어온 뒤
+RPO = {"CAT": "캐터필러"}   # 받아 둔 주문
 # 일라이릴리 (대표님 12/26 15:00 아일랜드 수출·구글 검색, 15:19 미국 통계)
-EU = {"300439": "아일랜드 살빼는 약 완제품 수출", "293719": "아일랜드 호르몬 원료 수출"}   # 유럽 통계청 Comext: 두 달 뒤 20일부터, 1번에 모두
+EU = {"300439": "아일랜드 살빼는 약 완제품 수출", "293719": "아일랜드 호르몬 원료 수출"}   # 유럽 통계청 Comext: 1번에 모두
 EU_TO = {"WORLD": "전체", "US": "미국", "GB": "영국", "DE": "독일", "IT": "이탈리아", "FR": "프랑스", "BE": "벨기에", "ES": "스페인",
          "AU": "호주", "GR": "그리스", "PT": "포르투갈", "CZ": "체코", "KR": "한국", "JP": "일본"}
-GT = (("KR", "마운자로"), ("JP", "マンジャロ"), ("US", "Zepbound"), ("US", "Foundayo"))   # 구글 트렌드 검색량: 네 검색어를 한 번에, 1주일에 딱 1번 (대표님 12/26 16:41)
-FINQ = ("LLY",)   # 분기 매출·영업이익률 (SEC 공시 1번): 분기 끝나고 넉 달째 1일부터
+GT = (("KR", "마운자로"), ("JP", "マンジャロ"), ("US", "Zepbound"), ("US", "Foundayo"))   # 구글 트렌드 검색량: 네 검색어를 한 번에, 날짜표의 월요일마다 1번 (대표님 12/26 16:41)
+FINQ = {"LLY": "일라이릴리"}   # 분기 매출·영업이익률 (SEC 공시 1번)
 MD = {"MD_LLY": ("일라이릴리 처방", ("MOUNJ%", "ZEPBO%", "FOUNDA%")), "MD_NVO": ("노보 노디스크 처방", ("WEGOV%", "OZEMP%"))}   # 미국 메디케이드 분기 처방
 
 
-def ind_due(last, asked, months, day):
-    """때가 됐나: 다음 달 값이 나올 날이 지났고, 물어본 지 3일이 지났으면"""
-    nxt = pd.Timestamp(last) + pd.DateOffset(months=1 + months, day=day)
-    return TODAY >= f"{nxt:%Y-%m-%d}" and (asked is None or (pd.Timestamp(TODAY) - pd.Timestamp(asked)).days >= 3)
+def ind_due(name, last, asked):
+    """날짜표에 적힌 날이 됐고 그날 나올 값이 아직 없으면 받음. 적힌 날마다 1번만 묻고, 없으면 다음 적힌 날로 넘어감.
+    단추를 며칠 안 눌렀으면 그사이 적힌 날을 한 번에 챙김"""
+    return any((asked or "") < d <= TODAY and v > last for d, v in CAL.get(name, []))
 
 
 def ind_fred(sid, last):
@@ -1013,7 +1016,7 @@ def ind_finq(t):
     return [(f"Q_{t}_매출", end(m), v / 1e8) for m, v in rev.items()] + [(f"Q_{t}_이익률", end(m), round(v, 2)) for m, v in om.items()]
 
 
-def ind_values(names):
+def ind_values(u, names):
     """월·분기 지표: 때가 된 것만 받아 산업_지표에 이어 붙임"""
     old = read_copy(IND_V)
     v = old[old["항목"] == "값"]
@@ -1027,31 +1030,31 @@ def ind_values(names):
     def get(key, src, fn, *a):
         CUR[0] = src
         rows = part(f"산업 {name.get(key, key)}", fn, *a)
-        if rows is not None:   # 안 된 것은 적지 않음 → 다음 실행 때 다시 물음
-            ask.append(key)
-            new.extend(rows)
-    for sid, (_, src, months, day) in IND.items():
-        if ind_due(last[sid], asked.get(sid), months, day):
+        ask.append(key)   # 막혀도 물어본 날을 적어 날짜표의 다음 날까지 다시 묻지 않음
+        new.extend(rows or [])
+    if TODAY > max(d for x in CAL.values() for d, _ in x):
+        R.alert("날짜표", "공통/날짜표.csv", "적힌 날이 모두 지남 → 새해 날짜를 넣어야 함")
+    for sid, (_, src, cal) in IND.items():
+        if ind_due(cal, last[sid], asked.get(sid)):
             get(sid, src, ind_fred if src == "FRED" else ind_c30, sid, last[sid])
-    if ind_due(min(last["TW" + k] for k in TWM), asked.get("대만"), 1, 11):
+    if ind_due("대만 월 매출", min(last["TW" + k] for k in TWM), asked.get("대만")):
         get("대만", "대만 증권거래소", ind_tw)
+    if ind_due("비교 주식", "", asked.get("비교 주식")):
+        get("비교 주식", "야후 재무", ind_prices, u, names)
     f = read_copy(VAL)
     cap = f[(f["항목"] == "분기 설비투자") & f["티커"].isin(BIG)].pivot_table(index="날짜", columns="티커", values="값").reindex(columns=BIG).dropna()
     new += [("빅테크", d, -x / 1e9) for d, x in cap.sum(axis=1).items() if d > last["빅테크"]]   # 밸류 센터가 이미 받은 값이라 요청 0번
     for t in RPO:
-        k, q = f"RPO_{t}", f[(f["티커"] == t) & (f["항목"] == "분기 매출")]["날짜"].max()
-        if q > last[k] and (k not in asked or (pd.Timestamp(TODAY) - pd.Timestamp(asked[k])).days >= 3):
-            get(k, "SEC", ind_rpo, t)
-    if ind_due(last["IE300439_WORLD"], asked.get("유럽 통계청"), 2, 20):
+        if ind_due(f"{RPO[t]} 받아 둔 주문", last[f"RPO_{t}"], asked.get(f"RPO_{t}")):
+            get(f"RPO_{t}", "SEC", ind_rpo, t)
+    if ind_due("아일랜드 수출", last["IE300439_WORLD"], asked.get("유럽 통계청")):
         get("유럽 통계청", "유럽 통계청", ind_eu, last["IE300439_WORLD"])
-    if asked.get("구글 트렌드") is None or (pd.Timestamp(TODAY) - pd.Timestamp(asked["구글 트렌드"])).days >= 7:
-        CUR[0] = "구글 트렌드"
-        new.extend(part("산업 구글 검색량", ind_gt) or [])
-        ask.append("구글 트렌드")   # 막혀도 물어본 날을 적어 그 주에는 다시 묻지 않음 (대표님 12/26 16:41 "막혀도 하지마")
+    if ind_due("구글 검색량", "", asked.get("구글 트렌드")):
+        get("구글 트렌드", "구글 트렌드", ind_gt)
     for t in FINQ:
-        if ind_due(last[f"Q_{t}_매출"], asked.get(f"Q_{t}"), 4, 1):
+        if ind_due(f"{FINQ[t]} 분기 실적", last[f"Q_{t}_매출"], asked.get(f"Q_{t}")):
             get(f"Q_{t}", "SEC", ind_finq, t)
-    if ind_due(last["MD_LLY"], asked.get("메디케이드"), 8, 1):   # 분기 끝나고 석 달쯤 뒤부터 물음
+    if ind_due("메디케이드 처방", last["MD_LLY"], asked.get("메디케이드")):
         get("메디케이드", "메디케이드", ind_md, last["MD_LLY"])
     if not new and not ask:
         print("[산업] 지표: 새로 나온 것이 없어 받지 않음", flush=True)
@@ -1062,8 +1065,7 @@ def ind_values(names):
 
 
 def ind_prices(u, names):
-    """비교 주식 종가: 마지막 주가가 7일 지났을 때만 야후에 한꺼번에 (20종목마다 1번)"""
-    CUR[0] = "야후 재무"
+    """비교 주식 종가: 야후에 한꺼번에 (20종목마다 1번)"""
     old, w = read_copy(IND_P), read_copy(IND_R)
     want = {}
     for g in w[w["항목"].str.startswith("주식 ")]["글"]:
@@ -1073,9 +1075,6 @@ def ind_prices(u, names):
     last = old.groupby("티커")["날짜"].max()
     since = max(last[t] for t in want) if all(t in last for t in want) else "2024-12-31"   # 처음 보는 주식이 있으면 처음부터
     gap = (pd.Timestamp(TODAY) - pd.Timestamp(since)).days
-    if gap < 7:
-        print(f"[산업] 비교 주식 {len(want)}개: 받은 지 7일이 안 되어 받지 않음", flush=True)
-        return
     rng, rows, ts = next(r for n, r in ((25, "1mo"), (80, "3mo"), (350, "1y"), (9999, "5y")) if gap <= n), [], sorted(want)
     for i in range(0, len(ts), 20):
         for t, x in yahoo("https://query1.finance.yahoo.com/v8/finance/spark", symbols=",".join(ts[i:i + 20]), range=rng, interval="1d").items():
@@ -1089,6 +1088,7 @@ def ind_prices(u, names):
     for t in set(ts) - {r[2] for r in rows}:
         R.alert("야후 재무", f"산업 {want[t]}({t})", "빈 답")
     ind_put(IND_P, old, rows, names)
+    return []
 
 
 def ind_put(name, old, rows, names):
@@ -1127,6 +1127,10 @@ def merge_one(target, sources, names):
 def merge_all(names):
     """끝난 달의 하루 파일 → 월 파일 (그 해 연 파일이 있으면 연 파일로), 끝난 해의 월 파일 → 연 파일."""
     month, year = NOW.strftime("%Y-%m"), NOW.strftime("%Y")
+
+    def fit(src):
+        """이번 실행에서 합칠 만큼만: 창구 한도에서 올리기·확인 2번과 끝 정리 몫 5번을 남김. 나머지는 다음 실행 때 (1월에 160번이 한꺼번에 몰리지 않게)"""
+        return sorted(src)[:max(0, R.LIMIT["창구"] - R.N.get("창구", 0) - 7)]
     for prefix in DAILY:
         fs = kind_files(prefix, names)
         days = {}
@@ -1136,16 +1140,18 @@ def merge_all(names):
                 days.setdefault(f"{tail[6:10]}-{tail[10:12]}", []).append(n)
         for m, src in sorted(days.items()):
             target = f"{prefix}{m[:4]}.parquet" if f"{prefix}{m[:4]}.parquet" in names else f"{prefix}{m}.parquet"
-            if not set(src) & SKIP and target not in SKIP:
-                part(f"합치기 {target}", merge_one, target, sorted(src), names)
+            src = fit(src)
+            if src and not set(src) & SKIP and target not in SKIP:
+                part(f"합치기 {target}", merge_one, target, src, names)
         months = {}
         for n in kind_files(prefix, names):
             tail = n[len(prefix):-8]
             if len(tail) == 7 and tail[4] == "-" and tail[:4] < year:
                 months.setdefault(tail[:4], []).append(n)
         for y, src in sorted(months.items()):
-            if not set(src) & SKIP and f"{prefix}{y}.parquet" not in SKIP:
-                part(f"합치기 {prefix}{y}.parquet", merge_one, f"{prefix}{y}.parquet", sorted(src), names)
+            src = fit(src)
+            if src and not set(src) & SKIP and f"{prefix}{y}.parquet" not in SKIP:
+                part(f"합치기 {prefix}{y}.parquet", merge_one, f"{prefix}{y}.parquet", src, names)
 
 
 def sig(f):
@@ -1164,12 +1170,8 @@ def sync():
     man_p = os.path.join(COPY, "목록.json")
     man = json.load(open(man_p)) if os.path.exists(man_p) else {}
     keep = {f["name"]: sig(f) for f in files if f["name"].endswith(".parquet")}
-    for prefix in ("", "수급_"):   # 마지막 하루 파일이 그날 20:00 전에 만들어졌으면 장중 값 → 쓰지 않음. 장이 끝난 뒤 받은 값이 그 파일을 덮어씀 (대표님 12/28 12:46)
-        n = max((x for x in keep if x.startswith(f"{prefix}daily_")), default="")
-        made = pd.to_datetime(next((f.get("modified") for f in files if f["name"] == n), None), utc=True)
-        if n and made < pd.Timestamp(f"{n[-16:-8]} 20:00", tz="Asia/Seoul"):
-            keep.pop(n)
-            print(f"[장중 값] {n} 쓰지 않음 ({made.tz_convert('Asia/Seoul'):%Y-%m-%d %H:%M}에 만든 파일)", flush=True)
+    for n, size in (("daily_20261228.parquet", 9086), ("수급_daily_20261228.parquet", 4186)):   # 임시: 12/28 장중에 받은 두 파일은 쓰지 않음 → 종가를 새로 받아 덮어씀. 종가를 확인하면 이 두 줄을 지움
+        keep.pop(n) if any(f["name"] == n and int(f.get("size") or 0) == size for f in files) else None
     if not man:   # 사본이 없음(처음, 또는 깃허브 캐시가 7일 안 쓰여 지워짐) — 대표님 12/16 21:21 "알리고 허락 받은 뒤에 1번을 받습니다"
         size = sum(int(f.get("size") or 0) for f in files if f["name"].endswith(".parquet"))
         if os.environ.get("FULL") != "예":
@@ -1280,8 +1282,7 @@ def main():
     lv = last_dates("move_배당_", names)
     part("MOVE·러셀2000", lambda: save("MOVE·러셀2000", "move_배당_", move_rut(lv), names))
     part("밸류 센터 자료", values, u, names)
-    part("산업 비교 주식", ind_prices, u, names)
-    part("산업 지표", ind_values, names)
+    part("산업 지표", ind_values, u, names)
     part("합치기", merge_all, names)
     fix_manifest()
     R.write_alerts("자료수집_", NOW)

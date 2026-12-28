@@ -52,6 +52,7 @@ def cot_index(L):
     """CFTC E-mini S&P500 자산운용사 (매수−매도)÷(매수+매도) → 26주 COT 지수 (Williams: 26주 최저 0 ~ 최고 100)"""
     lg, sh = series(L, "13874A", "매수 계약"), series(L, "13874A", "매도 계약")
     r = ((lg - sh) / (lg + sh) * 100).dropna()
+    r = r[~pd.PeriodIndex(r.index, freq="W").duplicated(keep="last")]   # 2027년부터 1주일에 2번 나와도 주마다 마지막 값 하나로 26주를 셈
     lo, hi = r.rolling(26, min_periods=26).min(), r.rolling(26, min_periods=26).max()
     return ((r - lo) / (hi - lo) * 100).dropna()
 
