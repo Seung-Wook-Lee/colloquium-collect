@@ -1164,6 +1164,12 @@ def sync():
     man_p = os.path.join(COPY, "목록.json")
     man = json.load(open(man_p)) if os.path.exists(man_p) else {}
     keep = {f["name"]: sig(f) for f in files if f["name"].endswith(".parquet")}
+    for prefix in ("", "수급_"):   # 마지막 하루 파일이 그날 20:00 전에 만들어졌으면 장중 값 → 쓰지 않음. 장이 끝난 뒤 받은 값이 그 파일을 덮어씀 (대표님 12/28 12:46)
+        n = max((x for x in keep if x.startswith(f"{prefix}daily_")), default="")
+        made = pd.to_datetime(next((f.get("modified") for f in files if f["name"] == n), None), utc=True)
+        if n and made < pd.Timestamp(f"{n[-16:-8]} 20:00", tz="Asia/Seoul"):
+            keep.pop(n)
+            print(f"[장중 값] {n} 쓰지 않음 ({made.tz_convert('Asia/Seoul'):%Y-%m-%d %H:%M}에 만든 파일)", flush=True)
     if not man:   # 사본이 없음(처음, 또는 깃허브 캐시가 7일 안 쓰여 지워짐) — 대표님 12/16 21:21 "알리고 허락 받은 뒤에 1번을 받습니다"
         size = sum(int(f.get("size") or 0) for f in files if f["name"].endswith(".parquet"))
         if os.environ.get("FULL") != "예":
