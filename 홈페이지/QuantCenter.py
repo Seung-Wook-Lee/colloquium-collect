@@ -351,7 +351,7 @@ def section_quant(tabs, w, U):
     word = {1.0: "매수", -1.0: "매도", 0.0: "—"}
     hi = lambda c, x: ""  # noqa: E731
     body = ""
-    top = []
+    first = {}   # 시장마다 매수 의견이 가장 많은 종목
     for mkt in ("미국", "한국"):
         day, p = tabs.get(mkt, (None, pd.DataFrame()))
         if day is None or not len(p):
@@ -364,7 +364,7 @@ def section_quant(tabs, w, U):
         html = P.table(t, cols, {"매수 수": "{:.0f}", "매도 수": "{:.0f}"}, hi)
         html = html.replace("<td class=''>매수</td>", "<td class='qb'>매수</td>").replace("<td class=''>매도</td>", "<td class='qs'>매도</td>")
         body += f"<h4>{mkt} — 기준일 {day:%Y-%m-%d}</h4>" + html
-        top += [f"{r['이름']} {int(r['매수 수'])}" for _, r in p.head(3).iterrows()]
+        first[mkt] = (p.iloc[0]["이름"], int(p.iloc[0]["매수 수"]), int(p.iloc[0]["매도 수"]), day)
     if w is not None and len(w):
         nm = dict(zip(U["티커"].astype(str), U["기업이름"]))
         kr = set(U.loc[U["시장"] == "한국", "티커"].astype(str))
@@ -374,9 +374,9 @@ def section_quant(tabs, w, U):
                  f"<div class='ts-note'>공식 {len(NAMES)}개 중 매수 의견 5개 이상인 종목들 사이의 비중입니다 (1년 일별 수익률 상관, López de Prado 2016).</div>"
                  + P.table(wt, ["이름", "비중(%)"], {"비중(%)": "{:.1f}"}))
     body += "<h4>공식</h4>" + P.rules(RULES)
-    n_buy = sum(int((p["매수 수"] >= 5).sum()) for d, p in tabs.values() if d is not None and len(p))
-    card = P.card(4, "Quant Center", f"{n_buy}", "종목", f"공식 {len(NAMES)}개 중 매수 의견 5개 이상",
-                  [("가장 많은 매수", " · ".join(top[:3]) or "—")])
+    u, k = first.get("미국", ("—", 0, 0, None)), first.get("한국", ("—", 0, 0, None))
+    card = P.card(4, "Quant Center", "매수 의견이 가장 많은 종목", u[0], f"매수 {u[1]}, 매도 {u[2]}",
+                  [("한국 1위", k[0]), ("한국 1위의 매수 의견", k[1])], u[3])
     return P.section(4, "Quant Center", body), card
 
 

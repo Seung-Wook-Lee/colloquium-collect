@@ -118,12 +118,17 @@ def main():
             r = ctx.get(name)
             if r:
                 sec[r["key"]] = r["section"]
-                cards.append(r["card"])
+                if r.get("card"):
+                    cards.append(r["card"])
                 if r.get("pages"):
                     pages.append(r["pages"])
         bi = safe("도지마 란 BI", DojimaBI.run, ctx)   # 도지마 란 명함을 누르면 열리는 BI 화면 (안 되면 그 화면만 비움)
         if bi:
             sec[bi["key"]] = bi["section"]
+        if "3" in sec:   # 첫 화면 차트 센터 박스의 숫자 = Bottom Index
+            g = lambda k: (bi or {}).get("score", {}).get(k, ("—", None))   # noqa: E731
+            cards.append(P.card(3, "Chart Center", "S&P 500 Bottom Index", g("SPY")[0], "20 이하 과매도, 80 이상 과매수",
+                                [("Nasdaq 100", g("QQQ")[0]), ("반도체", g("SOXQ")[0])], g("SPY")[1]))
         yz = safe("예즈추 산업분석", YeIndustry.run, ctx)   # 예즈추 명함을 누르면 열리는 보고 (안 되면 그 화면만 비움)
         if yz:
             sec[yz["key"]] = yz["section"]

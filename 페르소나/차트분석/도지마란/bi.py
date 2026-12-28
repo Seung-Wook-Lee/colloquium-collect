@@ -286,4 +286,4 @@ def run(ctx):
                f" <span style='color:#57534e;font-size:12px'>Chart Center</span></div>{radios}<div class='tabs'>{tabs}</div><div class='panes'>{panes}</div></div>")
     for c, _, _, r in done:
         print(f"[BI] {c} {r['E'][-1]:.0f}점 (지표 {len(r['keep'])}개)", flush=True)
-    return {"key": "6", "section": section}
+    return {"key": "6", "section": section, "score": {c: (f"{r['E'][-1]:.0f}", r["day"].index[-1]) for c, _, _, r in done}}
