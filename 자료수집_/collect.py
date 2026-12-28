@@ -1276,7 +1276,6 @@ def main():
     part("밸류 센터 자료", values, u, names)
     part("산업 비교 주식", ind_prices, u, names)
     part("산업 지표", ind_values, names)
-    part("13F 임시", __import__("임시_13F").run, drive, to_bytes)   # 임시 (12/28): 13F 두 분기가 드라이브에 들어가면 이 줄과 임시_13F.py를 지움
     part("합치기", merge_all, names)
     fix_manifest()
     R.write_alerts("자료수집_", NOW)
