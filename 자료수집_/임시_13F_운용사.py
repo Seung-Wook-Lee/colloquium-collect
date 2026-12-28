@@ -1,13 +1,13 @@
-"""임시 — 13F 신고 운용사 전체 명단과 종목을 골라 움직이는 운용사의 보유를 2026년 1분기(3/31)·2분기(6/30) 1번씩 받기
+"""임시 — 13F 신고 운용사 전체 명단과 종목을 골라 움직이는 운용사의 보유를 2024-09-30 ~ 2026-06-30 여덟 분기 1번씩 받기
 (대표님 12/28 12:51 "어떤 회사들을 수집할지 결정한 뒤 공통적으로 투자한 상위 기업을 뽑고 우리 기업과 비교", 12:53 "코딩해")
 
 실행: 임시 워크플로 .github/workflows/임시_13F.yml (Run workflow 1번, 입력 없음). 13F만 받음 — 한투·매일 수집·홈페이지와 따로.
-어디서: SEC Form 13F Data Sets, 분기마다 zip 1개, 1번만 요청 (분기 사이 1초 쉼). 실패면 다시 묻지 않고 멈춤.
+어디서: SEC Form 13F Data Sets, 분기마다 zip 1개, 모두 8번 (받을 때마다 1초 쉼). 실패면 다시 묻지 않고 멈춤.
 어디로: 드라이브 '콜로키움 수집데이터/헤지펀드_data/13F/' (1_data가 아니라 홈페이지에는 들어가지 않음)
   13F_운용사명단_YYYY-MM-DD.parquet : 그 분기 13F-HR 신고 운용사 전체 (CIK, 운용사, 운용 금액, 보유 종목 수, 신고일)
   13F_운용사보유_YYYY-MM-DD.parquet : 운용 금액 10억 달러 이상·보유 1,000종목 이하 운용사의 주식 보유 (옵션 줄 뺌)
   이미 있는 분기는 SEC에 묻지 않음. 올리기 전 크기를 기록하고, 창구가 거절하면 멈춤.
-지움: 두 분기가 드라이브에 들어간 것을 확인한 뒤 이 파일과 임시_13F.yml을 지우는 Pull Request. 드라이브 자료는 남김.
+지움: 여덟 분기가 드라이브에 들어간 것을 확인한 뒤 이 파일과 임시_13F.yml을 지우는 Pull Request. 드라이브 자료는 남김.
 """
 import base64
 import io
@@ -22,11 +22,15 @@ import 규칙 as R  # noqa: E402
 
 DIR = "콜로키움 수집데이터/헤지펀드_data/13F"
 BASE = "https://www.sec.gov/files"
-QUARTERS = [("2026-03-31", f"{BASE}/structureddata/data/form-13f-data-sets/01mar2026-31may2026_form13f.zip"),
-            ("2026-06-30", f"{BASE}/datastandardsinnovation/data/form-13f-data-sets/01jun2026-31aug2026_form13f.zip")]
+S, D = f"{BASE}/structureddata/data/form-13f-data-sets", f"{BASE}/datastandardsinnovation/data/form-13f-data-sets"
+# 가장 최근 묶음부터 거꾸로 8개 (대표님 12/28 13:01 "가장 최근 것부터 거꾸로 8번"), 목록은 data.gov 13F 자료 목록(12/28 13:00 확인) 그대로
+QUARTERS = [("2026-06-30", f"{D}/01jun2026-31aug2026_form13f.zip"), ("2026-03-31", f"{S}/01mar2026-31may2026_form13f.zip"),
+            ("2025-12-31", f"{S}/01dec2025-28feb2026_form13f.zip"), ("2025-09-30", f"{S}/01sep2025-30nov2025_form13f.zip"),
+            ("2025-06-30", f"{S}/01jun2025-31aug2025_form13f.zip"), ("2025-03-31", f"{S}/01mar2025-31may2025_form13f.zip"),
+            ("2024-12-31", f"{S}/01dec2024-28feb2025_form13f.zip"), ("2024-09-30", f"{S}/01sep2024-30nov2024_form13f.zip")]
 SEC_H = {"User-Agent": "Colloquium Research admin@example.com", "Accept-Encoding": "gzip, deflate"}
 MIN_AUM, MAX_N = 1_000_000_000, 1000
-R.LIMIT["SEC 13F"] = 2
+R.LIMIT["SEC 13F"] = 8
 
 
 def table(z, part, cols, keep=None):

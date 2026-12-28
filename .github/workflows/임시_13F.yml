@@ -1,5 +1,5 @@
 name: 임시 13F 운용사
-# 임시 (대표님 12/28 12:53 "코딩해"): 13F 신고 운용사 명단·보유를 2026년 1·2분기 1번씩 받아 드라이브 헤지펀드_data/13F에 둠.
+# 임시 (대표님 12/28 12:53 "코딩해"): 13F 신고 운용사 명단·보유를 2024-09-30 ~ 2026-06-30 여덟 분기 1번씩 받아 드라이브 헤지펀드_data/13F에 둠.
 # 대표님 Run workflow 1번만. 한투·매일 수집·홈페이지와 상관없음. 받은 뒤 이 파일과 자료수집_/임시_13F_운용사.py를 지우는 Pull Request.
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 jobs:
   sec13f:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
