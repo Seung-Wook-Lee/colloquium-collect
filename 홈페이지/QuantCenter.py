@@ -26,8 +26,7 @@ import numpy as np
 import pandas as pd
 
 import page as P
-import 규칙 as R
-from 공용 import MISS, OUT, WARN, drive, put_bytes
+from 공용 import MISS, OUT, WARN, put_bytes
 
 NAMES = {1: "Time-Series Momentum", 2: "Maximum Drawdown Momentum", 3: "Residual Momentum", 4: "150-Day Moving Average",
          5: "Frog-in-the-Pan", 6: "Return Seasonality", 7: "Trend Factor", 8: "High-Volume Return Premium",
@@ -310,17 +309,9 @@ def hrp(Cl, picks, day):
 
 def quant_store(U, Cl, Vo, F):
     """당일 의견만 계산해 하루 파일 everydaydata/QuantCenter_daily_YYYYMMDD.parquet(약 600줄)로 올림.
-    큰 저장본은 읽지도 올리지도 않음. 이미 당일 파일이 있으면 계산·올리기 모두 안 함 (대표님 12/14 05:00~05:06)"""
+    큰 저장본은 읽지도 올리지도 않음 (대표님 12/14 05:00~05:06). 같은 날 파일은 새 값으로 덮어씀 (12/28 12:46)"""
     day = Cl.dropna(how="all").index.max()
     name = f"QuantCenter_daily_{day:%Y%m%d}.parquet"
-    if os.environ.get("COLLECT") == "아니오":   # 단추 '자료 수집: 아니오' = 화면만 새로 → 드라이브 0번
-        have = {name}
-    else:
-        try:
-            have = {f["name"] for f in drive("list", path=OUT).get("files", [])}
-        except R.Fail as e:
-            WARN.append(f"퀀트 하루 파일: everydaydata 목록 안 됨 ({e}) → 올리지 않음")
-            have = {name}
     C = Cl.iloc[-KEEP:]   # 당일 계산에 필요한 기간만 (1000일선 + 12개월)
     V = Vo.reindex(C.index)
     since = min((C[i].dropna().index[-2] for i in IDX.values() if i in C), default=C.index[-2])   # 두 시장 지수의 마지막 거래일부터 (휴장일에 환율 한 줄만 있어도 비지 않게)
@@ -333,8 +324,6 @@ def quant_store(U, Cl, Vo, F):
         return None, None
     if os.environ.get("COLLECT") == "아니오":
         print(f"[퀀트] 자료 수집 '아니오' → {name} 올리지 않음", flush=True)
-    elif name in have:
-        print(f"[퀀트] {name} 이미 있음 → 올리지 않음", flush=True)
     else:
         buf = io.BytesIO()
         H.to_parquet(buf, index=False, compression="zstd")
