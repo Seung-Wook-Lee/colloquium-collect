@@ -24,8 +24,7 @@ import time
 
 LIMIT = {"한투": 120, "창구": 60, "FRED": 9, "Cboe": 40, "CFTC": 2, "공포와 탐욕": 2, "야후": 4, "SSGA": 6,
          "야후 재무": 80, "SEC": 11, "네이버": 11, "미국 통계국": 1, "대만 증권거래소": 1,
-         "유럽 통계청": 1, "구글 트렌드": 1, "메디케이드": 6,
-         "SEC 13F": 2}   # "SEC 13F" 임시 (12/28): 13F 받은 뒤 지움   # 한 실행 출처별 요청 수 한도
+         "유럽 통계청": 1, "구글 트렌드": 1, "메디케이드": 6}   # 한 실행 출처별 요청 수 한도
 GET_LIMIT = [1_000_000]   # 드라이브에서 받는 양 한도 (바이트)
 KIS_SMART_SLEEP = 0.1   # 한투 공식 kis_auth.py _smartSleep = 0.1 (실전 0.05 줄은 changeTREnv 함수 안 변수라 실제로 쓰이는 값은 0.1)
 N, T, GOT = {}, {}, [0]   # 출처별 요청 수, 출처별 걸린 시간, 드라이브에서 받은 바이트
@@ -96,8 +95,6 @@ def once(source, method, url, **kw):
         T[source] = T.get(source, 0.0) + time.time() - t
         if source == "한투":
             smart_sleep()   # 답을 받을 때마다 0.1초 쉼 (거절·접속 실패 때도)
-        elif source == "SEC 13F":
-            time.sleep(1)   # 임시 (12/28): SEC 13F 답을 받으면 1초 쉼, 13F 받은 뒤 지움
     if r.status_code != 200:
         raise Fail(f"HTTP {r.status_code} {r.text[:200]!r}")
     return r
