@@ -16,6 +16,8 @@ import re
 import numpy as np
 import pandas as pd
 
+import 채점
+
 START = "2024-12-31"   # 주가 비교 그래프의 100
 NATION = {"US": "미국", "GB": "영국", "DE": "독일", "IT": "이탈리아", "FR": "프랑스", "BE": "벨기에", "ES": "스페인", "AU": "호주",
           "GR": "그리스", "PT": "포르투갈", "CZ": "체코", "KR": "한국", "JP": "일본"}
@@ -178,7 +180,7 @@ def run(ctx, copy="사본"):
     px = {t: g.set_index("날짜")["값"].sort_index() for t, g in X.groupby("티커")}
     price = lambda t: ctx["Cl"][t.split(".")[0]].dropna() if t.split(".")[0] in ctx["Cl"] else px[t]   # noqa: E731  유니버스에 있으면 매일 받는 가격을 먼저
     done = []
-    for tk in W.sort_values("번호")["티커"].unique():
+    for tk in W[W["항목"] == "본문"].sort_values("번호")["티커"].unique():   # 비교 주식 목록만 있는 기업(오라클 작은 클라우드 5곳)은 보고를 만들지 않음
         w = W[W["티커"] == tk]
         r = Report(tk, w[w["날짜"] == w["날짜"].max()], price, ind)   # 가장 최근에 쓴 보고
         done.append((r.name, tk, r.html(), r.charts))
@@ -186,7 +188,8 @@ def run(ctx, copy="사본"):
     sp = os.path.join(copy, "산업_시안.parquet")   # 시안 보고서 (대표님 12/28 01:22 "지금까지 만든 시안 전부"): 글은 드라이브에만, 숫자·그래프는 쓴 날 그대로
     S = pd.read_parquet(sp).sort_values("번호") if os.path.exists(sp) else pd.DataFrame(columns=["번호", "기업", "티커", "찾기", "html"])
     items = [{"n": n, "t": t, "a": [], "p": i} for i, (n, t, _, _) in enumerate(done) if t not in set(S["티커"])]   # 시안이 있는 기업은 시안만
-    items += [{"n": r.기업, "t": r.티커, "a": [a for a in r.찾기.split(",") if a], "h": r.html} for r in S.itertuples()]
+    sc = 채점.load(copy)   # 채점 후보마다 결과 (대표님 12/28 13:52)
+    items += [{"n": r.기업, "t": r.티커, "a": [a for a in r.찾기.split(",") if a], "h": 채점.mark(r.티커, r.html, price, sc)} for r in S.itertuples()]
     face = os.path.join(os.path.dirname(os.path.dirname(here)), "..", "홈페이지", "그림", "인물", "ye.jpg")
     face = "data:image/jpeg;base64," + base64.b64encode(open(face, "rb").read()).decode() if os.path.exists(face) else ""
     js = json.dumps([c for _, _, _, c in done], ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")

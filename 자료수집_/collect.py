@@ -886,6 +886,7 @@ EU_TO = {"WORLD": "전체", "US": "미국", "GB": "영국", "DE": "독일", "IT"
          "AU": "호주", "GR": "그리스", "PT": "포르투갈", "CZ": "체코", "KR": "한국", "JP": "일본"}
 GT = (("KR", "마운자로"), ("JP", "マンジャロ"), ("US", "Zepbound"), ("US", "Foundayo"))   # 구글 트렌드 검색량: 네 검색어를 한 번에, 1주일에 딱 1번 (대표님 12/26 16:41)
 FINQ = ("LLY",)   # 분기 매출·영업이익률 (SEC 공시 1번): 분기 끝나고 넉 달째 1일부터
+SPREAD = {"BAMLC0A4CBBB": "회사채 BBB 가산 금리", "BAMLC0A2CAA": "회사채 AA 가산 금리"}   # FRED: 두 개를 함께 1주일에 1번 (대표님 12/28 13:52)
 MD = {"MD_LLY": ("일라이릴리 처방", ("MOUNJ%", "ZEPBO%", "FOUNDA%")), "MD_NVO": ("노보 노디스크 처방", ("WEGOV%", "OZEMP%"))}   # 미국 메디케이드 분기 처방
 
 
@@ -1021,7 +1022,7 @@ def ind_values(names):
     name = {**{k: x[0] for k, x in IND.items()}, **{"TW" + k: n for k, n in TWM.items()}, **{f"RPO_{t}": n for t, n in RPO.items()}, "빅테크": "빅테크 4곳 투자",
             **{f"IE{p}_{c}": f"{n} {k}" for p, n in EU.items() for c, k in EU_TO.items()}, **{f"IE293719_{c}_KG": f"아일랜드 호르몬 원료 무게 {k}" for c, k in EU_TO.items()},
             **{f"GT_{c}_{k}": f"구글 검색량 {k}" for c, k in GT}, **{k: x[0] for k, x in MD.items()},
-            **{f"Q_{t}_{k}": f"분기 {k}" for t in FINQ for k in ("매출", "이익률")}}
+            **{f"Q_{t}_{k}": f"분기 {k}" for t in FINQ for k in ("매출", "이익률")}, **SPREAD}
     new, ask = [], []
 
     def get(key, src, fn, *a):
@@ -1033,6 +1034,9 @@ def ind_values(names):
     for sid, (_, src, months, day) in IND.items():
         if ind_due(last[sid], asked.get(sid), months, day):
             get(sid, src, ind_fred if src == "FRED" else ind_c30, sid, last[sid])
+    if any(asked.get(k) is None or (pd.Timestamp(TODAY) - pd.Timestamp(asked[k])).days >= 7 for k in SPREAD):
+        for sid in SPREAD:   # 처음이면 2024년부터 (ind_fred가 마지막 날 여섯 달 앞부터 받음)
+            get(sid, "FRED", ind_fred, sid, last.get(sid, "2024-07-01"))
     if ind_due(min(last["TW" + k] for k in TWM), asked.get("대만"), 1, 11):
         get("대만", "대만 증권거래소", ind_tw)
     f = read_copy(VAL)

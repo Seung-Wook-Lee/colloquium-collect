@@ -1,8 +1,11 @@
 """숀 기자님 방 — 첫 화면 숀 기자님 명함을 누르면 열리는 화면. 지금은 해야 할 일만 적어 둠 (대표님 12/28 01:09·01:10).
 바깥 요청 없음. 일을 더하거나 뺄 때는 아래 줄만 고침. 기사를 모으기 시작하면 그 줄의 '지금'을 바꿈.
+모은 값은 드라이브 1_data/숀_수집.parquet(날짜·기업·값·출처, 클로드가 기사를 읽어 적음) → 그 기업 줄의 '지금'에 가장 최근 값과 날짜 (대표님 12/28 13:52).
 나오는 것: {"key": "8", "section"}"""
 import base64
 import os
+
+import pandas as pd
 
 import page as P
 
@@ -37,10 +40,22 @@ def rows(items, head):
     return "<div class='box'>" + line("", *head, c=" th") + "".join(line(i, *x) for i, x in enumerate(items, 1)) + "</div>"
 
 
+def latest(copy="사본"):
+    """숀_수집.parquet에서 기업마다 가장 최근 값 → {기업: "380 · 12월 18일"}. 파일이 없으면 빈 것"""
+    p = os.path.join(copy, "숀_수집.parquet")
+    if not os.path.exists(p):
+        return {}
+    d = pd.read_parquet(p)
+    d = d[d["날짜"].astype(str).str.fullmatch(r"\d{4}-\d\d-\d\d")].sort_values("날짜")
+    return {k: f"{g['값'].iloc[-1]:g} · {int(g['날짜'].iloc[-1][5:7])}월 {int(g['날짜'].iloc[-1][8:])}일" for k, g in d.groupby("기업")}
+
+
 def run(ctx):
+    got = latest()
+    news = [(a, b, c, got.get(a, s)) for a, b, c, s in NEWS]
     f = os.path.join(P.HERE, "그림", "인물", "son.jpg")
     pic = f"<img alt='' src='data:image/jpeg;base64,{base64.b64encode(open(f, 'rb').read()).decode()}'>" if os.path.exists(f) else ""
     body = (f"<style>{CSS}</style><div class='sean'><div class='hd'>{pic}<div><b>숀 기자님</b><span>국제관계·뉴스</span></div></div>"
-            f"<h4>1. 기업마다 모을 기사</h4>{rows(NEWS, ('기업', '모을 기사', '얼마나 자주', '지금'))}"
+            f"<h4>1. 기업마다 모을 기사</h4>{rows(news, ('기업', '모을 기사', '얼마나 자주', '지금'))}"
             f"<h4>2. 그다음 할 일</h4>{rows([(a, d, '매일', s) for a, d, s in LATER], ('할 일', '내용', '얼마나 자주', '지금'))}</div>")
     return {"key": "8", "section": P.section(8, "Reporter Sean", body, sub="해야 할 일 · 2026년 12월 28일 적음")}
