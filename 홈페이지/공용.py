@@ -29,8 +29,10 @@ def drive(action, **kw):
     try:
         out = r.json()
     except ValueError:
+        R.refuse("창구", "JSON 아님")
         raise R.Fail(f"드라이브 {action} {kw.get('path', '')}: JSON이 아닌 답 {r.text[:200]!r}")
     if not out.get("ok"):
+        R.refuse("창구", out.get("error"))
         raise R.Fail(f"드라이브 {action} {kw.get('path', '')}: {out.get('error')}")
     if action == "put":
         PUT[0] += len(kw.get("data", "")) * 3 // 4
