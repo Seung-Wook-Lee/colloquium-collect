@@ -112,38 +112,32 @@ def main():
         dv = L[L["항목"] == "배당"]
         ctx = {"L": L, "F": F, "U": U, "Cl": Cl, "Hi": Hi, "Lo": Lo, "Vo": Vo,
                "DIV": {t: g.set_index("날짜")["값"].sort_index() for t, g in dv.groupby("티커")}}
-        sec, cards, pages = {}, [], []
+        sec, top, pages = {}, {}, []   # top = 첫 화면 센터마다 수치 하나
         together(ctx)   # 네 센터를 함께 계산 (아래 together 설명)
         for name, _ in BLOCKS:
             r = ctx.get(name)
             if r:
                 sec[r["key"]] = r["section"]
-                if r.get("card"):
-                    cards.append(r["card"])
+                top.update(r.get("top", {}))
                 if r.get("pages"):
                     pages.append(r["pages"])
-        bi = safe("도지마 란 BI", DojimaBI.run, ctx)   # 도지마 란 명함을 누르면 열리는 BI 화면 (안 되면 그 화면만 비움)
+        bi = safe("도지마 란 BI", DojimaBI.run, ctx)   # 첫 화면 차트 센터의 수치를 누르면 열리는 BI 화면 (안 되면 그 화면만 비움)
         if bi:
             sec[bi["key"]] = bi["section"]
-        if "3" in sec:   # 첫 화면 차트 센터 박스의 숫자 = Bottom Index
-            g = lambda k: (bi or {}).get("score", {}).get(k, ("—", None))   # noqa: E731
-            cards.append(P.card(3, "Chart Center", "S&P 500 Bottom Index", g("SPY")[0], "20 이하 과매도, 80 이상 과매수",
-                                [("Nasdaq 100", g("QQQ")[0]), ("반도체", g("SOXQ")[0])], g("SPY")[1]))
-        yz = safe("예즈추 산업분석", YeIndustry.run, ctx)   # 예즈추 명함을 누르면 열리는 보고 (안 되면 그 화면만 비움)
+        top["c"] = [("S&P 500 Bottom Index", *(bi or {}).get("score", {}).get("SPY", ("—", None)))]
+        yz = safe("예즈추 산업분석", YeIndustry.run, ctx)   # 기업분석 센터를 누르면 열리는 보고 (안 되면 그 화면만 비움)
         if yz:
             sec[yz["key"]] = yz["section"]
-        sn = safe("숀 기자님 방", SeanRoom.run, ctx)   # 숀 기자님 명함을 누르면 열리는 해야 할 일 (안 되면 그 화면만 비움)
+            top.update(yz["top"])
+        sn = safe("숀 기자님 방", SeanRoom.run, ctx)   # 뉴스 센터를 누르면 열리는 해야 할 일 (안 되면 그 화면만 비움)
         if sn:
             sec[sn["key"]] = sn["section"]
-        # 첫 화면 페르소나 명함 다섯 장 (대표님 12/26 23:00): 도지마 란은 누르면 BI 화면, 진가희는 밸류 센터, 예즈추는 산업분석 보고. 맨 끝은 Colloquium 대표
-        staff = [P.person("ran", n=6 if bi else None), P.person("jin", n=2 if "2" in sec else None),
-                 P.person("ye", n=7 if yz else None), P.person("son", n=8 if sn else None), P.person("ceo")]
         mt = P.meeting()   # 미팅 룸 대화 (홈페이지/회의.json)
         # ---- 묶음 → 잠금 → _site
         ui = P.ui()
         made = f"{NOW:%Y-%m-%d %H:%M}"
         payload = {"made": made,
-                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(sorted(cards, key=lambda c: (c.split("data-open='") + ["9"])[1][:1]), staff, P.panel(mt)), "sections": sec, "figs": [],
+                   "meeting": {"home": P.UI_HOOK.replace("{css}", ui["css"]) + P.home(top, sec), "sections": sec, "figs": [],
                                "bong": [], "script": {}, "error": "", "room": P.room(mt)},
                    "reports": {"when": f"{NOW:%Y-%m-%d} {'아침' if NOW.hour < 15 else '저녁'}", "made": made, "centers": pages},
                    "ui": ui}

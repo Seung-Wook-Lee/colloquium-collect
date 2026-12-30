@@ -2,7 +2,7 @@
 읽기: 사본의 밸류_재무.parquet(자료수집_/collect.py가 받음)·밸류_콜요약.parquet(클로드 요약)·종가 Cl·유니버스 U
 기업 = 최근 컨퍼런스콜(미국만) + Valuation·Profitability·Earnings·Financials·Dividends·Growth, ETF = Holdings·Momentum·Expenses·Dividends
 화면 동작은 ui/ui.js의 valueChat, 모양은 ui/ui.css의 .vc
-나오는 것: {"key": "2", "section", "card"}"""
+나오는 것: {"key": "2", "section", "top"}"""
 import json
 import os
 
@@ -436,7 +436,6 @@ def run(ctx):
         WARN.append(f"밸류 센터 {len(bad)}종목 비움: " + " / ".join(bad))
     js = json.dumps({"A": ans, "U": lst}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("-0.0%", "0.0%")
     body = f"<div class='vc'><div class='log' aria-live='polite'></div><script type='application/json' class='vcd'>{js}</script></div>"
-    pe = lambda t: P.num(books[t].last("섹터 P/E")) or "—" if t in books else "—"   # noqa: E731
-    card = P.card(2, "Value Center", "정보기술 P/E", pe("XLK"), "섹터 평균", [("금융 P/E", pe("XLF")), ("헬스케어 P/E", pe("XLV"))],
-                  F.loc[(F["티커"] == "XLK") & (F["항목"] == "섹터 P/E"), "날짜"].max())
-    return {"key": "2", "section": P.section(2, "Value Center", body), "card": card}
+    pe = P.num(books["XLK"].last("섹터 P/E")) or "—" if "XLK" in books else "—"
+    top = {"v": [("정보기술 P/E", pe, F.loc[(F["티커"] == "XLK") & (F["항목"] == "섹터 P/E"), "날짜"].max())]}   # 첫 화면 수치
+    return {"key": "2", "section": P.section(2, "Value Center", body), "top": top}

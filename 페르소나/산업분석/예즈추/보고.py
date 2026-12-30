@@ -5,7 +5,7 @@
   {{지표표}}  {{표 묶음|칸,칸}}  {{주식 묶음}}  {{작게 묶음}}  {{주가}}  {{증가율 번호|시작 해|높이}}  {{값 번호|시작 해|높이|나누는 수}}  {{막대 번호|개수|월}}
   {{분기 번호|증가율|높이|시작}} (분기 값, 증가율이면 1년 전 같은 분기 대비)  {{강도 묶음|기준 티커|시작 날}} (기준 대비 상대 강도 막대와 작은 그래프)  {{선 번호,번호|시작|높이|이름,이름}}  {{검색 번호|시작|높이}} (검색량과 분석 기업 주가, 주가는 그 기간 최고 = 100)  {{나라 번호앞|해}} (나라별 그 해 합)
 빨라짐 = 석 달 평균의 1년 전 대비 증가율이 앞 달보다 높음. 주가 고점·저점 = 닷새 평균의 최근 1년 최고와 그 뒤 최저.
-나오는 것: {"key": "7", "section"} (첫 화면 예즈추 명함을 누르면 열림)
+나오는 것: {"key": "7", "section", "top"} (첫 화면 기업분석 센터를 누르면 열림)
 """
 import base64
 import html
@@ -193,5 +193,14 @@ def run(ctx, copy="사본"):
     lst = json.dumps({"face": face, "items": items}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     pages = "".join(f"<div class='pg' hidden>{h}</div>" for _, _, h, _ in done)
     print(f"[예즈추] 보고 {len(items)}개: {', '.join(x['n'] for x in items)}", flush=True)
-    return {"key": "7", "section": f"<div class='yz'><div class='log'></div>{pages}<script type='application/json' class='yzd'>{js}</script>"
+    top = []   # 첫 화면 수치 (단위: 빅테크 십억 달러, 콴타 대만 달러, 건설기계 백만 달러). 값이 없으면 그 칸만 —
+    for name, k, f, when in (("빅테크 4곳 투자", "빅테크", lambda s: f"{s.iloc[-1] * 10:,.0f}억 달러", "{}월 말 분기"),
+                             ("콴타 매출, 1년 전보다", "TW2382", lambda s: f"{(s.iloc[-1] / s[s.index[-1] - pd.DateOffset(years=1)] - 1) * 100:+.0f}%", "{}월"),
+                             ("건설기계 {}월 새 주문", "A33CNO", lambda s: f"{s.iloc[-1] / 100:,.0f}억 달러", None)):
+        try:
+            m = ind[k].index[-1].month
+            top.append((name.format(m), f(ind[k]).replace("-", "−"), when and when.format(m)))
+        except (KeyError, IndexError):
+            top.append((name.replace("{}월 ", ""), "—", None))
+    return {"key": "7", "top": {"b": top}, "section": f"<div class='yz'><div class='log'></div>{pages}<script type='application/json' class='yzd'>{js}</script>"
                                    f"<script type='application/json' class='yzl'>{lst}</script></div>"}

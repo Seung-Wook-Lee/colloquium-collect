@@ -4,7 +4,7 @@
 계산: 지표마다 값과 신호등(켜짐·꺼짐·회색 = 기준 대기 또는 자료 없음)
 화면: '1. 미국 시장' · '2. 한국 시장' 두 묶음. 묶음마다 신호등 표(짙은 남색 판, 두 단) → 그래프 카드(왼쪽 정보칸, 오른쪽 넓은 3년 그래프, 한 줄에 하나)
 저장: everydaydata/MarketCenter_daily_날짜.parquet (지표마다 마지막 날 값·켜짐)
-들어가는 것: ctx(L, Cl)  나오는 것: {"key": "1", "section", "card", "pages"}
+들어가는 것: ctx(L, Cl)  나오는 것: {"key": "1", "section", "top", "pages"}
 
 신호등: 빨강 = 켜짐, 초록 = 꺼짐, 회색 = 기준 대기·자료 없음.
 기준 (대표님 12/20 22:24 확정 — S&P500 저점 2020-03-23·2022-10-12·2025-04-08·2026-03-30·2026-11-20 앞뒤 5거래일에 켜지게):
@@ -341,14 +341,10 @@ def section(us, kr, now):
             + "<div class='ts-note'>신호등: 빨강 = 기준에 닿음, 초록 = 닿지 않음, 회색 = 기준 정하는 중 또는 자료 없음. "
               "외국인·기관·연기금은 어제보다 순매수가 줄면 빨강, 개인은 어제보다 순매수가 늘면 빨강입니다. "
               "그래프는 3년, 붉은 띠 = 기준에 닿았던 날, 회색 실선 = 기준. CTA는 +3σ 위 초록, −3σ 아래 분홍, 옅은 선 = 지수.</div></div>")
-    X = {x["n"]: x for x in us}
-    end = lambda k: X[k]["s"].iloc[-1] if len(X[k]["s"]) else None   # noqa: E731
-    c = end("CTA")
-    say = ("" if c is None else "−3σ 아래, 매수 기회 구간" if c <= -3 else BREAK_TXT if state(X["CTA"]) else "매수 기회 기준은 −3σ 이하")
-    card_ = P.card(1, "Market Center", "CTA", "—" if c is None else f"{c:+.1f}σ".replace("-", "−"), say,
-                   [("Fear & Greed", P.num(end("Fear & Greed"), "{:.0f}") or "—"), ("VIX", P.num(end("VIX")) or "—")],
-                   None if c is None else X["CTA"]["s"].index[-1])
-    return P.section(1, "Market Center", body, sub=updated(now)), card_
+    X = {x["n"]: x["s"] for x in kr + us}
+    one = lambda name, k, f: [(name, f.format(X[k].iloc[-1]).replace("-", "−"), X[k].index[-1]) if len(X[k]) else (name, "—", None)]   # noqa: E731
+    top = {"m": one("CTA", "CTA", "{:+.1f}σ"), "f": one("외국인 순매수, 코스피", "외국인 순매수", "{:+,.0f}억")}   # 첫 화면 수치 (마켓·수급)
+    return P.section(1, "Market Center", body, sub=updated(now)), top
 
 
 def rows_today(us, kr):
@@ -377,5 +373,5 @@ def run(ctx):
     if put_bytes(f"{OUT}/{nm_}", buf.getvalue()):
         print(f"[저장] everydaydata/{nm_} {len(out)}줄", flush=True)
     print(f"[마켓] 미국 켜짐 {sum(1 for x in us if state(x))} · 한국 켜짐 {sum(1 for x in kr if state(x))}", flush=True)
-    sec, card_ = section(us, kr, NOW)
-    return {"key": "1", "section": sec, "card": card_, "pages": {"no": 1, "name": "Market Center", "url": "", "pages": []}}
+    sec, top = section(us, kr, NOW)
+    return {"key": "1", "section": sec, "top": top, "pages": {"no": 1, "name": "Market Center", "url": "", "pages": []}}

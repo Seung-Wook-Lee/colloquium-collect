@@ -1,5 +1,5 @@
 """Quant Center (블록 5) — 읽기: 종가·거래량·재무 → 계산: 공식 11개 그날 의견 → 화면 조각 + everydaydata 퀀트 하루 파일
-들어가는 것: ctx(U, Cl, Vo, F)  나오는 것: {"key": "4", "section", "card"}
+들어가는 것: ctx(U, Cl, Vo, F)  나오는 것: {"key": "4", "section", "top"}
 
 퀀트센터: 공식 11개가 종목마다 날마다 의견(매수 1 · 중립 0 · 매도 −1)을 냄 (대표님 12/14 04:37~04:42)
 
@@ -340,7 +340,7 @@ def section_quant(tabs, w, U):
     word = {1.0: "매수", -1.0: "매도", 0.0: "—"}
     hi = lambda c, x: ""  # noqa: E731
     body = ""
-    first = {}   # 시장마다 매수 의견이 가장 많은 종목
+    first = ("—", None)   # 미국에서 매수 의견이 가장 많은 종목 (첫 화면 수치)
     for mkt in ("미국", "한국"):
         day, p = tabs.get(mkt, (None, pd.DataFrame()))
         if day is None or not len(p):
@@ -353,7 +353,8 @@ def section_quant(tabs, w, U):
         html = P.table(t, cols, {"매수 수": "{:.0f}", "매도 수": "{:.0f}"}, hi)
         html = html.replace("<td class=''>매수</td>", "<td class='qb'>매수</td>").replace("<td class=''>매도</td>", "<td class='qs'>매도</td>")
         body += f"<h4>{mkt} — 기준일 {day:%Y-%m-%d}</h4>" + html
-        first[mkt] = (p.iloc[0]["이름"], int(p.iloc[0]["매수 수"]), int(p.iloc[0]["매도 수"]), day)
+        if mkt == "미국":
+            first = (p.iloc[0]["이름"], day)
     if w is not None and len(w):
         nm = dict(zip(U["티커"].astype(str), U["기업이름"]))
         kr = set(U.loc[U["시장"] == "한국", "티커"].astype(str))
@@ -363,15 +364,12 @@ def section_quant(tabs, w, U):
                  f"<div class='ts-note'>공식 {len(NAMES)}개 중 매수 의견 5개 이상인 종목들 사이의 비중입니다 (1년 일별 수익률 상관, López de Prado 2016).</div>"
                  + P.table(wt, ["이름", "비중(%)"], {"비중(%)": "{:.1f}"}))
     body += "<h4>공식</h4>" + P.rules(RULES)
-    u, k = first.get("미국", ("—", 0, 0, None)), first.get("한국", ("—", 0, 0, None))
-    card = P.card(4, "Quant Center", "매수 의견이 가장 많은 종목", u[0], f"매수 {u[1]}, 매도 {u[2]}",
-                  [("한국 1위", k[0]), ("한국 1위의 매수 의견", k[1])], u[3])
-    return P.section(4, "Quant Center", body), card
+    return P.section(4, "Quant Center", body), {"q": [("미국 매수 의견 1위", *first)]}
 
 
 def run(ctx):
     tabs, w = quant_store(ctx["U"], ctx["Cl"], ctx["Vo"], ctx["F"])
     if not tabs:
         return None   # 한도 넘음 등: 퀀트 칸만 비움 (까닭은 WARN에)
-    section, card = section_quant(tabs, w, ctx["U"])
-    return {"key": "4", "section": section, "card": card}
+    section, top = section_quant(tabs, w, ctx["U"])
+    return {"key": "4", "section": section, "top": top}
