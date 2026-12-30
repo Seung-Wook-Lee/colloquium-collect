@@ -28,6 +28,7 @@ QUARTERS = [("2026-09-30", f"{D}/01sep2026-30nov2026_form13f.zip")]
 SEC_H = {"User-Agent": "Colloquium Research admin@example.com", "Accept-Encoding": "gzip, deflate"}
 MIN_AUM, MAX_N = 1_000_000_000, 1000
 R.LIMIT["SEC 13F"] = 1
+R.OPEN.add("SEC 13F")   # 날짜표에 없는 임시 1번 요청이라 이 출처만 엶 (collect.py가 받을 날에 R.OPEN.add 하는 것과 같은 방식)
 
 
 def table(z, part, cols, keep=None):
@@ -76,7 +77,7 @@ def run(drive, to_bytes):
         if f"13F_운용사보유_{day}.parquet" in have:
             print(f"[13F 임시] {day} 이미 있음 → SEC에 묻지 않음", flush=True)
             continue
-        raw = R.lib("SEC 13F", lambda u=url: R.once("SEC 13F 요청", "GET", u, headers=SEC_H)).content   # 받은 뒤 1초 쉼
+        raw = R.once("SEC 13F", "GET", url, headers=SEC_H).content   # 1번만 물음, 받은 뒤 1초 쉼 (공통/규칙.py send)
         names, h, n = quarter(raw, day)
         del raw
         print(f"[13F 임시] {day} 신고 운용사 {len(names)}곳, 고른 운용사 {n}곳", flush=True)
