@@ -178,7 +178,7 @@ def run(ctx, copy="사본"):
     px = {t: g.set_index("날짜")["값"].sort_index() for t, g in X.groupby("티커")}
     price = lambda t: ctx["Cl"][t.split(".")[0]].dropna() if t.split(".")[0] in ctx["Cl"] else px[t]   # noqa: E731  유니버스에 있으면 매일 받는 가격을 먼저
     done = []
-    for tk in W.sort_values("번호")["티커"].unique():
+    for tk in W[W["항목"] == "본문"].sort_values("번호")["티커"].unique():   # 비교 주식 목록만 있는 기업은 보고를 만들지 않음
         w = W[W["티커"] == tk]
         r = Report(tk, w[w["날짜"] == w["날짜"].max()], price, ind)   # 가장 최근에 쓴 보고
         done.append((r.name, tk, r.html(), r.charts))

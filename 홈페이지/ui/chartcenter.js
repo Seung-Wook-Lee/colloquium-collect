@@ -18,7 +18,7 @@ window.chartCenterDraw = function (root, J) {
     if (i < 1 || c[i - 1] == null || c[c.length - 1] == null) return null; return (c[c.length - 1] / c[i - 1] - 1) * 100; };
   const item = r => { const k = ytd(r); return `<button data-t="${esc(r.t)}" class="${r.none ? 'x' : ''}"><span class="un">${esc(nm(r))}</span><span class="uk ${k == null ? '' : k >= 0 ? 'pos' : 'neg'}">${k == null ? '' : pc(k)}</span></button>`; };
   list.innerHTML = `<div class="uni"><div class="unih"><b>Universe</b><span>YTD</span></div><div class="unig">${groups.map(([g, f]) => { const rs = J.reps.filter(f);
-      return `<div class="ugc ${rs.length > 14 ? 'wide' : ''}"><div class="ugh">${g}<i>${rs.length}</i></div><div class="ugl">${rs.map(item).join('')}</div></div>`; }).join('')}</div></div>`;
+      return `<div class="ugc"><div class="ugh">${g}<i>${rs.length}</i></div><div class="ugl">${rs.map(item).join('')}</div></div>`; }).join('')}</div></div>`;
   list.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b && !b.classList.contains('x')) show(b.dataset.t); });
 
   const LW = window.LightweightCharts;

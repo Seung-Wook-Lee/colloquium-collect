@@ -77,17 +77,6 @@ h4.en.sm{font-size:1rem;border-left-width:3px}
 .lwrow{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 /* 차트 센터 종목 보고서 (ui/chartcenter.js): 리서치 보고서 형식. 오름 빨강·내림 파랑 */
 #chartcenter{--up:#e0313b;--dn:#1f5fd6;color:#111}
-#chartcenter .rlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:0 0 18px}
-#chartcenter .rg{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-#chartcenter .rgt{font-weight:800;font-size:.85rem;margin-bottom:6px}
-#chartcenter .rgb{display:flex;flex-wrap:wrap;gap:6px}
-#chartcenter .rgb button{border:1px solid #e2e6ec;background:#fff;border-radius:8px;padding:5px 8px;font-size:.78rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
-#chartcenter .rgb button.on{background:#111;color:#fff;border-color:#111}
-#chartcenter .rgb button.x{color:#cbd5e1}
-#chartcenter .rgb .no{font-size:.68rem;color:#94a3b8}
-#chartcenter .rgb i{font-style:normal;font-size:.65rem;border-radius:4px;padding:1px 4px;background:#eef0f3;color:#475569}
-#chartcenter .rgb i.s2{background:#fde2e4;color:#b91c1c}#chartcenter .rgb i.s4{background:#dbe7fb;color:#1d4ed8}
-#chartcenter .rgb b.op{font-size:.62rem;background:#111;color:#fff;border-radius:4px;padding:1px 4px}
 #chartcenter .rbody{background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow:hidden;padding:0 0 24px}
 #chartcenter .rhd{background:#111;color:#fff;padding:26px 26px 20px}
 #chartcenter .rhd .k{font-size:.72rem;letter-spacing:.03em;color:#bbb;font-weight:600}
@@ -119,12 +108,6 @@ h4.en.sm{font-size:1rem;border-left-width:3px}
 #chartcenter .rmsg{padding:20px 26px;color:#475569}
 /* 차트 센터 종목 보고서 다듬기 (대표님 12/15 04:12~04:17: 글자 작게, 숫자 나열 빼고, 강조 구절·지표 색 꼬리표, 목록은 이름만) */
 #chartcenter{font-family:Pretendard,'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif;font-size:13.5px;letter-spacing:-.01em}
-#chartcenter .rlist{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
-#chartcenter .rg{box-shadow:none;border:1px solid #e6e8ec;border-radius:10px;padding:8px 10px}
-#chartcenter .rgt{font-size:.7rem;font-weight:600;color:#8a8f98;letter-spacing:.04em;margin-bottom:4px}
-#chartcenter .rgb{gap:2px}
-#chartcenter .rgb button{border:0;background:none;border-radius:6px;padding:3px 7px;font-size:.8rem;color:#1a1d23}
-#chartcenter .rgb button:hover{background:#f0f2f5}#chartcenter .rgb button.on{background:#1a1d23;color:#fff}#chartcenter .rgb button.x{color:#c3c7cf}
 #chartcenter .rbody{box-shadow:none;border:1px solid #e6e8ec;border-radius:12px}
 #chartcenter .rhd2{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:18px 24px 12px;border-bottom:1px solid #eef0f3}
 #chartcenter .rhd2 .rn{font-size:1.15rem;font-weight:700;margin-right:8px}#chartcenter .rhd2 .rt{font-size:.75rem;color:#8a8f98}
@@ -142,7 +125,6 @@ h4.en.sm{font-size:1rem;border-left-width:3px}
 #chartcenter .sig{text-align:right;color:#8a8f98;font-size:.8rem;margin:6px 0 4px}
 #chartcenter .rc{border-radius:8px;border-color:#eef0f3;background:#fff}#chartcenter .ct{font-size:.75rem}#chartcenter .cn{font-size:.7rem;color:#8a8f98}
 #chartcenter table{font-size:.74rem}
-@media(max-width:900px){#chartcenter .rlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* 04:19 대표님: 강조는 머리 한 줄만, 색·글자체 차분하게 */
 #chartcenter{font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif}
 #chartcenter .rhd2 .rh1{font-size:1.12rem;font-weight:700;color:#111;margin-bottom:2px}#chartcenter .rhd2 .rh1 span{color:#9aa0a8;font-weight:400;margin:0 2px}
@@ -150,14 +132,6 @@ h4.en.sm{font-size:1rem;border-left-width:3px}
 #chartcenter .tg{background:none!important;color:#111!important;border:0;border-left:3px solid #9aa0a8;border-radius:0;padding:0 0 0 6px;font-size:.78rem;font-weight:700}
 #chartcenter .tg.ic,#chartcenter .tg.mc,#chartcenter .tg.ma{border-left-color:#111}
 #chartcenter .sp h5{font-size:.78rem;color:#6b7280;font-weight:600;letter-spacing:.02em}
-/* 04:23 목록: 탭 한 줄 + 이름 한 줄 */
-#chartcenter .rlist{display:block;background:#fff;border:1px solid #e6e8ec;border-radius:12px;padding:0 18px;margin:0 0 12px}
-#chartcenter .rtabs{display:flex;gap:22px;border-bottom:1px solid #eef0f3;font-size:.8rem}
-#chartcenter .rtabs a{cursor:pointer;color:#8a8f98;padding:11px 0 9px;border-bottom:2px solid transparent;margin-bottom:-1px}
-#chartcenter .rtabs a.on{color:#111;font-weight:700;border-bottom-color:#111}
-#chartcenter .rchips{display:flex;flex-wrap:wrap;gap:2px 4px;padding:10px 0 12px}
-#chartcenter .rchips button{border:0;background:none;border-radius:999px;padding:4px 11px;font:inherit;font-size:.8rem;color:#374151;cursor:pointer}
-#chartcenter .rchips button:hover{background:#f1f3f5}#chartcenter .rchips button.on{background:#111;color:#fff}#chartcenter .rchips button.x{color:#c9cdd3;cursor:default}
 /* 04:24 요약 = 그래프 한 장 + 설명 한두 줄 칸을 바둑판처럼 */
 #chartcenter .sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
 #chartcenter .sk{border:1px solid #eef0f3;border-radius:10px;padding:10px 12px 8px;background:#fff}
@@ -177,43 +151,8 @@ h4.en.sm{font-size:1rem;border-left-width:3px}
 #chartcenter .seal{display:inline-block;writing-mode:horizontal-tb;font-family:'Noto Serif CJK JP','Noto Serif JP','Hiragino Mincho ProN','Yu Mincho',serif;font-weight:900;font-size:15px;line-height:1.05;letter-spacing:.06em;
   color:#b3261e;border:2.5px solid #b3261e;border-radius:3px;padding:5px 6px 4px;transform:rotate(-4deg);opacity:.88;text-align:center;
   box-shadow:inset 0 0 0 1px rgba(179,38,30,.35);filter:contrast(1.1)}
-/* 04:30 종목 타일 */
-#chartcenter .rchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;padding:12px 0 14px}
-#chartcenter .rchips button.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid #eef0f3;border-radius:10px;padding:8px 10px 7px;background:#fff;text-align:left;transition:border-color .15s,box-shadow .15s}
-#chartcenter .rchips button.tile:hover{border-color:#cfd4da;box-shadow:0 2px 8px rgba(15,23,42,.06);background:#fff}
-#chartcenter .rchips button.tile.on{border-color:#111;box-shadow:0 0 0 1px #111 inset;background:#fff;color:#111}
-#chartcenter .rchips .tn{font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-#chartcenter .rchips svg{width:100%;height:26px;display:block;margin:2px 0}
-#chartcenter .rchips .tc{font-size:.68rem;color:#9aa0a8}#chartcenter .rchips .tc.pos{color:#e0313b}#chartcenter .rchips .tc.neg{color:#1f5fd6}
-#chartcenter .rchips button.tile.x{opacity:.45}
-/* 04:31~04:32 노란 줄 공책 목록 + 별자리 지도 */
-#chartcenter .rlist{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;background:none;border:0;padding:0;margin:0 0 14px}
-#chartcenter .pad{background:#fff9c9;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 16px rgba(120,100,0,.08);height:520px;overflow-y:auto;position:relative;
-  background-image:linear-gradient(90deg,transparent 30px,rgba(220,80,80,.45) 30px,rgba(220,80,80,.45) 31px,transparent 31px),repeating-linear-gradient(#fff9c9 0 25px,#bcd3ea 25px 26px);background-attachment:local;padding:0 10px 10px 40px}
-#chartcenter .padh{font:italic 700 15px Georgia,serif;color:#1d3f8f;height:26px;line-height:30px}
-#chartcenter .padg{font-size:.7rem;font-weight:700;color:#b3261e;height:26px;line-height:32px;letter-spacing:.04em}
-#chartcenter .pad button{display:flex;justify-content:space-between;align-items:center;width:100%;height:26px;border:0;background:none;padding:0 4px;font:inherit;font-size:.8rem;color:#1f2937;cursor:pointer;text-align:left}
-#chartcenter .pad button:hover{background:rgba(255,230,80,.45)}#chartcenter .pad button.on{background:rgba(255,214,0,.55);font-weight:700}
-#chartcenter .pad button i{font-style:normal;font-size:.72rem;color:#6b7280}#chartcenter .pad button i.pos{color:#e0313b}#chartcenter .pad button i.neg{color:#1f5fd6}#chartcenter .pad button.x{color:#b8bcc4}
-#chartcenter .net{background:#0f1729;border-radius:12px;padding:12px 14px;height:520px;display:flex;flex-direction:column;
-  background-image:radial-gradient(circle at 20% 30%,rgba(255,255,255,.06) 0 1px,transparent 2px),radial-gradient(circle at 70% 60%,rgba(255,255,255,.05) 0 1px,transparent 2px);background-size:60px 60px,90px 90px}
-#chartcenter .neth{font-size:.82rem;font-weight:700;color:#e5e7eb}#chartcenter .neth small{display:block;font-weight:400;color:#9aa3b5;font-size:.7rem;margin-top:2px}
-#chartcenter .netg{flex:1;min-height:0}
-@media(max-width:900px){#chartcenter .rlist{grid-template-columns:minmax(0,1fr)}}
 /* 12/15 04:43 목록 = 한눈에 보이는 표, 목차 = 인덱스 */
 #chartcenter .rlist{display:block;background:none;border:0;padding:0;margin:0 0 16px}
-#chartcenter .utab{background:#fff;border:1px solid #e3e6ea;border-radius:10px;padding:12px 16px 10px}
-#chartcenter .uth{display:flex;align-items:baseline;gap:12px;border-bottom:2px solid #1f2937;padding-bottom:6px;margin-bottom:4px}
-#chartcenter .uth b{font:700 .95rem 'Libre Baskerville',Georgia,serif;color:#111}#chartcenter .uth span{font-size:.72rem;color:#8a9099}
-#chartcenter .ucols{columns:5 200px;column-gap:22px;column-rule:1px solid #eef0f3}
-#chartcenter .ug{break-after:avoid;font-size:.68rem;font-weight:700;color:#0b5a35;letter-spacing:.05em;padding:8px 0 3px;border-bottom:1px solid #cfd5dc}
-#chartcenter .utab button{break-inside:avoid;display:grid;grid-template-columns:minmax(0,1fr) auto 52px;gap:6px;align-items:center;width:100%;height:23px;border:0;border-bottom:1px solid #f1f3f5;
-  background:none;padding:0 4px;font:inherit;font-size:.78rem;color:#1f2937;cursor:pointer;text-align:left}
-#chartcenter .utab .un{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#chartcenter .utab .uc{font-size:.72rem;color:#6b7280;font-variant-numeric:tabular-nums}
-#chartcenter .utab .uk{font-size:.72rem;text-align:right;font-variant-numeric:tabular-nums}#chartcenter .utab .uk.pos{color:#e0313b}#chartcenter .utab .uk.neg{color:#1f5fd6}
-#chartcenter .utab button:hover{background:#f4f6f8}#chartcenter .utab button.on{background:#0b5a35;color:#fff}#chartcenter .utab button.on .uc,#chartcenter .utab button.on .uk{color:#fff}
-#chartcenter .utab button.x{color:#b8bcc4}
 #chartcenter .rnav{display:block;background:#fafbfc;border:1px solid #e6e8ec;border-left:3px solid #0b5a35;border-radius:6px;padding:10px 16px 8px;margin:10px 0 18px}
 #chartcenter .rnav .rnh{font:700 .8rem 'Libre Baskerville',Georgia,serif;color:#111;margin-bottom:4px}
 #chartcenter .rnav ol{list-style:none;margin:0;padding:0;columns:3 220px;column-gap:24px}
@@ -222,34 +161,22 @@ h4.en.sm{font-size:1rem;border-left-width:3px}
 #chartcenter .rnav a em{font-style:normal;width:14px;color:#0b5a35;font-weight:700;font-size:.75rem}
 #chartcenter .rnav a small{color:#8a9099;font-size:.7rem}
 #chartcenter .rnav a:hover{color:#0b5a35;text-decoration:underline}
-#chartcenter .utab button{grid-template-columns:minmax(0,1fr) 54px;height:24px;font-size:.8rem}
-/* 12/15 04:48 목록 다시: 넓게, 묶음 카드, 작은 선 그래프 */
-#chartcenter .uni{background:#fff;border-radius:16px;padding:22px 26px 18px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 28px rgba(15,23,42,.06)}
-#chartcenter .unih{display:flex;align-items:baseline;gap:14px;margin-bottom:16px}
-#chartcenter .unih b{font:700 1.05rem 'Libre Baskerville',Georgia,serif;color:#0f172a;letter-spacing:.01em}#chartcenter .unih span{font-size:.74rem;color:#94a3b8}
-#chartcenter .unig{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:18px}
-#chartcenter .ugc{background:#f8fafb;border-radius:12px;padding:12px 12px 8px}
-#chartcenter .ugh{display:flex;align-items:center;gap:8px;font-size:.72rem;font-weight:700;color:#0b5a35;letter-spacing:.08em;padding:0 6px 8px}
-#chartcenter .ugh i{font-style:normal;font-weight:600;color:#fff;background:#0b5a35;border-radius:9px;padding:0 7px;font-size:.66rem;line-height:16px}
-#chartcenter .ugc.wide .ugl{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
-#chartcenter .uni button{display:grid;grid-template-columns:minmax(0,1fr) 64px 50px;gap:8px;align-items:center;width:100%;height:34px;border:0;border-radius:8px;background:none;padding:0 8px;
-  font:inherit;font-size:.82rem;color:#1e293b;cursor:pointer;text-align:left;transition:background .12s}
-#chartcenter .uni .un{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#chartcenter .uni .sp{width:64px;height:20px}
-#chartcenter .uni .uk{font-size:.74rem;text-align:right;font-variant-numeric:tabular-nums}#chartcenter .uni .uk.pos{color:#e0313b}#chartcenter .uni .uk.neg{color:#1f5fd6}
-#chartcenter .uni button:hover{background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.08)}
-#chartcenter .uni button.on{background:#0b5a35;color:#fff;box-shadow:0 2px 8px rgba(11,90,53,.25)}#chartcenter .uni button.on .uk{color:#fff}#chartcenter .uni button.on polyline{stroke:#fff}
-#chartcenter .uni button.x{color:#c0c6ce;cursor:default}
-@media(max-width:1100px){#chartcenter .unig{grid-template-columns:1fr 1fr}}
-#chartcenter .unig{grid-template-columns:1.75fr .75fr 1fr 1.35fr;gap:14px}
-#chartcenter .uni button{grid-template-columns:minmax(0,1fr) 46px 48px;gap:6px;padding:0 6px}
-#chartcenter .uni .sp{width:46px}
-#chartcenter .ugc{padding:12px 8px 8px}
-#chartcenter .unig{grid-template-columns:1.65fr .95fr 1fr 1.3fr}
+/* Universe 목록: 네 묶음을 위에서 아래로, 묶음 사이를 넓게 (대표님 12/28 23:52) */
+#chartcenter .uni{background:#fff;border-radius:14px;padding:24px 30px 4px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 28px rgba(15,23,42,.05)}
+#chartcenter .unih{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+#chartcenter .unih b{font:700 1rem 'Libre Baskerville',Georgia,serif;color:#0f172a}#chartcenter .unih span{font-size:.62rem;color:#94a3b8;letter-spacing:.06em}
+#chartcenter .ugc{display:grid;grid-template-columns:104px minmax(0,1fr);border-top:1px solid #e5e8ec;padding:26px 0}
+#chartcenter .ugh{font-size:.66rem;font-weight:500;color:#0b5a35;line-height:30px}#chartcenter .ugh i{font-style:normal;font-weight:400;color:#a3abb6;margin-left:6px}
+#chartcenter .ugl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:26px}
+#chartcenter .uni button{display:flex;justify-content:space-between;align-items:center;gap:8px;height:30px;margin:0 -8px;padding:0 8px;border:0;border-radius:0;background:none;color:#1f2937;cursor:pointer;outline:0;font:400 .68rem Inter,'Noto Sans KR',sans-serif;letter-spacing:0}
+#chartcenter .uni .un{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chartcenter .uni .uk{font-size:.66rem;font-variant-numeric:tabular-nums}#chartcenter .uni .uk.pos{color:#c8343d}#chartcenter .uni .uk.neg{color:#2f62c4}
+#chartcenter .uni button:hover,#chartcenter .uni button:focus-visible{background:#f4f6f7}
+#chartcenter .uni button.on{background:#e9f2ed}#chartcenter .uni button.on .un{color:#0b5a35}
+#chartcenter .uni button.x{color:#c3c9d1;cursor:default;background:none}
+@media(max-width:1200px){#chartcenter .ugl{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:700px){#chartcenter .uni{padding:18px 16px 8px}#chartcenter .ugc{grid-template-columns:minmax(0,1fr)}#chartcenter .ugl{grid-template-columns:repeat(2,minmax(0,1fr))}#chartcenter .ugc:last-child .ugl{grid-template-columns:minmax(0,1fr)}}
 #chartcenter .sk p,#chartcenter .sw p{line-height:1.75}#chartcenter .sk p b,#chartcenter .sw p b{font-weight:700;color:#0f172a}
-/* 12/15 05:03 각진 상자, 그래프 없음 */
-#chartcenter .uni button{grid-template-columns:minmax(0,1fr) 62px;border-radius:0}
-#chartcenter .uni button:hover{border-radius:0}#chartcenter .uni button.on{border-radius:0}
 
 /* 대표님 12/15 15:45~15:46 "촌스러운 디자인, 솔팅, 색깔 촌스럽다, 티커 영어 글자체 안 이쁘다, 이쁜 게 제일 중요" :
    센터 표·그래프 숫자와 영어는 Inter(숫자 폭 같은 글꼴), 한글은 Noto Sans KR. 색은 먹색·짙은 녹색·짙은 분홍만 */
@@ -277,10 +204,6 @@ h4.en.sm{font-size:1rem;border-left-width:3px}
 #chartcenter .vkey i{display:inline-block;width:14px;height:3px;border-radius:2px;margin:0 4px 2px 6px;vertical-align:middle}
 @media(max-width:1100px){#chartcenter .vw{grid-template-columns:minmax(0,1fr)}#chartcenter .vch{position:static}}
 
-/* 대표님 12/16 04:16 "차트센터 종목이 안 보임": 좁은 화면(휴대폰)에서 묶음 4칸이 눌려 종목 이름 칸이 0이 됐음 → 좁으면 2칸·1칸으로, 이름은 늘 보이게 */
-@media(max-width:1100px){#chartcenter .unig{grid-template-columns:1fr 1fr}}
-@media(max-width:700px){#chartcenter .unig{grid-template-columns:minmax(0,1fr)}#chartcenter .uni{padding:16px 12px}}
-#chartcenter .uni button{grid-template-columns:minmax(64px,1fr) 62px}
 /* 1. 신호 기록부 = 결론 한 줄 + 그래프 2개 + 구간 목록 (대표님 12/16 04:16) */
 #chartcenter .zhd{font-size:1rem;line-height:1.5;font-weight:500;color:#0f172a;margin:14px 0 4px}#chartcenter .zhd b{font-weight:800;color:var(--up)}
 #chartcenter .zsb{font-size:.82rem;color:#64748b;line-height:1.7;margin:0 0 14px}#chartcenter .zsb b{color:#0f172a}
@@ -289,7 +212,6 @@ h4.en.sm{font-size:1rem;border-left-width:3px}
 #chartcenter .zcol .zt{font-size:.75rem;font-weight:700;padding:0 0 6px;border-bottom:2px solid currentColor}#chartcenter .zcol.up .zt{color:var(--up)}#chartcenter .zcol.dn .zt{color:var(--dn)}
 #chartcenter .zcol ul{list-style:none;margin:0;padding:0}#chartcenter .zcol li{display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid #f1f3f5;font-size:.84rem}
 #chartcenter .zcol li b{font-weight:700;color:#0f172a}#chartcenter .zcol li small{color:#94a3b8;font-size:.7rem;white-space:nowrap}
-#chartcenter .uni .uk{font-weight:700}#chartcenter .uni .un{font-weight:700}
 #center .ts-sec h4 { display:table }
 #center .t small.full{white-space:normal;max-width:300px}
 
