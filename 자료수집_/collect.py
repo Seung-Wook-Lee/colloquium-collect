@@ -413,30 +413,6 @@ def prices(k, uni, last, fin):
     return pd.DataFrame(out, columns=COLS)
 
 
-# ---- 임시: 새 지수 네 가지의 2016년부터 지난 값을 한 번만 받음 (대표님 12/30). 드라이브에서 확인하면 여기부터 '임시 끝'까지와 main의 한 줄을 지움 ----
-def past_index(k, names):
-    """받은 가장 이른 날의 전날을 다음 끝으로 거슬러 2016-01-04까지. 이미 있는 지수는 묻지 않음. 끝까지 받은 지수만 넣음"""
-    have = set(read_copy("2016.parquet")["티커"].astype(str))
-    R.LIMIT["한투"] += 200
-    R.LIMIT["창구"] += 45   # 연·월·하루 파일 약 40개 올리기
-    last, out = last_dates("", names), []
-    for name, tick, mkt in (("필라델피아 반도체", "^SOX", ""), ("나스닥 종합", "^IXIC", ""), ("다우존스", "^DJI", ""), ("코스닥", "^KQ11", "지수")):
-        if tick in have:
-            continue
-        rows, end = [], last["^KS11" if tick == "^KQ11" else "^GSPC"]
-        while end >= "2016-01-04" and R.room("한투", 1):
-            new = price_one(k, "시장", name, tick, mkt, "2016-01-04", end)
-            if not new:
-                break
-            rows, end = rows + new, (pd.Timestamp(min(x[3] for x in new)) - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-        days = sorted({x[3] for x in rows})
-        print(f"[지난 지수] {name} {len(days)}일 {days[0] if days else '-'}~{days[-1] if days else '-'}", flush=True)
-        if need(end < "2016-01-04", f"{name} 지난 값이 {end}에서 멈춤 → 이 지수는 넣지 않음"):
-            out += rows
-    return pd.DataFrame(out, columns=COLS)
-# ---- 임시 끝 ----
-
-
 FLOW = {"frgn_ntby_tr_pbmn": "외국인 순매수(백만원)", "orgn_ntby_tr_pbmn": "기관 순매수(백만원)", "prsn_ntby_tr_pbmn": "개인 순매수(백만원)",
         "fund_ntby_tr_pbmn": "연기금 순매수(백만원)"}   # fund = 기금(연기금), 한투 공식 예시 chk_inquire_investor_daily_by_market.py 칸 이름
 MKT_FLOW = (("코스피", "KOSPI", "0001", "KSP"), ("코스닥", "KOSDAQ", "1001", "KSQ"))
@@ -1275,8 +1251,6 @@ def sync():
     man_p = os.path.join(COPY, "목록.json")
     man = json.load(open(man_p)) if os.path.exists(man_p) else {}
     keep = {f["name"]: sig(f) for f in files if f["name"].endswith(".parquet")}
-    for n, size in (("daily_20261228.parquet", 9086), ("수급_daily_20261228.parquet", 4186), ("시장지표_daily_20261228.parquet", 4025)):   # 임시: 12/28 장중에 받은 세 파일은 쓰지 않음 → 종가를 새로 받아 덮어씀. 종가를 확인하면 이 줄과 다음 줄을 지움
-        keep.pop(n) if any(f["name"] == n and int(f.get("size") or 0) == size for f in files) else None
     if not man:   # 사본이 없음(처음, 또는 깃허브 캐시가 7일 안 쓰여 지워짐) — 대표님 12/16 21:21 "알리고 허락 받은 뒤에 1번을 받습니다"
         size = sum(int(f.get("size") or 0) for f in files if f["name"].endswith(".parquet"))
         if os.environ.get("FULL") != "예":
@@ -1387,7 +1361,6 @@ def main():
         part("한투 가격(한국·미국)", lambda: save("가격", "", pd.concat([prices(k, kr_all, lp, kr_fin), prices(k, us, lp, us_fin)]), names))
         day = last_dates("", names)["^KS11"]   # 순매수도 이날까지만
         part("한투 순매수", lambda: save("순매수", "수급_", flows(k, kr, lf, day), names))
-        part("지난 지수(한 번)", lambda: save("지난 지수", "", past_index(k, names), names))   # 임시: past_index와 함께 지움
     lm = last_dates("시장지표_", names)
     part("시장 지표", lambda: save("시장", "시장지표_", market(lm), names))
     lv = last_dates("move_배당_", names)
