@@ -462,7 +462,7 @@ def flow_rows(no, name, tick, rows, since, day):
 
 def flows(k, kr, last, day):
     """투자자별 순매수(외국인·기관·개인·연기금): 드라이브에 day(마지막 거래일)가 없는 것만 1번씩, 없는 날부터 day까지.
-    종목별은 한투가 답하는 15:40 뒤 실행에서만 묻고, 한 번이라도 거절되면 거기서 멈춤 (대표님 12/28 01:36). 빠진 날은 다음 저녁 실행이 한꺼번에 채움"""
+    종목별은 한 번이라도 거절되면 거기서 멈춤 (대표님 12/28 01:36)"""
     end, out = day.replace("-", ""), []
     since = lambda t: next_day(last[t]) if t in last else day   # noqa: E731
     for name, tick, iscd, m in MKT_FLOW:   # 시장 전체 (FHPTJ04040000): 날짜1·날짜2 = 같은 날 (한투 공식 예시), 그날부터 거슬러 여러 날을 줌
@@ -473,7 +473,7 @@ def flows(k, kr, last, day):
             "FID_INPUT_ISCD_1": m, "FID_INPUT_DATE_2": end, "FID_INPUT_ISCD_2": iscd}, f"{name} 시장 순매수")
         rows = flow_rows("시장", name, tick, j.get("output") or j.get("output1"), since(tick), day)
         out += rows if need(rows, f"{name} 시장 순매수 {since(tick)}~{day}") else []
-    todo = [x for x in kr if last.get(x[2], "") < day] if NOW.strftime("%H:%M") >= "15:40" else []
+    todo = [x for x in kr if last.get(x[2], "") < day]
     for no, name, tick, _ in todo if R.room("한투", 1) else []:   # 종목마다 (FHPTJ04160001, day부터 거슬러 여러 날)
         j = k.get("/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily", "FHPTJ04160001", {
             "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": tick, "FID_INPUT_DATE_1": end,
