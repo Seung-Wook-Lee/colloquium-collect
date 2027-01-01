@@ -128,6 +128,7 @@ def build(L, Cl):
           if len(sofr) and len(iorb) else pd.Series(dtype=float))
     spr = (t10 - t2.reindex(t10.index)).dropna()
     jpy = series(L, "JPY=X", "종가")
+    dxy = series(L, "DX-Y.NYB", "종가")
     ef = etf_flow(L)
 
     us = [ind("Fear & Greed", "CNN 공포와 탐욕 지수", fg, "", 0, fg <= 16, [16], "16 이하"),
@@ -143,11 +144,13 @@ def build(L, Cl):
               (mv >= 106).astype(float).rolling(5, min_periods=5).min() > 0, [106], "106 이상, 5거래일 이어짐"),
           ind("OVX", "Cboe Crude Oil Volatility Index · 원유 예상 변동성", ovx, "", 1, ovx >= 54, [54], "54 이상"),
           ind("High Yield Spread", "FRED · 하이일드 채권 금리 − 국채 금리", hy, "%", 2, hy >= 3.7, [3.7], "3.7% 이상"),
-          ind("US 10Y Treasury", "FRED · 미국채 10년 금리", t10, "%", 2, t10 >= 4.8, [4.8], "4.8% 이상"),
+          ind("US 10Y Treasury", "FRED · 미국채 10년 금리", t10, "%", 2, t10 >= 4.8, [4.8], "4.8% 이상",
+              guides=[(5.5, "#7c3aed"), (5.0, "#dc2626"), (4.5, "#166534"), (4.0, "#111827"), (3.5, "#111827")]),   # 보조선 (대표님 1/1 18:40)
           ind("SOFR − IORB", "FRED · 단기 자금 금리 − 지급준비금 이자율 (플러스 = 자금 빡빡함)", so, "%p", 2, so > 0.3, [0.3, 0],
               "+0.3%p 넘으면", sign=True),
           ind("장단기 금리차 (10Y − 2Y)", "FRED DGS10 − DGS2 · 마이너스 = 역전", spr, "%p", 2, None, [0], "기준 정하는 중", sign=True),
           ind("USD/JPY", "야후 JPY=X · 1달러당 엔", jpy, "", 2, jpy > 160, [160], "160 넘으면"),
+          ind("US Dollar Index", "야후 DX-Y.NYB · ICE 미국 달러지수", dxy, "", 2, None, [], "기준 정하는 중"),
           ind("업종 ETF 자금 유입 정도 (방어 − 성장)", "State Street 방어(XLP·XLU·XLV) − 성장(XLK·XLY·XLC) · 20거래일 합", ef, "억$", 1,
               ef > 0, [0], "플러스 = 방어 쪽으로 돈이 몰림", sign=True, noband=True),
           ind("미국 공매도 잔고 증감", "유니버스 미국 종목 중앙값 · 지난번 대비", None, "%", 1, None, [], "FINRA 자료 수집 전"),
@@ -180,10 +183,11 @@ def lamp(st):
     return "<span class='lp na'></span>" if st is None else f"<span class='lp {'on' if st else 'off'}'></span>"
 
 
-def table(xs, last):
-    """신호등 표: 짙은 남색 판, 넓은 화면 두 단 (신호 · 이름+작은 설명 · 값+기준)"""
+def table(xs, last, pre):
+    """신호등 표: 짙은 남색 판, 넓은 화면 두 단 (신호 · 이름+작은 설명 · 값+기준).
+    줄을 누르면 그 줄 아래에 그래프 카드가 열림 (대표님 1/1 18:41). 카드는 처음에 접어 둠, 여닫기는 ui.js"""
     rows = []
-    for x in xs:
+    for i, x in enumerate(xs):
         st, s = state(x), x["s"]
         v = fmt(x, s.iloc[-1], x.get("sign", False)) if len(s) else "—"
         note = x["rule"]
@@ -191,8 +195,9 @@ def table(xs, last):
             note = f"어제 대비 {s.iloc[-1] - s.iloc[-2]:+,.0f}억"
         if len(s):   # 모든 값에 기준 날짜 (대표님 12/26)
             note += f" · {s.index[-1].month}/{s.index[-1].day}"
-        rows.append(f"<div class='r{' hot' if st else ''}'>{lamp(st)}<span class=n>{P.esc(x['n'])}<small>{P.esc(x['f'])}</small></span>"
-                    f"<b>{P.esc(v)}</b><small class=c>{P.esc(note)}</small></div>")
+        cd = card(x, f"{pre}{i}")
+        rows.append(f"<div class='r{' hot' if st else ''}{' op-able' if cd else ''}'>{lamp(st)}<span class=n>{P.esc(x['n'])}<small>{P.esc(x['f'])}</small></span>"
+                    f"<b>{P.esc(v)}</b><small class=c>{P.esc(note)}</small></div>" + (f"<div class=cw>{cd}</div>" if cd else ""))
     return "<div class=dk>" + "".join(rows) + "</div>"
 
 
@@ -203,7 +208,8 @@ def svg(x, k):
     s = s[s.index >= s.index[-1] - pd.DateOffset(years=yrs)]
     refs = x["refs"]
     r_ = x["ma"].reindex(s.index) if x.get("kind") == "pcr" else s   # Put/Call은 10일 평균에 맞춘 눈금 (하루 튄 값에 눌리지 않게)
-    lo, hi = min([r_.min()] + refs), max([r_.max()] + refs)
+    gv = [v for v, _ in x.get("guides", [])]
+    lo, hi = min([r_.min()] + refs + gv), max([r_.max()] + refs + gv)
     pad = (hi - lo) * 0.08 or 1
     lo, hi = lo - pad, hi + pad
     n = len(s)
@@ -253,8 +259,10 @@ def svg(x, k):
         for i, v in enumerate(s.values):
             if v >= max(refs):
                 g.append(f"<circle cx='{X(i):.1f}' cy='{Y(min(v, hi)):.1f}' r='3' fill='rgba(11,90,53,.9)'/>")
-    for r in refs:                                              # 기준선: 회색 실선 (점선·경고색은 잘 안 보인다 하심, 12/20 23:37)
+    for r in ([min(refs)] if x.get("kind") == "pcr" else refs):   # Put/Call은 0.9 선을 긋지 않음 (대표님 1/1 18:40), 기준선: 회색 실선 (점선·경고색은 잘 안 보인다 하심, 12/20 23:37)
         g.append(f"<line x1='0' x2='{W_}' y1='{Y(r):.1f}' y2='{Y(r):.1f}' stroke='#475569' stroke-width='1'/>")
+    for v, col in x.get("guides", []):                         # 보조선: 값마다 색 (대표님 1/1 18:40)
+        g.append(f"<line x1='0' x2='{W_}' y1='{Y(v):.1f}' y2='{Y(v):.1f}' stroke='{col}' stroke-width='1'/>")
     if x.get("kind") == "cta":                                  # 4시그마 뒤 3시그마 하향 돌파 날
         lx = -1e9
         for d in x["brk"][x["brk"]].index:
@@ -309,8 +317,10 @@ CSS = """
 .mc .dk{background:linear-gradient(160deg,#0f172a,#1e293b);border-radius:14px;padding:10px 18px;display:grid;grid-template-columns:1fr 1fr;column-gap:32px;box-shadow:0 6px 24px rgba(15,23,42,.25);margin:0 0 22px}
 .mc .dk .r{display:grid;grid-template-columns:20px 1fr auto;column-gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid rgba(148,163,184,.12);color:#e2e8f0}
 .mc .dk .n{font-size:.85rem}.mc .dk .n small{display:block;color:#64748b;font-size:.7rem}
-.mc .dk b{color:#f8fafc;font-size:.95rem;text-align:right;font-variant-numeric:tabular-nums}.mc .dk .c{grid-column:2/4;text-align:right;color:#64748b;font-size:.7rem}
-.mc .dk .r.hot b{color:#fca5a5;text-shadow:0 0 8px rgba(239,68,68,.6)}
+.mc .dk .r>b{color:#f8fafc;font-size:.95rem;text-align:right;font-variant-numeric:tabular-nums}.mc .dk .c{grid-column:2/4;text-align:right;color:#64748b;font-size:.7rem}
+.mc .dk .r.hot>b{color:#fca5a5;text-shadow:0 0 8px rgba(239,68,68,.6)}
+.mc .dk{grid-auto-flow:row dense}.mc .dk .op-able{cursor:pointer}.mc .dk .op-able:hover,.mc .dk .r.op{background:rgba(148,163,184,.10)}
+.mc .dk .cw{display:none;grid-column:1/-1;margin:10px 0 4px}.mc .dk .cw.op{display:block}.mc .dk .cw .c4{margin:0}
 .mc .lp{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
 .mc .lp.on{background:radial-gradient(circle at 35% 35%,#fca5a5,#dc2626 60%,#7f1d1d);box-shadow:0 0 6px #ef4444}
 .mc .lp.off{background:radial-gradient(circle at 35% 35%,#2f8f5a,#0b5a35 60%,#14532d);box-shadow:0 0 6px #0b5a35}
@@ -336,11 +346,11 @@ def section(us, kr, now):
     ends = sorted(x["s"].index[-1] for x in us if len(x["s"]))
     last = ends[len(ends) // 2] if ends else None   # 지표 대부분의 마지막 날 (가운데 값) — 이보다 4일 넘게 늦은 자료만 날짜를 적음
     body = (f"<style>{CSS}</style><div class=mc>"
-            f"<h4 class=en>1. 미국 시장</h4>{table(us, last)}" + "".join(card(x, f"us{i}") for i, x in enumerate(us))
-            + f"<h4 class=en>2. 한국 시장</h4>{table(kr, last)}" + "".join(card(x, f"kr{i}") for i, x in enumerate(kr))
+            f"<h4 class=en>1. 미국 시장</h4>{table(us, last, 'us')}"
+            + f"<h4 class=en>2. 한국 시장</h4>{table(kr, last, 'kr')}"
             + "<div class='ts-note'>신호등: 빨강 = 기준에 닿음, 초록 = 닿지 않음, 회색 = 기준 정하는 중 또는 자료 없음. "
               "외국인·기관·연기금은 어제보다 순매수가 줄면 빨강, 개인은 어제보다 순매수가 늘면 빨강입니다. "
-              "그래프는 3년, 붉은 띠 = 기준에 닿았던 날, 회색 실선 = 기준. CTA는 +3σ 위 초록, −3σ 아래 분홍, 옅은 선 = 지수.</div></div>")
+              "줄을 누르면 그 아래에 그래프가 열리고, 한 번 더 누르면 닫힙니다. 그래프는 3년, 붉은 띠 = 기준에 닿았던 날, 회색 실선 = 기준. CTA는 +3σ 위 초록, −3σ 아래 분홍, 옅은 선 = 지수.</div></div>")
     X = {x["n"]: x["s"] for x in kr + us}
     one = lambda name, k, f: [(name, f.format(X[k].iloc[-1]).replace("-", "−"), X[k].index[-1]) if len(X[k]) else (name, "—", None)]   # noqa: E731
     top = {"m": one("CTA", "CTA", "{:+.1f}σ"), "f": one("외국인 순매수, 코스피", "외국인 순매수", "{:+,.0f}억")}   # 첫 화면 수치 (마켓·수급)

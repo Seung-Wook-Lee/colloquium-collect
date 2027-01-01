@@ -244,6 +244,11 @@
     tip.innerHTML = s; vl.style.display = tip.style.display = "block"; vl.style.left = x + "px";
     tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, x + 10 + tip.offsetWidth > r.width ? x - tip.offsetWidth - 10 : x + 10)) + "px";
   };
+  document.addEventListener("click", e => {   // 마켓 센터: 표의 줄을 누르면 그 아래 그래프 카드를 열고 닫음 (대표님 1/1 18:41)
+    const r = e.target.closest && e.target.closest(".mc .dk .op-able"), cw = r && r.nextElementSibling;
+    if (!cw || !cw.classList.contains("cw")) return;
+    r.classList.toggle("op", cw.classList.toggle("op"));
+  });
   document.addEventListener("pointermove", mcmove);
   document.addEventListener("pointerdown", mcmove);
   document.addEventListener("pointerout", e => {
