@@ -160,6 +160,25 @@ def once(source, method, url, **kw):
     return r
 
 
+def token_once(method, url, **kw):
+    """한투 토큰 발급 요청에만 쓰는 예외 (대표님 1/2 11:12 "2분 쉬고 한 번만 더 요청, 오직 한투 토큰 발행에 국한"):
+    접속 자체가 안 되어 끊기면 2분 쉬고 딱 1번 더 물음. 한투가 답을 주고 거절한 것(HTTP 오류)은 once와 같이 바로 Fail, 다시 묻지 않음."""
+    try:
+        return once("한투", method, url, **kw)
+    except Fail as e:
+        if not str(e).startswith("접속 실패"):
+            raise
+        print(f"[한투] 토큰 요청 1번째 {str(e)[:120]} → 2분 쉬고 1번만 더 (토큰 발급에만)", flush=True)
+    with open("요청.lock", "w") as lock:   # 1번째 실패로 막힘.txt에 적힌 한투 줄만 지움 (그래야 2번째를 보낼 수 있음)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with open(STOP, encoding="utf-8") as f:
+            keep = [x for x in f if x.split(" ", 1)[0] != "한투"]
+        with open(STOP, "w", encoding="utf-8") as f:
+            f.writelines(keep)
+    time.sleep(120)
+    return once("한투", method, url, **kw)   # 2번째도 안 되면 Fail → 한투는 이번 실행에서 더 묻지 않음
+
+
 def guard(source, session, cookie=""):
     """공개 라이브러리의 접속 창(session)이 하는 요청도 모두 send를 지나게 함 → 1초 쉼·횟수·첫 거절에서 멈춤이 라이브러리 속까지 똑같음"""
     if "request" not in vars(session):

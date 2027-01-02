@@ -122,8 +122,8 @@ def main():
                 if r.get("pages"):
                     pages.append(r["pages"])
         bi = safe("도지마 란 BI", DojimaBI.run, ctx)   # 첫 화면 차트 센터의 수치를 누르면 열리는 BI 화면 (안 되면 그 화면만 비움)
-        if bi:
-            sec[bi["key"]] = bi["section"]
+        if bi:   # 차트 센터 화면(3) = 예전 도지마 란 화면 전부 + 그 아래 Bottom Index (대표님 1/2 11:16 "싹다 나오게, 길어도 됨")
+            sec["3"] = sec.get("3", "") + bi["section"]
         top["c"] = [("S&P 500 Bottom Index", *(bi or {}).get("score", {}).get("SPY", ("—", None)))]
         yz = safe("예즈추 산업분석", YeIndustry.run, ctx)   # 기업분석 센터를 누르면 열리는 보고 (안 되면 그 화면만 비움)
         if yz:

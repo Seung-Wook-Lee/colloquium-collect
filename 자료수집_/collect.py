@@ -266,7 +266,7 @@ class Kis:
             print("[한투] 저장한 토큰 다시 씀 (공식 read_token: 만료 전)", flush=True)
             return
         p = {"grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret}
-        r = R.once("한투", "POST", f"{KIS}/oauth2/tokenP", data=json.dumps(p), headers=dict(self.base))   # 공식 auth()
+        r = R.token_once("POST", f"{KIS}/oauth2/tokenP", data=json.dumps(p), headers=dict(self.base))   # 공식 auth(). 접속이 안 되면 2분 쉬고 1번만 더 (토큰 발급에만)
         j = r.json()
         if not j.get("access_token"):
             R.refuse("한투", "토큰")
@@ -598,9 +598,8 @@ def m_dxy(out, last):
     """미국 달러지수 (야후 DX-Y.NYB, ICE U.S. Dollar Index) 종가 — 마켓 센터 카드 (대표님 1/1 18:41). 달러엔과 같은 모양"""
     CUR[0] = "야후"
     since = last.get("DX-Y.NYB", TODAY)
-    since = "2023-01-01"   # 임시: 처음 한 번 지난 3년치 (드라이브에서 확인한 뒤 이 줄과 아래 "5y" 줄을 지우는 Pull Request)
     r = R.once("야후", "GET", "https://query1.finance.yahoo.com/v8/finance/chart/DX-Y.NYB", headers=UA,
-               params={"range": "5y", "interval": "1d"})   # 임시: 지운 뒤에는 "1mo"
+               params={"range": "1mo", "interval": "1d"})
     res = (r.json().get("chart", {}).get("result") or [{}])[0]
     ts, cl = res.get("timestamp") or [], ((res.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
     s = pd.Series({pd.Timestamp(t, unit="s", tz="America/New_York").strftime("%Y-%m-%d"): c for t, c in zip(ts, cl) if c is not None}, dtype="object")
