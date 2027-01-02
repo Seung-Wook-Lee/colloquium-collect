@@ -249,7 +249,7 @@ def home(top, sec):
         for i, (k, job) in enumerate(who):
             nm, cn = NAMES[k]
             x = (top.get(key) or [])[i:i + 1]
-            num_ = (f"<div class='nu'{go(6) if key == 'c' else ''}><div class='k'>{esc(x[0][0])}</div><div class='v'>{esc(x[0][1])}</div></div>"   # 차트의 수치는 Bottom Index 화면(6)
+            num_ = (f"<div class='nu'><div class='k'>{esc(x[0][0])}</div><div class='v'>{esc(x[0][1])}</div></div>"   # 숫자 칸도 상자와 같은 화면을 엶 (차트 센터 = 3번, 대표님 1/2)
                     if x else "<div class='no'>준비 중</div>")
             lines += (f"<div class='ln'><div class='man'><div class='pf'>{photo(k)}</div><div><div class='n'>{esc(nm)}{f'<i>{esc(cn)}</i>' if cn else ''}</div>"
                       f"<div class='r'>{esc(job)}</div></div></div>{num_}</div>")
