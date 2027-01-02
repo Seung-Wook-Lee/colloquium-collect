@@ -594,6 +594,22 @@ def m_jpy(out, last):
         out.extend(rows)
 
 
+def m_dxy(out, last):
+    """미국 달러지수 (야후 DX-Y.NYB, ICE U.S. Dollar Index) 종가 — 마켓 센터 카드 (대표님 1/1 18:41). 달러엔과 같은 모양"""
+    CUR[0] = "야후"
+    since = last.get("DX-Y.NYB", TODAY)
+    since = "2023-01-01"   # 임시: 처음 한 번 지난 3년치 (드라이브에서 확인한 뒤 이 줄과 아래 "5y" 줄을 지우는 Pull Request)
+    r = R.once("야후", "GET", "https://query1.finance.yahoo.com/v8/finance/chart/DX-Y.NYB", headers=UA,
+               params={"range": "5y", "interval": "1d"})   # 임시: 지운 뒤에는 "1mo"
+    res = (r.json().get("chart", {}).get("result") or [{}])[0]
+    ts, cl = res.get("timestamp") or [], ((res.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
+    s = pd.Series({pd.Timestamp(t, unit="s", tz="America/New_York").strftime("%Y-%m-%d"): c for t, c in zip(ts, cl) if c is not None}, dtype="object")
+    s = s[s.index < pd.Timestamp.now(tz="America/New_York").strftime("%Y-%m-%d")]   # 끝난 날만
+    rows = series_rows("미국 달러지수", "DX-Y.NYB", s, "종가", since)
+    if need(rows, f"DX-Y.NYB {since}~"):
+        out.extend(rows)
+
+
 def market(last):
     """출처마다 따로: 하나가 안 되면 그 출처만 결측, 나머지는 계속. 날짜표에서 새 값이 나올 날이 된 지표만, 드라이브 마지막 날부터."""
     out = []
@@ -606,6 +622,8 @@ def market(last):
     m_ssga(out, last)
     if due("야후", "엔·달러 환율", last.get("JPY=X", "")):
         part("야후 JPY=X", m_jpy, out, last)
+    if due("야후", "엔·달러 환율", last.get("DX-Y.NYB", "")):
+        part("야후 DX-Y.NYB", m_dxy, out, last)
     return pd.DataFrame(out, columns=COLS)
 
 
