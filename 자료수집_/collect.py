@@ -63,6 +63,7 @@ NAME = {x["티커"]: x["한글이름"] for x in UNI}
 EXCH = {x["티커"]: x["거래소"] for x in UNI if x["거래소"]}
 CIK = {x["티커"]: int(x["회사번호"]) for x in UNI if x["회사번호"]}
 FIRST, PAST = set(), {}   # 처음 받는 종목, 야후가 준 {티커: 날마다 가격}
+LASTQ, LASTDIV = {}, {}   # 드라이브에 있는 {티커: 마지막 분기 날짜}, {티커: 마지막 배당일 (없으면 마지막으로 받은 날)} → 그 뒤만 받음 (대표님 1/2 11:23)
 
 # 비교용 ETF와 코스피 (12/14 센터 목록 때문에 더함, 10년치는 12/14 01:20에 채움). 섹터 ETF는 12/25에 유니버스로 옮김
 NEW = [("시장", "코스피", "^KS11", "지수"),
@@ -726,7 +727,7 @@ def val_fin(t):
                 if n in CODE:
                     want[f"{CODE[n]}_{end}"] = (per, k, 2 * i + 1)
     s, got = ysym(t), {}
-    d = yahoo(f"{YH}/ws/fundamentals-timeseries/v1/finance/timeseries/{s}", symbol=s, type=",".join(want), period1=1483228800, period2=int(time.time()))
+    d = yahoo(f"{YH}/ws/fundamentals-timeseries/v1/finance/timeseries/{s}", symbol=s, type=",".join(want), period1=1483228800 if t in FIRST or t not in LASTQ else int((pd.Timestamp(LASTQ[t]) - pd.Timedelta(days=100)).timestamp()), period2=int(time.time()))   # 이미 있는 기업은 앞 분기 + 새 분기만
     for x in d["timeseries"]["result"]:
         for name in x.keys() & want.keys():
             per, k, order = want[name]
@@ -777,7 +778,8 @@ def val_sec(t, end, miss):
 
 def val_div(t):
     """배당: 다섯 해 치 1번. 처음 받는 종목은 같은 1번에 2016년부터의 날마다 가격도 함께 받음"""
-    past = {"period1": 1451606400, "period2": int(time.time()), "interval": "1d"} if t in FIRST else {"range": "5y", "interval": "3mo"}
+    past = ({"period1": 1451606400, "period2": int(time.time()), "interval": "1d"} if t in FIRST or t not in LASTDIV
+            else {"period1": int(pd.Timestamp(LASTDIV[t]).timestamp()), "period2": int(time.time()), "interval": "3mo"})   # 이미 있는 종목은 마지막 배당일부터만
     d = yahoo(f"{YH}/v8/finance/chart/{ysym(t)}", events="div", **past)
     if t in FIRST:
         PAST[t] = d["chart"]["result"][0]
@@ -826,7 +828,7 @@ def val_report(t):
     if end:
         out.append((sday(end), "회계연도 끝", 1.0, ""))
     import yfinance as yf
-    D = yf.Ticker(ysym(t)).get_earnings_dates(limit=16)
+    D = yf.Ticker(ysym(t)).get_earnings_dates(limit=6)   # 다가올 발표일 최대 4개 + 지난 2분기 (지난 것은 드라이브에 쌓여 있음)
     hist = [(sday(raw(h["quarter"])), raw(h.get("epsEstimate")), raw(h.get("epsActual"))) for h in (d.get("earningsHistory") or {}).get("history", []) if h.get("quarter")]
     for i, r in (D[~D.index.duplicated()].iterrows() if D is not None else []):
         day, est, act = str(i)[:10], r["EPS Estimate"], r["Reported EPS"]
@@ -909,6 +911,10 @@ def values(u, names):
     new, done = [], []
     add = lambda t, rows: new.extend((*U.get(t, ("시장", "대만달러")), t, *x) for x in rows)   # noqa: E731
     marks = set() if old is None else set(zip(old["티커"].astype(str), old["항목"]))
+    if old is not None:
+        g = lambda m: old[m].groupby(old["티커"].astype(str))["날짜"].max().to_dict()   # noqa: E731
+        LASTQ.update(g(old["항목"].str.startswith("분기 ")))
+        LASTDIV.update({**g(old["항목"] == "받은 날"), **g(old["항목"] == "주당배당")})
     FIRST.update(t for t in (str(r["티커"]) for r, _ in todo) if (t, "받은 날") not in marks)
     if todo:
         R.OPEN.update(("야후 재무", "SEC", "네이버"))
@@ -1171,11 +1177,13 @@ def ind_prices(u, names):
         if t.split(".")[0] not in set(u["티커"].astype(str)):
             want[t] = n
     last = old.groupby("티커")["날짜"].max()
-    since = max(last[t] for t in want) if all(t in last for t in want) else "2024-12-31"   # 처음 보는 주식이 있으면 처음부터
-    gap = (pd.Timestamp(TODAY) - pd.Timestamp(since)).days
-    rng, rows, ts = next(r for n, r in ((25, "1mo"), (80, "3mo"), (350, "1y"), (9999, "5y")) if gap <= n), [], sorted(want)
-    for i in range(0, len(ts), 20):
-        for t, x in yahoo("https://query1.finance.yahoo.com/v8/finance/spark", symbols=",".join(ts[i:i + 20]), range=rng, interval="1d").items():
+    new_t, old_t = sorted(t for t in want if t not in last), sorted(t for t in want if t in last)
+    rows, ts = [], sorted(want)
+    for grp, since in ((old_t, min((last[t] for t in old_t), default=TODAY)), (new_t, "2024-12-31")):   # 처음 보는 주식만 2024-12-31부터, 나머지는 마지막 날 뒤만 (대표님 1/2 11:21)
+      gap = (pd.Timestamp(TODAY) - pd.Timestamp(since)).days
+      rng = next(r for n, r in ((25, "1mo"), (80, "3mo"), (170, "6mo"), (350, "1y"), (720, "2y"), (9999, "5y")) if gap <= n)
+      for i in range(0, len(grp), 20):
+        for t, x in yahoo("https://query1.finance.yahoo.com/v8/finance/spark", symbols=",".join(grp[i:i + 20]), range=rng, interval="1d").items():
             s = {sday(a): float(c) for a, c in zip(x["timestamp"], x["close"]) if c and sday(a) >= "2024-12-31"}
             o = old[old["티커"] == t].set_index("날짜")["값"]
             both = sorted(set(s) & set(o.index))[:-1]
@@ -1196,7 +1204,8 @@ def ind_put(name, old, rows, names):
     df = pd.concat([old, pd.DataFrame(rows, columns=COLS)]).drop_duplicates(["티커", "항목", "날짜"], keep="last")
     put_file(name, df.sort_values(["티커", "항목", "날짜"]).reset_index(drop=True))
     names.add(name)
-    print(f"[산업] {name}: 새로 받은 {len(rows)}줄 (전체 {len(df)}줄)", flush=True)
+    seen = set(zip(old["티커"], old["항목"], old["날짜"]))
+    print(f"[산업] {name}: 답 {len(rows)}줄, 그중 새 줄 {sum((r[2], r[4], r[3]) not in seen for r in rows)}줄 (전체 {len(df)}줄)", flush=True)
 
 
 # ---------------- DB 관리: 끝난 달·해 합치기 ----------------
